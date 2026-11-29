@@ -1,0 +1,51 @@
+using System.Text.Json.Serialization;
+
+namespace Deck.Core;
+
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "t")]
+[JsonDerivedType(typeof(Hello), "hello")]
+[JsonDerivedType(typeof(Pair), "pair")]
+[JsonDerivedType(typeof(Launch), "launch")]
+[JsonDerivedType(typeof(WindowCmd), "window")]
+[JsonDerivedType(typeof(Keys), "keys")]
+[JsonDerivedType(typeof(Media), "media")]
+[JsonDerivedType(typeof(VolumeCmd), "volume")]
+[JsonDerivedType(typeof(IconGet), "icon_get")]
+[JsonDerivedType(typeof(AppsGet), "apps_get")]
+[JsonDerivedType(typeof(StatsSub), "stats_sub")]
+[JsonDerivedType(typeof(Welcome), "welcome")]
+[JsonDerivedType(typeof(Denied), "denied")]
+[JsonDerivedType(typeof(Windows), "windows")]
+[JsonDerivedType(typeof(Apps), "apps")]
+[JsonDerivedType(typeof(Icon), "icon")]
+[JsonDerivedType(typeof(VolumeState), "volume_state")]
+[JsonDerivedType(typeof(Game), "game")]
+[JsonDerivedType(typeof(Stats), "stats")]
+[JsonDerivedType(typeof(Error), "error")]
+public abstract record Msg;
+
+// Phone → laptop
+public sealed record Hello(int V, string Device, string? Token = null) : Msg;
+public sealed record Pair(string Code, string Device) : Msg;
+public sealed record Launch(string Id) : Msg;
+public sealed record WindowCmd(long Hwnd, string Op) : Msg;          // toggle | front | minimise
+public sealed record Keys(string Combo) : Msg;
+public sealed record Media(string Op) : Msg;                         // playpause | next | prev | stop
+public sealed record VolumeCmd(string Op, double? Level = null) : Msg; // up | down | mute | set; Level 0..1
+public sealed record IconGet(string Key) : Msg;
+public sealed record AppsGet : Msg;
+public sealed record StatsSub(bool On) : Msg;
+
+// Laptop → phone
+public sealed record Welcome(int V, string Laptop, string Token) : Msg;
+public sealed record Denied(string Reason) : Msg;                     // pair | token | version
+public sealed record Windows(IReadOnlyList<WinItem> Items) : Msg;
+public sealed record Apps(IReadOnlyList<AppItem> Items) : Msg;
+public sealed record Icon(string Key, string Png) : Msg;
+public sealed record VolumeState(double Level, bool Muted) : Msg;
+public sealed record Game(string State, string Name, int Pid) : Msg;  // started | ended
+public sealed record Stats(double Cpu, double? Gpu, double? CpuTemp, double? GpuTemp, long RamUsed, long RamTotal, double Down, double Up, double? Fps) : Msg;
+public sealed record Error(string Message) : Msg;
+
+public sealed record WinItem(long Hwnd, string Title, string Exe, string Icon, bool Active, bool Minimised);
+public sealed record AppItem(string Id, string Name, string Icon);

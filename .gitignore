@@ -1,0 +1,9 @@
+bin/
+obj/
+.dart_tool/
+build/
+*.jks
+local.properties
+paired.json
+desk/tools/*.exe
+.superpowers/
