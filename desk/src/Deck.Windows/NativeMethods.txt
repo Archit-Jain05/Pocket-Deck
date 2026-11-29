@@ -16,8 +16,3 @@ IsWindow
 ShowWindow
 SendInput
 SetForegroundWindow
-SendMessageTimeout
-GetClassLongPtr
-DestroyIcon
-WM_GETICON
-ICON_BIG

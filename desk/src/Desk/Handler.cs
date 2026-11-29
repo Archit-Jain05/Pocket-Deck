@@ -6,17 +6,30 @@ using WindowsMsg = Deck.Core.Windows;
 namespace Desk;
 
 /// Commands from paired devices.
-public sealed class Handler(WindowEnumerator windows, WindowCommands windowCommands, IconCache icons) : ICommandHandler
+public sealed class Handler(WindowEnumerator windows, WindowCommands windowCommands, IconCache icons, StartMenuScanner startMenu) : ICommandHandler
 {
     /// The window list as last sent to the phones. Commands may only name these.
     public volatile IReadOnlyList<WinItem> LastWindows = [];
+
+    IReadOnlyList<AppEntry> _apps = [];
+    DateTime _scannedAt = DateTime.MinValue;
 
     public async Task OnCommandAsync(IConnection from, Msg m)
     {
         switch (m)
         {
             case AppsGet:
-                await from.SendAsync(new Apps([]));
+                await from.SendAsync(new Apps([.. Catalogue(rescan: true).Select(a => new AppItem(a.Id, a.Name, icons.KeyFor(a.Path)))]));
+                break;
+
+            case Launch l:
+                if (AppCatalog.Find(Catalogue(rescan: false), l.Id) is not { } app)
+                {
+                    await from.SendAsync(new Error("That app isn't on the laptop's list any more."));
+                    break;
+                }
+                try { Launcher.Start(app); }
+                catch (Exception) { await from.SendAsync(new Error($"Couldn't start {app.Name}.")); }
                 break;
 
             case WindowCmd w:
@@ -31,6 +44,17 @@ public sealed class Handler(WindowEnumerator windows, WindowCommands windowComma
                 await from.SendAsync(new IconMsg(g.Key, png));
                 break;
         }
+    }
+
+    /// The Start-menu catalogue, rescanned on request at most every 30 s.
+    IReadOnlyList<AppEntry> Catalogue(bool rescan)
+    {
+        if (_apps.Count == 0 || (rescan && DateTime.UtcNow - _scannedAt > TimeSpan.FromSeconds(30)))
+        {
+            _apps = AppCatalog.Build(startMenu.Scan(), StartMenuScanner.UserRoot);
+            _scannedAt = DateTime.UtcNow;
+        }
+        return _apps;
     }
 
     public Task OnPairedAsync(IConnection c) => c.SendAsync(new WindowsMsg(LastWindows));

@@ -15,7 +15,7 @@ static class Program
         var settings = Settings.Load();
         var pairing = new PairingStore(Path.Combine(Settings.Folder, "paired.json"), TimeProvider.System);
         var icons = new IconCache();
-        var handler = new Handler(new WindowEnumerator(icons), new WindowCommands(), icons);
+        var handler = new Handler(new WindowEnumerator(icons), new WindowCommands(), icons, new StartMenuScanner());
         var hub = new Hub(pairing, handler, Environment.MachineName);
         using var stop = new CancellationTokenSource();
         _ = handler.WatchWindowsAsync(hub, stop.Token);

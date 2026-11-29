@@ -35,7 +35,10 @@ public sealed class IconCache
     {
         try
         {
-            using var icon = Icon.ExtractIcon(path, 0, 64) ?? Icon.ExtractAssociatedIcon(path);
+            var (file, index) = (path, 0);
+            try { (file, index) = IconSource(path); }
+            catch (Exception) { } // an unreadable shortcut still has its own icon
+            using var icon = (File.Exists(file) ? Icon.ExtractIcon(file, index, 64) : null) ?? Icon.ExtractAssociatedIcon(path);
             if (icon is null) return null;
             using var bmp = new Bitmap(64, 64, PixelFormat.Format32bppArgb);
             using (var g = Graphics.FromImage(bmp))
@@ -51,5 +54,32 @@ public sealed class IconCache
         {
             return null; // gone, locked or not an icon source
         }
+    }
+
+    /// Where a file's icon lives: a shortcut's icon location or target, a
+    /// .url's IconFile, or the file itself.
+    static (string File, int Index) IconSource(string path)
+    {
+        if (path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase))
+        {
+            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
+            dynamic link = shell.CreateShortcut(path);
+            var location = ((string)link.IconLocation).Split(',');
+            var file = Environment.ExpandEnvironmentVariables(location[0]);
+            if (file.Length > 0) return (file, location.Length > 1 && int.TryParse(location[1], out var i) ? i : 0);
+            return (Environment.ExpandEnvironmentVariables((string)link.TargetPath), 0);
+        }
+        if (path.EndsWith(".url", StringComparison.OrdinalIgnoreCase))
+        {
+            string? file = null;
+            var index = 0;
+            foreach (var line in File.ReadLines(path))
+            {
+                if (line.StartsWith("IconFile=", StringComparison.OrdinalIgnoreCase)) file = line["IconFile=".Length..].Trim();
+                else if (line.StartsWith("IconIndex=", StringComparison.OrdinalIgnoreCase)) int.TryParse(line["IconIndex=".Length..], out index);
+            }
+            return (file ?? path, index);
+        }
+        return (path, 0);
     }
 }
