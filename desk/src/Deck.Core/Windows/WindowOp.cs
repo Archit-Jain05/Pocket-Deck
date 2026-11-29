@@ -1,0 +1,16 @@
+namespace Deck.Core;
+
+public static class WindowOp
+{
+    /// What a tap does: toggle minimises the window in front, and brings any other to the front.
+    public static string Decide(string op, bool isForeground, bool isMinimised) => op switch
+    {
+        "toggle" => isForeground && !isMinimised ? "minimise" : "front",
+        "front" or "minimise" => op,
+        _ => throw new ArgumentException($"Unknown window op: {op}", nameof(op)),
+    };
+
+    /// Only a window the laptop listed, and that still exists.
+    public static bool ShouldApply(long hwnd, IReadOnlyList<WinItem> lastList, bool isWindow) =>
+        isWindow && lastList.Any(w => w.Hwnd == hwnd);
+}

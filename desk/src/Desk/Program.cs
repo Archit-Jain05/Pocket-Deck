@@ -1,4 +1,5 @@
 using Deck.Core;
+using Deck.Windows;
 
 namespace Desk;
 
@@ -13,7 +14,11 @@ static class Program
         ApplicationConfiguration.Initialize();
         var settings = Settings.Load();
         var pairing = new PairingStore(Path.Combine(Settings.Folder, "paired.json"), TimeProvider.System);
-        var hub = new Hub(pairing, new Handler(), Environment.MachineName);
+        var icons = new IconCache();
+        var handler = new Handler(new WindowEnumerator(icons), new WindowCommands(), icons);
+        var hub = new Hub(pairing, handler, Environment.MachineName);
+        using var stop = new CancellationTokenSource();
+        _ = handler.WatchWindowsAsync(hub, stop.Token);
 
         var tcp = new TcpServer(hub);
         tcp.Start();
@@ -22,6 +27,7 @@ static class Program
         adb?.Start();
 
         Application.Run(new TrayContext(pairing, adbPath));
+        stop.Cancel();
         tcp.Stop();
     }
 }

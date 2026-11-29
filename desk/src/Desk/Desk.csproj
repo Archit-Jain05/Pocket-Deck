@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Deck.Core\Deck.Core.csproj" />
+    <ProjectReference Include="..\Deck.Windows\Deck.Windows.csproj" />
   </ItemGroup>
 
 </Project>
