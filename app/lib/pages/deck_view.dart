@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../edit/edit_pages.dart';
+import '../game_switch.dart';
 import '../layout.dart';
 import '../look/look.dart';
+import '../protocol/msg.dart';
 import '../session.dart';
 import 'custom_page.dart';
 import 'pinned_page.dart';
-import 'tile.dart';
+import 'stats_page.dart';
 import 'windows_page.dart';
 
 /// The deck: the layout's pages to swipe between, a title bar, and dots
@@ -27,11 +29,59 @@ class DeckViewState extends State<DeckView> {
   final _controller = PageController();
   final page = ValueNotifier(0);
   late Layout layout = widget.layout;
+  final _switch = GameSwitch();
+  var _subscribed = false; // what the laptop was last told
+  int? _gamePid;
+
+  Session get session => widget.session;
+  bool get _gameOn => session.game.value?.state == 'started';
+
+  @override
+  void initState() {
+    super.initState();
+    session.game.addListener(_onGame);
+    session.state.addListener(_onState);
+    if (_gameOn) WidgetsBinding.instance.addPostFrameCallback((_) => _onGame());
+  }
 
   /// Moves to a page without the user swiping (the game switch uses this).
   void jumpTo(int index) {
     if (index < 0 || index >= layout.pages.length || !_controller.hasClients) return;
-    _controller.animateToPage(index, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
+    _controller.jumpToPage(index);
+  }
+
+  void _onGame() {
+    final g = session.game.value;
+    if (g == null || !mounted) return;
+    if (g.state == 'started' && g.pid != _gamePid) {
+      _gamePid = g.pid;
+      if (_switch.started(current: page.value, statsIndex: layout.statsIndex) case final to?) jumpTo(to);
+    } else if (g.state == 'ended' && _gamePid != null) {
+      _gamePid = null;
+      if (_switch.ended(current: page.value) case final to?) jumpTo(to);
+    }
+    _syncStats();
+  }
+
+  /// After a reconnect the laptop has forgotten the subscription: say it again.
+  void _onState() {
+    if (session.state.value != LinkState.connected) return;
+    _subscribed = false;
+    _syncStats();
+  }
+
+  /// Stats only while the stats page is showing or a game is on.
+  void _syncStats() {
+    final want = page.value == layout.statsIndex || _gameOn;
+    if (want == _subscribed) return;
+    _subscribed = want;
+    session.send(StatsSub(want));
+  }
+
+  void _onPage(int i) {
+    page.value = i;
+    _switch.userMoved(i);
+    _syncStats();
   }
 
   void _save() {
@@ -52,12 +102,14 @@ class DeckViewState extends State<DeckView> {
   Widget _page(DeckPage p) => switch (p.kind) {
         PageKind.pinned => PinnedPage(key: ValueKey(p.id), session: widget.session, page: p, onChanged: (_) => _save()),
         PageKind.windows => WindowsPage(key: ValueKey(p.id), session: widget.session),
-        PageKind.stats => EmptyNote(p.title, key: ValueKey(p.id)), // Task 15
+        PageKind.stats => StatsPage(key: ValueKey(p.id), session: widget.session),
         PageKind.custom => CustomPage(key: ValueKey(p.id), session: widget.session, page: p, onChanged: (_) => _save()),
       };
 
   @override
   void dispose() {
+    session.game.removeListener(_onGame);
+    session.state.removeListener(_onState);
     _controller.dispose();
     page.dispose();
     super.dispose();
@@ -87,7 +139,7 @@ class DeckViewState extends State<DeckView> {
         Expanded(
           child: PageView(
             controller: _controller,
-            onPageChanged: (i) => page.value = i,
+            onPageChanged: _onPage,
             children: [for (final p in layout.pages) _page(p)],
           ),
         ),

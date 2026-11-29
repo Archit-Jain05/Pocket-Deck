@@ -55,7 +55,17 @@ class Session {
     required this.store,
     this.retry = const Duration(seconds: 2),
     this.iconTimeout = const Duration(seconds: 3),
-  });
+  }) {
+    stats.addListener(() {
+      final s = stats.value;
+      if (s == null) return;
+      statsHistory.add(s);
+      if (statsHistory.length > 60) statsHistory.removeAt(0);
+    });
+  }
+
+  /// The last 60 stats (a minute), kept here so swiping away doesn't lose them.
+  final statsHistory = <Stats>[];
 
   final Future<Link> Function() open;
   final Store store;
