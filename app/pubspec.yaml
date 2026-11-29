@@ -34,6 +34,9 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
+  wakelock_plus: ^1.8.2
+  path_provider: ^2.1.6
+  lucide_icons_flutter: ^4.0.5
 
 dev_dependencies:
   flutter_test:
@@ -56,6 +59,24 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  fonts:
+    - family: Rubik
+      fonts:
+        - asset: assets/fonts/Rubik-Regular.ttf
+        - asset: assets/fonts/Rubik-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Rubik-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Rubik-Bold.ttf
+          weight: 700
+    # Dot-matrix figures and monospace figures (both OFL), as in Montrack.
+    - family: Doto
+      fonts:
+        - asset: assets/fonts/Doto.ttf
+    - family: GeistMono
+      fonts:
+        - asset: assets/fonts/GeistMono.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -1,0 +1,163 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+
+import 'link/link.dart';
+import 'protocol/msg.dart';
+
+enum LinkState { searching, pairing, connected, reconnecting }
+
+/// What the phone keeps between runs, as one JSON file in app documents.
+class Store {
+  Store(this.file);
+  final File file;
+  String? token;
+  String device = 'Phone';
+
+  static Future<Store> load(File file) async {
+    final s = Store(file);
+    try {
+      final j = jsonDecode(await file.readAsString()) as Map<String, Object?>;
+      s.token = j['token'] as String?;
+      s.device = j['device'] as String? ?? s.device;
+    } on FileSystemException {
+      // first run
+    } on FormatException {
+      // unreadable: start over, as if unpaired
+    }
+    return s;
+  }
+
+  Future<void> save() async {
+    await file.parent.create(recursive: true);
+    final tmp = File('${file.path}.tmp');
+    await tmp.writeAsString(jsonEncode({'token': token, 'device': device}));
+    await tmp.rename(file.path);
+  }
+}
+
+/// The conversation with the laptop: connects, pairs, keeps what the laptop
+/// last said, and reconnects every [retry] whenever the link drops.
+class Session {
+  Session({
+    required this.open,
+    required this.store,
+    this.retry = const Duration(seconds: 2),
+    this.iconTimeout = const Duration(seconds: 3),
+  });
+
+  final Future<Link> Function() open;
+  final Store store;
+  final Duration retry, iconTimeout;
+
+  final state = ValueNotifier(LinkState.searching);
+  final laptop = ValueNotifier<String?>(null);
+  final windows = ValueNotifier<List<WinItem>>(const []);
+  final apps = ValueNotifier<List<AppItem>>(const []);
+  final stats = ValueNotifier<Stats?>(null);
+  final game = ValueNotifier<Game?>(null);
+  final volume = ValueNotifier<VolumeState?>(null);
+
+  /// True after the laptop turned down a code; false again on the next try.
+  final pairFailed = ValueNotifier(false);
+
+  Link? _link;
+  var _running = false;
+  var _everConnected = false;
+  final _icons = <String, Uint8List>{};
+  final _iconWaits = <String, Future<Uint8List?>>{};
+  final _iconArrived = <String, Completer<Uint8List?>>{};
+
+  void start() {
+    if (_running) return;
+    _running = true;
+    _loop();
+  }
+
+  void stop() {
+    _running = false;
+    _link?.close();
+  }
+
+  Future<void> _loop() async {
+    while (_running) {
+      try {
+        final link = _link = await open();
+        if (!_running) {
+          await link.close();
+          break;
+        }
+        link.send(Hello(v: 1, device: store.device, token: store.token).encode());
+        await for (final line in link.lines) {
+          _onLine(line);
+        }
+      } catch (_) {
+        // refused, timed out or broken: retry below
+      }
+      _link = null;
+      if (!_running) break;
+      state.value = _everConnected ? LinkState.reconnecting : LinkState.searching;
+      await Future<void>.delayed(retry);
+    }
+  }
+
+  void _onLine(String line) {
+    final Msg m;
+    try {
+      m = Msg.parse(line);
+    } on FormatException {
+      return;
+    }
+    switch (m) {
+      case Welcome(:final laptop, :final token):
+        store.token = token;
+        unawaited(store.save());
+        this.laptop.value = laptop;
+        _everConnected = true;
+        pairFailed.value = false;
+        state.value = LinkState.connected;
+      case Denied(:final reason) when reason != 'version':
+        if (state.value == LinkState.pairing) pairFailed.value = true;
+        state.value = LinkState.pairing;
+      case Windows(:final items):
+        windows.value = items;
+      case Apps(:final items):
+        apps.value = items;
+      case IconMsg(:final key, :final png):
+        final bytes = base64Decode(png);
+        _icons[key] = bytes;
+        _iconArrived.remove(key)?.complete(bytes);
+      case VolumeState():
+        volume.value = m;
+      case Game():
+        game.value = m;
+      case Stats():
+        stats.value = m;
+      default:
+        break;
+    }
+  }
+
+  void send(Msg m) => _link?.send(m.encode());
+
+  Future<void> pair(String code) async {
+    pairFailed.value = false;
+    send(Pair(code: code, device: store.device));
+  }
+
+  /// A 64×64 PNG from the laptop, cached; null if it doesn't arrive in time.
+  Future<Uint8List?> icon(String key) {
+    final have = _icons[key];
+    if (have != null) return SynchronousFuture(have);
+    return _iconWaits[key] ??= () async {
+      final arrived = _iconArrived[key] = Completer<Uint8List?>();
+      send(IconGet(key));
+      final bytes = await arrived.future.timeout(iconTimeout, onTimeout: () => null);
+      _iconArrived.remove(key);
+      _iconWaits.remove(key);
+      return bytes;
+    }();
+  }
+}

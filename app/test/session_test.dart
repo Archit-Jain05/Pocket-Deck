@@ -1,0 +1,179 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pocketdeck/link/link.dart';
+import 'package:pocketdeck/protocol/msg.dart';
+import 'package:pocketdeck/session.dart';
+
+class FakeLink implements Link {
+  final _in = StreamController<String>();
+  final sent = <Msg>[];
+  bool closed = false;
+
+  @override
+  Stream<String> get lines => _in.stream;
+  @override
+  void send(String line) => sent.add(Msg.parse(line));
+  @override
+  Future<void> close() async {
+    closed = true;
+    await _in.close();
+  }
+
+  void receive(Msg m) => _in.add(m.encode());
+}
+
+Future<void> settle() => Future.delayed(const Duration(milliseconds: 20));
+
+void main() {
+  late Directory dir;
+  late Store store;
+  late List<FakeLink> links;
+  late Session session;
+
+  Session make({Duration retry = const Duration(milliseconds: 10), Duration iconTimeout = const Duration(milliseconds: 50)}) =>
+      Session(
+        open: () async {
+          final l = FakeLink();
+          links.add(l);
+          return l;
+        },
+        store: store,
+        retry: retry,
+        iconTimeout: iconTimeout,
+      );
+
+  setUp(() async {
+    dir = await Directory.systemTemp.createTemp('deck');
+    store = Store(File('${dir.path}/store.json'))..device = 'S25';
+    links = [];
+    session = make();
+  });
+
+  tearDown(() async {
+    session.stop();
+    await dir.delete(recursive: true);
+  });
+
+  test('hello carries the saved token', () async {
+    store.token = 'abc';
+    session.start();
+    await settle();
+    final hello = links.single.sent.first as Hello;
+    expect((hello.v, hello.device, hello.token), (1, 'S25', 'abc'));
+  });
+
+  test('denied pair moves to pairing and pair sends the code', () async {
+    session.start();
+    await settle();
+    links.single.receive(const Denied('pair'));
+    await settle();
+    expect(session.state.value, LinkState.pairing);
+    await session.pair('123456');
+    final p = links.single.sent.last as Pair;
+    expect((p.code, p.device), ('123456', 'S25'));
+  });
+
+  test('a wrong code is flagged, and cleared by the next try', () async {
+    session.start();
+    await settle();
+    links.single.receive(const Denied('pair'));
+    await settle();
+    await session.pair('000000');
+    links.single.receive(const Denied('pair'));
+    await settle();
+    expect(session.pairFailed.value, isTrue);
+    await session.pair('123456');
+    expect(session.pairFailed.value, isFalse);
+  });
+
+  test('welcome stores the token and connects', () async {
+    session.start();
+    await settle();
+    links.single.receive(const Welcome(v: 1, laptop: 'LOQ', token: 'tok'));
+    await settle();
+    expect(session.state.value, LinkState.connected);
+    expect(session.laptop.value, 'LOQ');
+    expect(store.token, 'tok');
+    expect(jsonDecode(await store.file.readAsString())['token'], 'tok');
+  });
+
+  test('Session reconnects after the link closes', () async {
+    session.start();
+    await settle();
+    links.single.receive(const Welcome(v: 1, laptop: 'LOQ', token: 'tok'));
+    await settle();
+    await links.single.close();
+    await Future<void>.delayed(Duration.zero);
+    expect(session.state.value, LinkState.reconnecting);
+    await settle();
+    expect(links, hasLength(2));
+    expect((links.last.sent.first as Hello).token, 'tok');
+    links.last.receive(const Welcome(v: 1, laptop: 'LOQ', token: 'tok'));
+    await settle();
+    expect(session.state.value, LinkState.connected);
+  });
+
+  test('a link that fails to open is retried, still searching', () async {
+    var tries = 0;
+    session = Session(
+      open: () async {
+        tries++;
+        throw const SocketException('refused');
+      },
+      store: store,
+      retry: const Duration(milliseconds: 5),
+    );
+    session.start();
+    await settle();
+    expect(tries, greaterThan(1));
+    expect(session.state.value, LinkState.searching);
+  });
+
+  test('windows message updates the list', () async {
+    session.start();
+    await settle();
+    links.single.receive(const Windows([WinItem(hwnd: 7, title: 'Chrome', exe: 'chrome.exe', icon: 'k', active: true, minimised: false)]));
+    await settle();
+    expect(session.windows.value.single.hwnd, 7);
+  });
+
+  test('icon request resolves when the icon arrives and times out to null', () async {
+    session.start();
+    await settle();
+    final pending = session.icon('k1');
+    await settle();
+    expect(links.single.sent.whereType<IconGet>().single.key, 'k1');
+    links.single.receive(IconMsg(key: 'k1', png: base64Encode([1, 2, 3])));
+    expect(await pending, [1, 2, 3]);
+    expect(await session.icon('k1'), [1, 2, 3]); // cached: no second request
+    expect(links.single.sent.whereType<IconGet>(), hasLength(1));
+    expect(await session.icon('never'), isNull);
+  });
+
+  test('messages from the laptop update their notifiers', () async {
+    session.start();
+    await settle();
+    links.single
+      ..receive(const VolumeState(level: 0.4, muted: true))
+      ..receive(const Game(state: 'started', name: 'Doom', pid: 9))
+      ..receive(const Stats(cpu: 12, ramUsed: 1, ramTotal: 2, down: 0, up: 0))
+      ..receive(const Apps([AppItem(id: 'a', name: 'Notepad', icon: 'i')]));
+    await settle();
+    expect(session.volume.value!.muted, isTrue);
+    expect(session.game.value!.name, 'Doom');
+    expect(session.stats.value!.cpu, 12);
+    expect(session.apps.value.single.name, 'Notepad');
+  });
+
+  test('store round-trips through its file', () async {
+    store
+      ..token = 'tok'
+      ..device = 'Tablet';
+    await store.save();
+    final again = await Store.load(store.file);
+    expect((again.token, again.device), ('tok', 'Tablet'));
+  });
+}
