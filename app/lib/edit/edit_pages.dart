@@ -1,0 +1,99 @@
+import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../layout.dart';
+import '../look/look.dart';
+
+IconData kindIcon(PageKind k) => switch (k) {
+      PageKind.pinned => LucideIcons.pin,
+      PageKind.windows => LucideIcons.appWindow,
+      PageKind.stats => LucideIcons.gauge,
+      PageKind.custom => LucideIcons.layoutGrid,
+    };
+
+String kindName(PageKind k) => switch (k) {
+      PageKind.pinned => 'Pinned apps',
+      PageKind.windows => 'Windows',
+      PageKind.stats => 'Game stats',
+      PageKind.custom => 'Buttons',
+    };
+
+/// Add, rename, reorder and remove pages. The stats page can move but not
+/// go. Works on a copy: null if left without Done.
+Future<Layout?> editPages(BuildContext context, Layout layout) => Navigator.of(context).push<Layout>(
+      MaterialPageRoute(fullscreenDialog: true, builder: (_) => _EditPages(layout)),
+    );
+
+class _EditPages extends StatefulWidget {
+  const _EditPages(this.layout);
+  final Layout layout;
+
+  @override
+  State<_EditPages> createState() => _EditPagesState();
+}
+
+class _EditPagesState extends State<_EditPages> {
+  late final pages = [for (final p in widget.layout.pages) DeckPage(id: p.id, kind: p.kind, title: p.title, tiles: [...p.tiles])];
+
+  Future<void> add() async {
+    final kind = await showModalBottomSheet<PageKind>(
+      context: context,
+      backgroundColor: C.surface,
+      builder: (context) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          for (final k in [PageKind.pinned, PageKind.windows, PageKind.custom])
+            ListTile(leading: Icon(kindIcon(k)), title: Text(kindName(k)), onTap: () => Navigator.pop(context, k)),
+        ]),
+      ),
+    );
+    if (kind != null) setState(() => pages.add(DeckPage(id: DeckPage.newId(), kind: kind, title: kindName(kind))));
+  }
+
+  Future<void> rename(DeckPage p) async {
+    final text = TextEditingController(text: p.title);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Rename page'),
+        content: TextField(controller: text, autofocus: true, onSubmitted: (v) => Navigator.pop(context, v)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context, text.text), child: const Text('Save')),
+        ],
+      ),
+    );
+    if (name != null && name.trim().isNotEmpty) setState(() => p.title = name.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: C.bg,
+        appBar: AppBar(
+          backgroundColor: C.bg,
+          title: const Text('Pages'),
+          actions: [TextButton(onPressed: () => Navigator.pop(context, Layout(pages)), child: const Text('Done'))],
+        ),
+        body: ReorderableListView(
+          padding: const EdgeInsets.only(bottom: 32),
+          onReorderItem: (from, to) => setState(() => pages.insert(to, pages.removeAt(from))),
+          footer: Padding(
+            padding: const EdgeInsets.all(16),
+            child: TextButton.icon(onPressed: add, icon: const Icon(LucideIcons.plus), label: const Text('Add page')),
+          ),
+          children: [
+            for (final p in pages)
+              ListTile(
+                key: ValueKey(p.id),
+                leading: Icon(kindIcon(p.kind), color: C.accent),
+                title: Text(p.title),
+                subtitle: Text(kindName(p.kind), style: const TextStyle(color: C.muted)),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  IconButton(tooltip: 'Rename ${p.title}', icon: const Icon(LucideIcons.pencil), onPressed: () => rename(p)),
+                  if (p.kind != PageKind.stats)
+                    IconButton(tooltip: 'Remove ${p.title}', icon: const Icon(LucideIcons.trash2), onPressed: () => setState(() => pages.remove(p))),
+                ]),
+              ),
+          ],
+        ),
+      );
+}

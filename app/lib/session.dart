@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import 'layout.dart';
 import 'link/link.dart';
 import 'protocol/msg.dart';
 
@@ -15,6 +16,7 @@ class Store {
   final File file;
   String? token;
   String device = 'Phone';
+  Layout? layout;
 
   static Future<Store> load(File file) async {
     final s = Store(file);
@@ -22,6 +24,13 @@ class Store {
       final j = jsonDecode(await file.readAsString()) as Map<String, Object?>;
       s.token = j['token'] as String?;
       s.device = j['device'] as String? ?? s.device;
+      try {
+        final layout = j['layout'];
+        if (layout is Map<String, Object?>) s.layout = Layout.fromJson(layout);
+        if (s.layout?.pages.isEmpty ?? false) s.layout = null;
+      } on TypeError {
+        // a damaged layout costs only the layout, not the pairing
+      }
     } on FileSystemException {
       // first run
     } on FormatException {
@@ -33,7 +42,7 @@ class Store {
   Future<void> save() async {
     await file.parent.create(recursive: true);
     final tmp = File('${file.path}.tmp');
-    await tmp.writeAsString(jsonEncode({'token': token, 'device': device}));
+    await tmp.writeAsString(jsonEncode({'token': token, 'device': device, 'layout': layout?.toJson()}));
     await tmp.rename(file.path);
   }
 }

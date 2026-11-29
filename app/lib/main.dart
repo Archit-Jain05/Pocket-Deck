@@ -5,10 +5,10 @@ import 'package:path_provider/path_provider.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'connect_screen.dart';
+import 'layout.dart';
 import 'link/tcp_link.dart';
 import 'look/look.dart';
 import 'pages/deck_view.dart';
-import 'pages/windows_page.dart';
 import 'session.dart';
 
 Future<void> main() async {
@@ -25,9 +25,18 @@ Future<void> main() async {
   runApp(PocketDeck(session: session));
 }
 
-class PocketDeck extends StatelessWidget {
+class PocketDeck extends StatefulWidget {
   const PocketDeck({super.key, required this.session});
   final Session session;
+
+  @override
+  State<PocketDeck> createState() => PocketDeckState();
+}
+
+class PocketDeckState extends State<PocketDeck> {
+  /// The deck keeps its place (and the game switch reaches it) across reconnects.
+  final deck = GlobalKey<DeckViewState>();
+  Session get session => widget.session;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -43,9 +52,42 @@ class PocketDeck extends StatelessWidget {
           body: DotGround(
             child: ValueListenableBuilder(
               valueListenable: session.state,
-              builder: (context, state, _) => state == LinkState.connected
-                  ? DeckView(session: session, pages: [WindowsPage(session: session)])
-                  : ConnectScreen(session: session),
+              builder: (context, state, _) => switch (state) {
+                LinkState.connected || LinkState.reconnecting => Stack(children: [
+                    AbsorbPointer(
+                      absorbing: state == LinkState.reconnecting,
+                      child: AnimatedOpacity(
+                        opacity: state == LinkState.reconnecting ? 0.4 : 1,
+                        duration: const Duration(milliseconds: 200),
+                        child: DeckView(key: deck, session: session, layout: session.store.layout ?? Layout.initial()),
+                      ),
+                    ),
+                    if (state == LinkState.reconnecting) const _Reconnecting(),
+                  ]),
+                _ => ConnectScreen(session: session),
+              },
+            ),
+          ),
+        ),
+      );
+}
+
+/// Over the deck while the link is down: the pages stay, dimmed.
+class _Reconnecting extends StatelessWidget {
+  const _Reconnecting();
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Glass(
+              radius: 24,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                child: Text('Reconnecting…', style: Theme.of(context).textTheme.titleMedium),
+              ),
             ),
           ),
         ),

@@ -8,7 +8,11 @@ import 'package:pocketdeck/session.dart';
 
 /// A session that never connects: tests set its notifiers and read what it sent.
 class FakeSession extends Session {
-  FakeSession() : super(open: () => throw UnimplementedError(), store: Store(File('unused')));
+  FakeSession()
+      : super(
+          open: () => throw UnimplementedError(),
+          store: Store(File('${Directory.systemTemp.path}/pocketdeck-test-${DateTime.now().microsecondsSinceEpoch}.json')),
+        );
 
   final sent = <Msg>[];
   final iconBytes = <String, Uint8List>{};
