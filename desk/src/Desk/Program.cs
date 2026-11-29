@@ -21,6 +21,8 @@ static class Program
         if (volume is not null) volume.Changed += (level, muted) => _ = hub.BroadcastAsync(new VolumeState(level, muted));
         using var stop = new CancellationTokenSource();
         _ = handler.WatchWindowsAsync(hub, stop.Token);
+        using var metrics = new MetricsSampler();
+        _ = SendStatsAsync(hub, metrics, stop.Token);
 
         var tcp = new TcpServer(hub);
         tcp.Start();
@@ -31,5 +33,24 @@ static class Program
         Application.Run(new TrayContext(pairing, adbPath));
         stop.Cancel();
         tcp.Stop();
+    }
+
+    /// Every second, `stats` to the phones, but only while one is watching.
+    static async Task SendStatsAsync(Hub hub, MetricsSampler metrics, CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        var idle = true;
+        while (await timer.WaitForNextTickAsync(ct))
+        {
+            if (hub.Subscribers == 0)
+            {
+                idle = true;
+                continue;
+            }
+            if (idle) metrics.Restart();
+            idle = false;
+            try { await hub.BroadcastAsync(metrics.Sample(fps: null)); }
+            catch (Exception) { } // a failed reading skips one second
+        }
     }
 }

@@ -16,3 +16,4 @@ IsWindow
 ShowWindow
 SendInput
 SetForegroundWindow
+GlobalMemoryStatusEx
