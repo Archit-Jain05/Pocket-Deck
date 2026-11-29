@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Deck.Core/Deck.Core.csproj" />
+    <Project Path="src/Desk/Desk.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Deck.Core.Tests/Deck.Core.Tests.csproj" />
