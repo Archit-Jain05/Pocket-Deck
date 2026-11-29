@@ -1,0 +1,72 @@
+# PocketDeck
+
+A stream deck of your own: an Android app (phone or tablet) that controls a Windows 11 laptop over a USB cable or Bluetooth. You get pages of pinned apps, the laptop's open windows, game stats that come up by themselves when a game starts, and pages of media, volume and shortcut buttons.
+
+- `app/`: the Flutter Android app.
+- `desk/`: **Desk**, the C# tray program on the laptop.
+- `protocol/`: the messages between them (`PROTOCOL.md`) and one example of each.
+- `docs/superpowers/`: the design spec and the implementation plan.
+
+## Build and test
+
+You need the .NET 10 SDK, Flutter 3.44 or later, and adb (Android platform-tools) on the laptop.
+
+```sh
+dotnet test desk                      # laptop logic
+cd app && flutter analyze && flutter test
+```
+
+## Install Desk on the laptop
+
+From an **elevated** PowerShell (Run as administrator):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File desk\install.ps1
+```
+
+This publishes Desk to `%LocalAppData%\PocketDeck\Desk.exe`. It also registers a log-on task that starts Desk with highest privileges, so there's no prompt, and it runs on battery too. Desk appears in the tray, and sign-outs and restarts bring it back.
+
+Desk runs elevated for the CPU temperature driver and PresentMon, and so it can switch to and type into apps that themselves run as admin. Apps you launch from the phone still start **unelevated**, through `explorer.exe`.
+
+Optional extras, explained in [`desk/tools/README.md`](desk/tools/README.md):
+
+- **PresentMon** for FPS. Set `PresentMonPath` in `%AppData%\PocketDeck\settings.json`.
+- **PawnIO** for CPU temperature.
+
+Without either, the stats page shows a dash for those figures.
+
+**Uninstall:** run `schtasks /Delete /TN PocketDeck /F`, quit Desk from the tray, then delete `%LocalAppData%\PocketDeck` and `%AppData%\PocketDeck`.
+
+## Install the app
+
+```sh
+cd app && flutter build apk --release
+adb install -r build/app/outputs/flutter-apk/app-release.apk
+```
+
+## Use
+
+1. **Connect.** Plug the phone into the laptop. USB debugging must be on, and wireless debugging works too. Desk sets up `adb reverse` by itself and keeps it set up.
+2. **Pair, once per device.** On the laptop, right-click the tray icon and choose **Pair a device**. Type the 6-digit code on the phone. The code works for 2 minutes and for one device, and five wrong tries close pairing. Nothing that isn't paired can open pairing or control the laptop.
+3. **Pages.** Swipe between them. **Edit pages** (top right), or a long press on the dots, adds, renames, reorders or removes pages. The stats page can move but can't be removed.
+   - **Pinned:** tap *Pin apps* and pick from the laptop's Start menu.
+   - **Windows:** tap a window to bring it to the front, or to minimise it if it's already in front.
+   - **Game stats:** FPS, CPU, GPU, temperatures, network and RAM. When a game starts, the deck switches here by itself, and when it ends it goes back to where you were, unless you moved meanwhile.
+   - **Buttons:** media keys, volume (buttons or a slider) and keyboard shortcuts. A long press on a button moves or removes it.
+4. **Bluetooth.** First pair the laptop in Android's Bluetooth settings. Then, on the connect screen, tap **No cable? Use Bluetooth** and pick it. The cable is always tried first, and Bluetooth is the fallback.
+5. **Games.** A game is anything in a Steam or Epic library, anything on your own list, or anything that fills the screen while the GPU is at least 60% busy. Browsers and video players never count. If Desk gets one wrong, switch to the app, then use the tray: **"x.exe is a game"** or **"x.exe is not a game"**.
+
+## Full check
+
+Not yet run on the devices. Do it on the phone, then the tablet, and record the results here.
+
+| # | Check | Phone | Tablet |
+|---|---|---|---|
+| 1 | Pair the device with the tray code | | |
+| 2 | Pin and launch 3 apps; Task Manager → Details shows Elevated = No | | |
+| 3 | Switch and minimise windows, including over a full-screen game | | |
+| 4 | A buttons page: play/pause, volume slider, Win+D | | |
+| 5 | Start a game: the deck switches to stats; quit: it returns | | |
+| 6 | Pull the cable: "Reconnecting…", back within 5 s of plugging in | | |
+| 7 | Bluetooth only (cable out) | | |
+| 8 | Phone and tablet connected at the same time | | |

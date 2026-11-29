@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -15,6 +16,8 @@ import 'session.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // The whole screen is the deck; bars come back with a swipe. Any orientation.
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   final docs = await getApplicationDocumentsDirectory();
   final store = await Store.load(File('${docs.path}/pocketdeck.json'));
   final view = WidgetsBinding.instance.platformDispatcher.views.first;
