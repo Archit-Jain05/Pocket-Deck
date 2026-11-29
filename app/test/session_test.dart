@@ -168,6 +168,16 @@ void main() {
     expect(session.apps.value.single.name, 'Notepad');
   });
 
+  test('overlapping saves all succeed and the last one wins', () async {
+    final saves = <Future<void>>[];
+    for (var i = 0; i < 20; i++) {
+      store.token = 'tok$i';
+      saves.add(store.save()); // the deck saves without waiting
+    }
+    await Future.wait(saves);
+    expect((await Store.load(store.file)).token, 'tok19');
+  });
+
   test('store round-trips through its file', () async {
     store
       ..token = 'tok'

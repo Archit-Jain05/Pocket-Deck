@@ -44,10 +44,19 @@ class Store {
     return s;
   }
 
-  Future<void> save() async {
+  Future<void> _saving = Future.value();
+
+  /// Saves what's here now. Saves run one after another in the order asked
+  /// (callers often don't wait), so the last one asked for is what's kept.
+  Future<void> save() {
+    final json = jsonEncode({'token': token, 'device': device, 'btAddress': btAddress, 'btName': btName, 'layout': layout?.toJson()});
+    return _saving = _saving.catchError((Object _) {}).then((_) => _write(json));
+  }
+
+  Future<void> _write(String json) async {
     await file.parent.create(recursive: true);
     final tmp = File('${file.path}.tmp');
-    await tmp.writeAsString(jsonEncode({'token': token, 'device': device, 'btAddress': btAddress, 'btName': btName, 'layout': layout?.toJson()}));
+    await tmp.writeAsString(json);
     await tmp.rename(file.path);
   }
 }

@@ -60,6 +60,14 @@ public class PairingTests
         Assert.False(Make.Hub(path).Pairing.IsKnown(token + "x"));
     }
 
+    [Fact] public void A_damaged_pairing_file_starts_empty_instead_of_crashing() {
+        var path = Make.TempFile();
+        File.WriteAllText(path, "{ not json");
+        var pairing = Make.Hub(path).Pairing;
+        Assert.False(pairing.IsKnown("anything"));
+        Assert.NotNull(pairing.TryPair(pairing.Open(), "S25")); // and pairing still works
+    }
+
     [Fact] public void Token_is_32_bytes_base64url() {
         var (_, pairing, _, _, _) = Make.Hub();
         Assert.Matches("^[A-Za-z0-9_-]{43}$", pairing.TryPair(pairing.Open(), "S25"));

@@ -65,8 +65,20 @@ public sealed class PairingStore(string path, TimeProvider clock)
 
     static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };
 
-    static List<Entry> Load(string path) =>
-        File.Exists(path) ? JsonSerializer.Deserialize<List<Entry>>(File.ReadAllText(path), Json) ?? [] : [];
+    static List<Entry> Load(string path)
+    {
+        if (!File.Exists(path)) return [];
+        try
+        {
+            return JsonSerializer.Deserialize<List<Entry>>(File.ReadAllText(path), Json) ?? [];
+        }
+        catch (JsonException)
+        {
+            // Damaged: start with no pairings (devices pair again) rather than never starting. Keep it aside.
+            File.Move(path, path + ".damaged", overwrite: true);
+            return [];
+        }
+    }
 
     void Save()
     {
