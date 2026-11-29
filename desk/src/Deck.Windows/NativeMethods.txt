@@ -17,3 +17,6 @@ ShowWindow
 SendInput
 SetForegroundWindow
 GlobalMemoryStatusEx
+GetWindowRect
+MonitorFromWindow
+GetMonitorInfo

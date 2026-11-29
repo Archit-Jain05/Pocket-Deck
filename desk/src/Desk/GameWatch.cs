@@ -1,0 +1,79 @@
+using Deck.Core;
+using Deck.Windows;
+
+namespace Desk;
+
+/// Once a second: is a game on (start or stop PresentMon, tell the phones),
+/// and `stats` while a phone is watching or a game is on.
+public sealed class GameWatch(Hub hub, Handler handler, MetricsSampler metrics, ForegroundProbe probe, PresentMonRunner presentMon, Settings settings)
+{
+    // Never what the user means by "this": the shell, which owns the taskbar the tray menu opens from, and Desk.
+    static readonly HashSet<string> Shell = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "explorer.exe", "Desk.exe", "ShellExperienceHost.exe", "StartMenuExperienceHost.exe", "SearchHost.exe",
+    };
+
+    readonly Lock _gate = new();
+    readonly GameDetector _detector = new(RulesFrom(settings));
+
+    /// The last app in front that wasn't the shell: what the tray's "is a game" items act on.
+    public string? LastForegroundExe { get; private set; }
+
+    static GameRules RulesFrom(Settings s) => new(
+        GameLibraries.Folders(),
+        new HashSet<string>(s.AlwaysGames, StringComparer.OrdinalIgnoreCase),
+        new HashSet<string>(GameRules.DefaultNever.Concat(s.NeverGames), StringComparer.OrdinalIgnoreCase));
+
+    /// "This is a game" (true) or "Not a game" (false) for LastForegroundExe.
+    public void Mark(bool isGame)
+    {
+        if (LastForegroundExe is not { } exe) return;
+        lock (_gate)
+        {
+            settings.AlwaysGames.RemoveAll(e => e.Equals(exe, StringComparison.OrdinalIgnoreCase));
+            settings.NeverGames.RemoveAll(e => e.Equals(exe, StringComparison.OrdinalIgnoreCase));
+            (isGame ? settings.AlwaysGames : settings.NeverGames).Add(exe);
+            settings.Save();
+            _detector.Rules = RulesFrom(settings);
+        }
+    }
+
+    public async Task RunAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        var statsIdle = true;
+        while (await timer.WaitForNextTickAsync(ct))
+        {
+            try
+            {
+                var sample = probe.Sample(() => metrics.Nvml?.GpuLoad());
+                var exe = Path.GetFileName(sample.ForegroundExePath);
+                if (exe.Length > 0 && !Shell.Contains(exe)) LastForegroundExe = exe;
+
+                GameEvent? e;
+                lock (_gate) e = _detector.Sample(sample);
+                if (e is not null)
+                {
+                    var game = new Game(e.State, e.Name, e.Pid);
+                    if (e.State == "started") presentMon.Watch(e.Pid);
+                    else presentMon.Stop();
+                    handler.CurrentGame = e.State == "started" ? game : null;
+                    await hub.BroadcastAsync(game);
+                }
+
+                if (hub.Subscribers == 0 && handler.CurrentGame is null)
+                {
+                    statsIdle = true;
+                    continue;
+                }
+                if (statsIdle) metrics.Restart();
+                statsIdle = false;
+                await hub.BroadcastAsync(metrics.Sample(presentMon.Fps()));
+            }
+            catch (Exception)
+            {
+                // one bad second (a process vanishing mid-read) must not stop the watch
+            }
+        }
+    }
+}

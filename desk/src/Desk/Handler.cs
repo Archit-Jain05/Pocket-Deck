@@ -12,6 +12,9 @@ public sealed class Handler(WindowEnumerator windows, WindowCommands windowComma
     /// The window list as last sent to the phones. Commands may only name these.
     public volatile IReadOnlyList<WinItem> LastWindows = [];
 
+    /// The game being played, if any: a phone that connects mid-game hears about it.
+    public volatile Game? CurrentGame;
+
     IReadOnlyList<AppEntry> _apps = [];
     DateTime _scannedAt = DateTime.MinValue;
 
@@ -83,6 +86,7 @@ public sealed class Handler(WindowEnumerator windows, WindowCommands windowComma
     {
         await c.SendAsync(new WindowsMsg(LastWindows));
         if (volume is not null) await c.SendAsync(new VolumeState(volume.Level, volume.Muted));
+        if (CurrentGame is { } game) await c.SendAsync(game);
     }
 
     /// Every 500 ms, sends the window list to every phone if it changed.

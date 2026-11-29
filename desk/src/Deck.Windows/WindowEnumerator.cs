@@ -63,18 +63,24 @@ public sealed class WindowEnumerator(IconCache icons)
         uint pid = 0;
         _ = PInvoke.GetWindowThreadProcessId(h, &pid);
         if (seen.TryGetValue(pid, out var known) || _exeByPid.TryGetValue(pid, out known)) return seen[pid] = known;
+        return seen[pid] = ProcessPath(pid);
+    }
 
-        var path = "";
+    /// The full path of a process's exe, or "" if it can't be read.
+    public static unsafe string ProcessPath(uint pid)
+    {
         var process = PInvoke.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
-        if (!process.IsNull)
+        if (process.IsNull) return "";
+        try
         {
             var buf = new char[1024];
             uint size = (uint)buf.Length;
             fixed (char* p = buf)
-                if (PInvoke.QueryFullProcessImageName(process, PROCESS_NAME_FORMAT.PROCESS_NAME_WIN32, p, &size))
-                    path = new string(p, 0, (int)size);
+                return PInvoke.QueryFullProcessImageName(process, PROCESS_NAME_FORMAT.PROCESS_NAME_WIN32, p, &size) ? new string(p, 0, (int)size) : "";
+        }
+        finally
+        {
             PInvoke.CloseHandle(process);
         }
-        return seen[pid] = path;
     }
 }

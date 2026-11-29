@@ -22,7 +22,9 @@ static class Program
         using var stop = new CancellationTokenSource();
         _ = handler.WatchWindowsAsync(hub, stop.Token);
         using var metrics = new MetricsSampler();
-        _ = SendStatsAsync(hub, metrics, stop.Token);
+        using var presentMon = new PresentMonRunner(settings.PresentMonPath);
+        var games = new GameWatch(hub, handler, metrics, new ForegroundProbe(), presentMon, settings);
+        _ = games.RunAsync(stop.Token);
 
         var tcp = new TcpServer(hub);
         tcp.Start();
@@ -30,27 +32,8 @@ static class Program
         using var adb = adbPath is null ? null : new AdbReverse(adbPath);
         adb?.Start();
 
-        Application.Run(new TrayContext(pairing, adbPath));
+        Application.Run(new TrayContext(pairing, games, adbPath));
         stop.Cancel();
         tcp.Stop();
-    }
-
-    /// Every second, `stats` to the phones, but only while one is watching.
-    static async Task SendStatsAsync(Hub hub, MetricsSampler metrics, CancellationToken ct)
-    {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
-        var idle = true;
-        while (await timer.WaitForNextTickAsync(ct))
-        {
-            if (hub.Subscribers == 0)
-            {
-                idle = true;
-                continue;
-            }
-            if (idle) metrics.Restart();
-            idle = false;
-            try { await hub.BroadcastAsync(metrics.Sample(fps: null)); }
-            catch (Exception) { } // a failed reading skips one second
-        }
     }
 }
