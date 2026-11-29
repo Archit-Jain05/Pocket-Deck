@@ -6,6 +6,8 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'connect_screen.dart';
 import 'layout.dart';
+import 'link/bt_link.dart';
+import 'link/open_link.dart';
 import 'link/tcp_link.dart';
 import 'look/look.dart';
 import 'pages/deck_view.dart';
@@ -18,7 +20,7 @@ Future<void> main() async {
   final view = WidgetsBinding.instance.platformDispatcher.views.first;
   store.device = view.physicalSize.shortestSide / view.devicePixelRatio >= 600 ? 'Tablet' : 'Phone';
 
-  final session = Session(open: TcpLink.connect, store: store);
+  final session = Session(open: () => openLink(store, usb: TcpLink.connect, bluetooth: BtLink.connect), store: store);
   // The screen stays on while connected, and nowhere else.
   session.state.addListener(() => WakelockPlus.toggle(enable: session.state.value == LinkState.connected));
   session.start();

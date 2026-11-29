@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'look/look.dart';
+import 'link/bt_link.dart';
 import 'session.dart';
 
 /// Everything before the deck: looking for the laptop, pairing, reconnecting.
@@ -28,11 +29,15 @@ class ConnectScreen extends StatelessWidget {
                         detail: laptop == null ? 'Your pages are kept.' : 'Looking for $laptop. Your pages are kept.',
                       ),
                     ),
-                  _ => const _Message(
-                      icon: LucideIcons.usb,
-                      title: 'Plug the phone into the laptop',
-                      detail: 'PocketDeck needs to be running on the laptop, with USB debugging on here.',
-                    ),
+                  _ => Column(mainAxisSize: MainAxisSize.min, children: [
+                      const _Message(
+                        icon: LucideIcons.usb,
+                        title: 'Plug the phone into the laptop',
+                        detail: 'PocketDeck needs to be running on the laptop, with USB debugging on here.',
+                      ),
+                      const SizedBox(height: 24),
+                      _BluetoothChoice(session: session),
+                    ]),
                 },
               ),
             ),
@@ -110,4 +115,49 @@ class _PairingState extends State<_Pairing> {
       KeyPad(onKey: press),
     ]);
   }
+}
+
+/// No cable: fall back to a laptop paired in Android's Bluetooth settings.
+class _BluetoothChoice extends StatefulWidget {
+  const _BluetoothChoice({required this.session});
+  final Session session;
+
+  @override
+  State<_BluetoothChoice> createState() => _BluetoothChoiceState();
+}
+
+class _BluetoothChoiceState extends State<_BluetoothChoice> {
+  Store get store => widget.session.store;
+
+  void say(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> choose() async {
+    if (!await PlatformBtChannel.ensurePermission()) return say('PocketDeck needs the Nearby devices permission for Bluetooth.');
+    final devices = await PlatformBtChannel().bonded();
+    if (!mounted) return;
+    if (devices.isEmpty) return say("Pair the laptop in Android's Bluetooth settings first.");
+    final picked = await showModalBottomSheet<(String, String)?>(
+      context: context,
+      backgroundColor: C.surface,
+      builder: (context) => SafeArea(
+        child: ListView(shrinkWrap: true, children: [
+          for (final d in devices) ListTile(leading: const Icon(LucideIcons.bluetooth), title: Text(d.$1), subtitle: Text(d.$2), onTap: () => Navigator.pop(context, d)),
+          ListTile(leading: const Icon(LucideIcons.usb), title: const Text('USB only'), onTap: () => Navigator.pop(context, ('', ''))),
+        ]),
+      ),
+    );
+    if (picked == null) return;
+    setState(() {
+      store.btName = picked.$1.isEmpty ? null : picked.$1;
+      store.btAddress = picked.$2.isEmpty ? null : picked.$2;
+    });
+    await store.save();
+  }
+
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+        onPressed: choose,
+        icon: const Icon(LucideIcons.bluetooth),
+        label: Text(store.btName == null ? 'No cable? Use Bluetooth' : 'Bluetooth: ${store.btName} · Change'),
+      );
 }

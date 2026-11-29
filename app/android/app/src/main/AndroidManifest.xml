@@ -1,6 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The USB link is a socket to 127.0.0.1 (adb reverse): release builds need this too. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Bluetooth to a laptop already paired in Android settings. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <application
-        android:label="pocketdeck"
+        android:label="PocketDeck"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

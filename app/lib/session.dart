@@ -18,12 +18,17 @@ class Store {
   String device = 'Phone';
   Layout? layout;
 
+  /// The Bluetooth device to fall back to when there's no cable, and its name.
+  String? btAddress, btName;
+
   static Future<Store> load(File file) async {
     final s = Store(file);
     try {
       final j = jsonDecode(await file.readAsString()) as Map<String, Object?>;
       s.token = j['token'] as String?;
       s.device = j['device'] as String? ?? s.device;
+      s.btAddress = j['btAddress'] as String?;
+      s.btName = j['btName'] as String?;
       try {
         final layout = j['layout'];
         if (layout is Map<String, Object?>) s.layout = Layout.fromJson(layout);
@@ -42,7 +47,7 @@ class Store {
   Future<void> save() async {
     await file.parent.create(recursive: true);
     final tmp = File('${file.path}.tmp');
-    await tmp.writeAsString(jsonEncode({'token': token, 'device': device, 'layout': layout?.toJson()}));
+    await tmp.writeAsString(jsonEncode({'token': token, 'device': device, 'btAddress': btAddress, 'btName': btName, 'layout': layout?.toJson()}));
     await tmp.rename(file.path);
   }
 }

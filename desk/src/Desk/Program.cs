@@ -31,6 +31,8 @@ static class Program
         var adbPath = AdbReverse.Find(settings.AdbPath);
         using var adb = adbPath is null ? null : new AdbReverse(adbPath);
         adb?.Start();
+        using var bluetooth = new BluetoothServer(hub);
+        _ = Task.Run(bluetooth.StartAsync); // no radio: Bluetooth just stays off
 
         Application.Run(new TrayContext(pairing, games, adbPath));
         stop.Cancel();
