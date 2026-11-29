@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -7,22 +9,41 @@ import '../session.dart';
 
 bool isTablet(BuildContext context) => MediaQuery.sizeOf(context).shortestSide >= 600;
 
-/// The deck's grid: glass tiles 160 wide on a phone, 200 on a tablet.
+/// The deck's grid: glass tiles about 160 wide on a phone and 200 on a
+/// tablet (columns sized like GridView's max-extent grid), 136 high.
+/// A [Wide] child takes two columns.
 class DeckGrid extends StatelessWidget {
   const DeckGrid({super.key, required this.children});
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => GridView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
-        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-          maxCrossAxisExtent: isTablet(context) ? 200 : 160,
-          mainAxisExtent: 136,
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-        ),
-        children: children,
-      );
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        const gap = 8.0;
+        final usable = box.maxWidth - 32;
+        final cols = math.max(1, (usable / ((isTablet(context) ? 200 : 160) + gap)).ceil());
+        final width = (usable - gap * (cols - 1)) / cols;
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
+          child: Wrap(spacing: gap, runSpacing: gap, children: [
+            for (final (i, child) in children.indexed)
+              SizedBox(
+                key: ValueKey('tile-$i'),
+                width: child is Wide && cols > 1 ? width * 2 + gap : width,
+                height: 136,
+                child: child,
+              ),
+          ]),
+        );
+      });
+}
+
+/// A grid child two columns wide.
+class Wide extends StatelessWidget {
+  const Wide({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
 }
 
 /// One glass tile: an icon over up to two lines of label.

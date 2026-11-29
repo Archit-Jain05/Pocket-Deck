@@ -7,6 +7,7 @@ import '../edit/edit_pages.dart';
 import '../layout.dart';
 import '../look/look.dart';
 import '../session.dart';
+import 'custom_page.dart';
 import 'pinned_page.dart';
 import 'tile.dart';
 import 'windows_page.dart';
@@ -52,7 +53,7 @@ class DeckViewState extends State<DeckView> {
         PageKind.pinned => PinnedPage(key: ValueKey(p.id), session: widget.session, page: p, onChanged: (_) => _save()),
         PageKind.windows => WindowsPage(key: ValueKey(p.id), session: widget.session),
         PageKind.stats => EmptyNote(p.title, key: ValueKey(p.id)), // Task 15
-        PageKind.custom => EmptyNote(p.title, key: ValueKey(p.id)), // Task 11
+        PageKind.custom => CustomPage(key: ValueKey(p.id), session: widget.session, page: p, onChanged: (_) => _save()),
       };
 
   @override
