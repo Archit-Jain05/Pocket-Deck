@@ -1,0 +1,11 @@
+Application,ProcessID,SwapChainAddress,Runtime,SyncInterval,PresentFlags,AllowsTearing,PresentMode,Dropped,TimeInSeconds,msInPresentAPI,msBetweenPresents,msBetweenDisplayChange,msUntilRenderComplete,msUntilDisplayed
+Cyberpunk2077.exe,18244,0x000001F2A3B4C5D0,DXGI,0,512,1,Hardware: Independent Flip,0,12.000000,0.123,16.467,16.667,5.432,20.111
+Cyberpunk2077.exe,18244,0x000001F2A3B4C5D0,DXGI,0,512,1,Hardware: Independent Flip,0,12.016700,0.123,16.667,16.667,5.432,20.111
+Cyberpunk2077.exe,18244,0x000001F2A3B4C5D0,DXGI,0,512,1,Hardware: Independent Flip,0,12.033400,0.123,16.867,16.667,5.432,20.111
+Cyberpunk2077.exe,18244,0x000001F2A3B4C5D0,DXGI,0,512,1,Hardware: Independent Flip,0,12.050100,0.123,16.467,16.667,5.432,20.111
+Cyberpunk2077.exe,18244,0x000001F2A3B4C5D0,DXGI,0,512,1,Hardware: Independent Flip,0,12.066800,0.123,16.667,16.667,5.432,20.111
+Cyberpunk2077.exe,18244,0x000001F2A3B4C5D0,DXGI,0,512,1,Hardware: Independent Flip,0,12.083500,0.123,16.867,16.667,5.432,20.111
+Cyberpunk2077.exe,18244,0x000001F2A3B4C5D0,DXGI,0,512,1,Hardware: Independent Flip,0,12.100200,0.123,16.467,16.667,5.432,20.111
+Cyberpunk2077.exe,18244,0x000001F2A3B4C5D0,DXGI,0,512,1,Hardware: Independent Flip,0,12.116900,0.123,16.667,16.667,5.432,20.111
+Cyberpunk2077.exe,18244,0x000001F2A3B4C5D0,DXGI,0,512,1,Hardware: Independent Flip,0,12.133600,0.123,16.867,16.667,5.432,20.111
+Cyberpunk2077.exe,18244,0x000001F2A3B4C5D0,DXGI,0,512,1,Hardware: Independent Flip,0,12.150300,0.123,16.467,16.667,5.432,20.111

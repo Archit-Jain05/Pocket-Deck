@@ -19,6 +19,7 @@
     <Using Include="Xunit" />
     <ProjectReference Include="..\..\src\Deck.Core\Deck.Core.csproj" />
     <None Include="..\..\..\protocol\fixtures\*.json" LinkBase="fixtures" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="fixtures\*.csv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
