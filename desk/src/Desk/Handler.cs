@@ -1,12 +1,13 @@
 using Deck.Core;
 using Deck.Windows;
 using IconMsg = Deck.Core.Icon;
+using KeysMsg = Deck.Core.Keys;
 using WindowsMsg = Deck.Core.Windows;
 
 namespace Desk;
 
 /// Commands from paired devices.
-public sealed class Handler(WindowEnumerator windows, WindowCommands windowCommands, IconCache icons, StartMenuScanner startMenu) : ICommandHandler
+public sealed class Handler(WindowEnumerator windows, WindowCommands windowCommands, IconCache icons, StartMenuScanner startMenu, Volume? volume) : ICommandHandler
 {
     /// The window list as last sent to the phones. Commands may only name these.
     public volatile IReadOnlyList<WinItem> LastWindows = [];
@@ -43,6 +44,27 @@ public sealed class Handler(WindowEnumerator windows, WindowCommands windowComma
             case IconGet g when icons.Png(g.Key) is { } png:
                 await from.SendAsync(new IconMsg(g.Key, png));
                 break;
+
+            case KeysMsg k:
+                IReadOnlyList<ushort> vks;
+                try { vks = KeyCombo.Parse(k.Combo); }
+                catch (FormatException) { await from.SendAsync(new Error("That shortcut isn't valid.")); break; }
+                Input.Press(vks);
+                break;
+
+            case Media md:
+                try { Input.Media(md.Op); }
+                catch (ArgumentException) { await from.SendAsync(new Error("That media key isn't supported.")); }
+                break;
+
+            case VolumeCmd v when volume is null:
+                await from.SendAsync(new Error("There's no sound device to control."));
+                break;
+
+            case VolumeCmd v:
+                try { volume.Apply(v.Op, v.Level); } // the Changed event tells every phone
+                catch (ArgumentException) { await from.SendAsync(new Error("That volume action isn't supported.")); }
+                break;
         }
     }
 
@@ -57,7 +79,11 @@ public sealed class Handler(WindowEnumerator windows, WindowCommands windowComma
         return _apps;
     }
 
-    public Task OnPairedAsync(IConnection c) => c.SendAsync(new WindowsMsg(LastWindows));
+    public async Task OnPairedAsync(IConnection c)
+    {
+        await c.SendAsync(new WindowsMsg(LastWindows));
+        if (volume is not null) await c.SendAsync(new VolumeState(volume.Level, volume.Muted));
+    }
 
     /// Every 500 ms, sends the window list to every phone if it changed.
     public async Task WatchWindowsAsync(Hub hub, CancellationToken ct)
