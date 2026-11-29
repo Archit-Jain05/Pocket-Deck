@@ -1,0 +1,103 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../look/look.dart';
+import '../session.dart';
+
+bool isTablet(BuildContext context) => MediaQuery.sizeOf(context).shortestSide >= 600;
+
+/// The deck's grid: glass tiles 160 wide on a phone, 200 on a tablet.
+class DeckGrid extends StatelessWidget {
+  const DeckGrid({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => GridView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
+        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: isTablet(context) ? 200 : 160,
+          mainAxisExtent: 136,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+        ),
+        children: children,
+      );
+}
+
+/// One glass tile: an icon over up to two lines of label.
+class DeckTile extends StatelessWidget {
+  const DeckTile({super.key, required this.icon, required this.label, this.active = false, this.dim = false, this.onTap, this.onLongPress});
+  final Widget icon;
+  final String label;
+  final bool active, dim;
+  final VoidCallback? onTap, onLongPress;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+        child: Semantics(
+          button: true,
+          selected: active,
+          child: Opacity(
+            opacity: dim ? 0.48 : 1,
+            child: Glass(
+              child: DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: active ? Border.all(color: C.accent, width: 2) : null,
+                ),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: onTap == null
+                        ? null
+                        : () {
+                            HapticFeedback.selectionClick();
+                            onTap!();
+                          },
+                    onLongPress: onLongPress,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        SizedBox.square(dimension: 48, child: icon),
+                        const SizedBox(height: 8),
+                        Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodyMedium),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// A laptop icon by key, with a plain glyph until (or unless) it arrives.
+class LaptopIcon extends StatelessWidget {
+  const LaptopIcon({super.key, required this.session, required this.iconKey, this.fallback = LucideIcons.appWindow});
+  final Session session;
+  final String iconKey;
+  final IconData fallback;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+        future: session.icon(iconKey),
+        builder: (context, snap) => snap.data == null
+            ? Icon(fallback, size: 32, color: C.muted)
+            : Image.memory(snap.data!, width: 48, height: 48, filterQuality: FilterQuality.medium, gaplessPlayback: true),
+      );
+}
+
+/// A short centred note for an empty page.
+class EmptyNote extends StatelessWidget {
+  const EmptyNote(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Text(text, style: Theme.of(context).textTheme.bodyLarge!.copyWith(color: C.muted)),
+      );
+}

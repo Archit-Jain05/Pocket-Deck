@@ -7,6 +7,8 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'connect_screen.dart';
 import 'link/tcp_link.dart';
 import 'look/look.dart';
+import 'pages/deck_view.dart';
+import 'pages/windows_page.dart';
 import 'session.dart';
 
 Future<void> main() async {
@@ -41,23 +43,11 @@ class PocketDeck extends StatelessWidget {
           body: DotGround(
             child: ValueListenableBuilder(
               valueListenable: session.state,
-              builder: (context, state, _) => state == LinkState.connected ? _Connected(session: session) : ConnectScreen(session: session),
+              builder: (context, state, _) => state == LinkState.connected
+                  ? DeckView(session: session, pages: [WindowsPage(session: session)])
+                  : ConnectScreen(session: session),
             ),
           ),
-        ),
-      );
-}
-
-/// Stands in for the deck until the pages exist.
-class _Connected extends StatelessWidget {
-  const _Connected({required this.session});
-  final Session session;
-
-  @override
-  Widget build(BuildContext context) => Center(
-        child: ValueListenableBuilder(
-          valueListenable: session.laptop,
-          builder: (context, laptop, _) => Text('Connected to $laptop', style: Theme.of(context).textTheme.titleLarge),
         ),
       );
 }
