@@ -22,6 +22,8 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 | `icon_get` | `key` string | Ask for an icon by key. |
 | `apps_get` | — | Ask for the app list. |
 | `stats_sub` | `on` bool | Start or stop `stats` messages. |
+| `system_sub` | `on` bool | Start or stop `system_state` messages (while the System controls page is showing). |
+| `system` | `op` `wifi` \| `bluetooth` \| `mic_mute` \| `brightness` \| `power_mode`, `value` int | Change one setting. `wifi`, `bluetooth`: 0 off, 1 on. `mic_mute`: 1 muted. `brightness`: 0..100. `power_mode`: 0 best efficiency, 1 balanced, 2 best performance. Anything else is refused with `error`. |
 
 ## Laptop → phone
 
@@ -35,6 +37,7 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 | `volume_state` | `level` 0..1, `muted` bool | Sent on pairing and whenever it changes. |
 | `game` | `state` `started` \| `ended`, `name` string, `pid` int | A game started or ended. |
 | `stats` | `cpu` %, `gpu` %?, `cpuTemp` °C?, `gpuTemp` °C?, `ramUsed` bytes, `ramTotal` bytes, `down` B/s, `up` B/s, `fps`? | Every second while subscribed. |
+| `system_state` | `wifi` bool?, `network` string?, `bluetooth` bool?, `brightness` 0..100?, `micMuted` bool?, `powerMode` 0..2?, `batterySaver` bool? | While subscribed: at once, every 2 s and after each `system`. `null`: the laptop can't offer it (`network`: no Wi-Fi network joined). Volume and its mute stay on `volume` / `volume_state`. `batterySaver` can only be read. Airplane mode, night light and Do Not Disturb have no supported Windows API, so they aren't here. |
 | `error` | `message` string | Something the phone asked for failed. Shown to the user. |
 
 **WinItem:** `hwnd` int, `title` string, `exe` string (file name), `icon` string (icon key), `active` bool, `minimised` bool.
