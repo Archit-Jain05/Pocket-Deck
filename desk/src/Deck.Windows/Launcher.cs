@@ -1,17 +1,98 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Deck.Core;
 
 namespace Deck.Windows;
 
 public static class Launcher
 {
-    /// Opens a catalogue entry through explorer.exe, which hands it to the
-    /// running shell, so the app starts as the signed-in user and not
-    /// elevated like Desk.
+    /// Opens a catalogue entry as the signed-in user, never elevated like
+    /// Desk: the running shell (explorer) opens it for us. Asking the shell
+    /// directly is ~2 s faster than starting a new explorer.exe to hand it
+    /// over; that stays as the fallback.
     public static void Start(AppEntry app)
     {
-        var psi = new ProcessStartInfo("explorer.exe") { UseShellExecute = false };
-        psi.ArgumentList.Add(app.Path);
-        Process.Start(psi)?.Dispose();
+        try
+        {
+            ShellExecuteAsDesktopUser(app.Path);
+        }
+        catch (Exception)
+        {
+            var psi = new ProcessStartInfo("explorer.exe") { UseShellExecute = false };
+            psi.ArgumentList.Add(app.Path);
+            Process.Start(psi)?.Dispose();
+        }
+    }
+
+    // The desktop's folder view → its Shell.Application → ShellExecute, all
+    // running inside explorer. (The documented way to launch unelevated from
+    // an elevated process.)
+    static void ShellExecuteAsDesktopUser(string path)
+    {
+        dynamic shellWindows = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("9BA05972-F6A8-11CF-A442-00A0C90A8F39"))!)!;
+        object desktop = 0; // CSIDL_DESKTOP
+        object root = new VariantWrapper(null);
+        object found = shellWindows.FindWindowSW(ref desktop, ref root, 8 /* SWC_DESKTOP */, out int _, 1 /* SWFO_NEEDDISPATCH */);
+        try
+        {
+            var topLevel = new Guid("4C96BE40-915C-11CF-99D3-00AA004AE837"); // SID_STopLevelBrowser
+            var shellBrowserIid = typeof(IShellBrowser).GUID;
+            Marshal.ThrowExceptionForHR(((IServiceProvider)found).QueryService(ref topLevel, ref shellBrowserIid, out var browserObj));
+            var browser = (IShellBrowser)browserObj;
+            Marshal.ThrowExceptionForHR(browser.QueryActiveShellView(out var view));
+            var dispatchIid = new Guid("00020400-0000-0000-C000-000000000046"); // IID_IDispatch
+            Marshal.ThrowExceptionForHR(view.GetItemObject(0 /* SVGIO_BACKGROUND */, ref dispatchIid, out var folderView));
+            dynamic shell = ((dynamic)folderView).Application;
+            shell.ShellExecute(path, "", "", "", 1 /* SW_SHOWNORMAL */);
+        }
+        finally
+        {
+            Marshal.FinalReleaseComObject(found);
+            Marshal.FinalReleaseComObject(shellWindows);
+        }
+    }
+
+    [ComImport, Guid("6D5140C1-7436-11CE-8034-00AA006009FA"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IServiceProvider
+    {
+        [PreserveSig] int QueryService(ref Guid service, ref Guid riid, [MarshalAs(UnmanagedType.Interface)] out object obj);
+    }
+
+    // Only QueryActiveShellView is used; the methods before it hold its vtable slot.
+    [ComImport, Guid("000214E2-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IShellBrowser
+    {
+        void GetWindow();
+        void ContextSensitiveHelp();
+        void InsertMenusSB();
+        void SetMenuSB();
+        void RemoveMenusSB();
+        void SetStatusTextSB();
+        void EnableModelessSB();
+        void TranslateAcceleratorSB();
+        void BrowseObject();
+        void GetViewStateStream();
+        void GetControlWindow();
+        void SendControlMsg();
+        [PreserveSig] int QueryActiveShellView(out IShellView view);
+    }
+
+    // Only GetItemObject is used; the methods before it hold its vtable slot.
+    [ComImport, Guid("000214E3-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IShellView
+    {
+        void GetWindow();
+        void ContextSensitiveHelp();
+        void TranslateAccelerator();
+        void EnableModeless();
+        void UIActivate();
+        void Refresh();
+        void CreateViewWindow();
+        void DestroyViewWindow();
+        void GetCurrentInfo();
+        void AddPropertySheetPages();
+        void SaveViewState();
+        void SelectItem();
+        [PreserveSig] int GetItemObject(uint item, ref Guid riid, [MarshalAs(UnmanagedType.Interface)] out object obj);
     }
 }
