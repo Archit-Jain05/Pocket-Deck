@@ -37,5 +37,5 @@ public static class AppCatalog
 
     public static AppEntry? Find(IReadOnlyList<AppEntry> all, string id) => all.FirstOrDefault(a => a.Id == id);
 
-    static string Hash(string s) => Convert.ToHexStringLower(SHA1.HashData(Encoding.UTF8.GetBytes(s.ToLowerInvariant())))[..12];
+    internal static string Hash(string s) => Convert.ToHexStringLower(SHA1.HashData(Encoding.UTF8.GetBytes(s.ToLowerInvariant())))[..12];
 }
