@@ -1,205 +1,180 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../look/look.dart';
 import '../protocol/msg.dart';
 import '../session.dart';
+import 'stats_parts.dart';
 import 'tile.dart';
 
-const _dash = '—';
-
-Color tempColor(double? t) => t == null ? C.muted : (t >= 90 ? C.error : (t >= 80 ? C.watch : C.muted));
-
-/// FPS, CPU and GPU in big dot figures with temperatures, a minute of
-/// history, network and RAM. Fits one screen: no scrolling.
+/// Every figure the laptop has, in eight glass panels on one screen: no
+/// scrolling. What it can't read shows a dash.
 class StatsPage extends StatelessWidget {
   const StatsPage({super.key, required this.session});
   final Session session;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([session.stats, session.game]),
+        listenable: Listenable.merge([session.stats, session.system, session.game]),
         builder: (context, _) {
           final s = session.stats.value;
           if (s == null) return const EmptyNote('Waiting for the laptop…');
+          final sys = session.system.value ?? const SystemStats();
           final game = session.game.value;
-          final name = game?.state == 'started' ? game!.name : null;
           final history = session.statsHistory;
-
-          final figures = [
-            _Figure(caption: 'FPS', value: s.fps == null ? _dash : '${s.fps!.round()}'),
-            _Figure(caption: 'CPU', value: '${s.cpu.round()}%', temp: s.cpuTemp, showTemp: true),
-            _Figure(caption: 'GPU', value: s.gpu == null ? _dash : '${s.gpu!.round()}%', temp: s.gpuTemp, showTemp: true),
+          final panels = [
+            _cpu(s, sys, history),
+            _gpu(s, sys, history),
+            _memory(s, sys),
+            _fps(s, sys, history, game?.state == 'started' ? game!.name : null),
+            _disks(sys),
+            _network(s, sys),
+            _sensors(sys),
+            _battery(sys.battery),
           ];
-          final fpsChart = _Chart(caption: 'FPS · 60 s', series: [([for (final h in history) h.fps], C.accent)], floor: 60);
-          final loadChart = _Chart(caption: 'CPU · GPU · 60 s', series: [
-            ([for (final h in history) h.cpu], C.accent),
-            ([for (final h in history) h.gpu], C.violet),
-          ], floor: 100);
-          final footer = _Footer(stats: s);
-
           return Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: LayoutBuilder(builder: (context, box) {
-              final landscape = box.maxWidth > box.maxHeight;
-              final header = name == null
-                  ? null
-                  : Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Row(children: [
-                        const Icon(LucideIcons.gamepad2, size: 20, color: C.accent),
-                        const SizedBox(width: 8),
-                        Expanded(child: Text(name, style: Theme.of(context).textTheme.titleMedium, overflow: TextOverflow.ellipsis)),
-                      ]),
-                    );
-              if (landscape && isTablet(context)) {
-                return Row(spacing: 16, children: [
-                  Expanded(child: Column(children: [?header, Expanded(child: Column(spacing: 8, children: [for (final f in figures) Expanded(child: f)]))])),
-                  Expanded(child: Column(spacing: 8, children: [Expanded(child: fpsChart), Expanded(child: loadChart), footer])),
-                ]);
-              }
-              if (landscape) {
-                return Column(children: [
-                  ?header,
-                  Expanded(flex: 3, child: Row(spacing: 8, children: [for (final f in figures) Expanded(child: f)])),
-                  const SizedBox(height: 8),
-                  Expanded(flex: 2, child: Row(spacing: 8, children: [Expanded(child: fpsChart), Expanded(child: loadChart)])),
-                  const SizedBox(height: 8),
-                  footer,
-                ]);
-              }
-              return Column(children: [
-                ?header,
-                Expanded(flex: 3, child: Column(spacing: 8, children: [for (final f in figures) Expanded(child: f)])),
-                const SizedBox(height: 8),
-                Expanded(flex: 2, child: Column(spacing: 8, children: [Expanded(child: fpsChart), Expanded(child: loadChart)])),
-                const SizedBox(height: 8),
-                footer,
-              ]);
+              final columns = box.maxWidth > box.maxHeight ? 4 : 2;
+              // Drawn for a phone; a bigger screen shows the same thing, larger.
+              final base = columns == 4 ? const Size(832, 336) : const Size(376, 680);
+              final scale = math.max(1.0, math.min(box.maxWidth / base.width, box.maxHeight / base.height));
+              return FittedBox(
+                child: SizedBox.fromSize(
+                  size: box.biggest / scale,
+                  child: Column(spacing: 8, children: [
+                    for (var row = 0; row < panels.length; row += columns)
+                      Expanded(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: 8,
+                          children: [for (final p in panels.sublist(row, row + columns)) Expanded(child: p)],
+                        ),
+                      ),
+                  ]),
+                ),
+              );
             }),
           );
         },
       );
-}
 
-class _Figure extends StatelessWidget {
-  const _Figure({required this.caption, required this.value, this.temp, this.showTemp = false});
-  final String caption, value;
-  final double? temp;
-  final bool showTemp;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    return Glass(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(caption, style: tag(t)),
-              Expanded(
-                child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: t.displayLarge!.copyWith(fontWeight: FontWeight.w600, fontFeatures: tnum))),
-              ),
-            ]),
-          ),
-          if (showTemp)
-            Align(
-              alignment: Alignment.bottomRight,
-              child: Text(temp == null ? _dash : '${temp!.round()}°', style: mono(t.titleLarge!).copyWith(color: tempColor(temp))),
-            ),
+  Widget _cpu(Stats s, SystemStats sys, List<Stats> history) => Panel(
+        caption: 'CPU',
+        value: '${s.cpu.round()}%',
+        aside: Temp(s.cpuTemp),
+        child: Column(children: [
+          Line('Clock', sys.cpuClock == null ? dash : '${(sys.cpuClock! / 1000).toStringAsFixed(2)} GHz'),
+          const SizedBox(height: 8),
+          Expanded(child: History(values: [for (final h in history) h.cpu], color: C.accent, floor: 100)),
+          // One bar for each logical processor.
+          if (sys.cores.isNotEmpty) ...[const SizedBox(height: 8), Expanded(child: Cores(sys.cores))],
         ]),
-      ),
+      );
+
+  Widget _gpu(Stats s, SystemStats sys, List<Stats> history) => Panel(
+        caption: 'GPU',
+        note: sys.gpuAsleep ? 'Asleep' : null,
+        value: percent(s.gpu),
+        aside: Temp(s.gpuTemp),
+        child: Column(children: [
+          Line('Clock', whole(sys.gpuClock, 'MHz')),
+          Line('Memory clock', whole(sys.gpuMemClock, 'MHz')),
+          Line('Memory', gigabytes(sys.gpuMemUsed, sys.gpuMemTotal)),
+          Line(
+            'Power',
+            sys.gpuPower == null ? dash : '${sys.gpuPower!.round()}${sys.gpuPowerLimit == null ? '' : ' / ${sys.gpuPowerLimit!.round()}'} W',
+          ),
+          Expanded(child: History(values: [for (final h in history) h.gpu], color: C.violet, floor: 100)),
+        ]),
+      );
+
+  Widget _memory(Stats s, SystemStats sys) {
+    double? part(int? used, int? total) => used == null || total == null || total == 0 ? null : used / total;
+    final ram = part(s.ramUsed, s.ramTotal);
+    return Panel(
+      caption: 'MEMORY',
+      value: percent(ram == null ? null : ram * 100),
+      child: Shrink(children: [
+        Line('RAM', gigabytes(s.ramUsed, s.ramTotal)),
+        Bar(ram),
+        Line('Commit', gigabytes(sys.commitUsed, sys.commitLimit)),
+        Bar(part(sys.commitUsed, sys.commitLimit)),
+        Line('Page file', percent(sys.pageFile)),
+        Bar(sys.pageFile == null ? null : sys.pageFile! / 100),
+      ]),
     );
   }
-}
 
-class _Chart extends StatelessWidget {
-  const _Chart({required this.caption, required this.series, required this.floor});
-  final String caption;
-  final List<(List<double?>, Color)> series;
-  final double floor; // the top of the scale is at least this
-
-  @override
-  Widget build(BuildContext context) => Glass(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(caption, style: tag(Theme.of(context).textTheme)),
-            const SizedBox(height: 8),
-            Expanded(child: SizedBox.expand(child: CustomPaint(painter: _Lines(series, floor)))),
-          ]),
-        ),
-      );
-}
-
-/// A minute of history, newest at the right: glowing lines like Montrack's run chart.
-class _Lines extends CustomPainter {
-  _Lines(this.series, this.floor);
-  final List<(List<double?>, Color)> series;
-  final double floor;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    var top = floor;
-    for (final (values, _) in series) {
-      for (final v in values) {
-        if (v != null && v > top) top = v;
-      }
-    }
-    for (final (i, (values, color)) in series.indexed) {
-      final path = Path();
-      var drawing = false;
-      for (final (j, v) in values.indexed) {
-        if (v == null) {
-          drawing = false;
-          continue;
-        }
-        final p = Offset(size.width * (60 - values.length + j) / 59, size.height * (1 - v / top));
-        drawing ? path.lineTo(p.dx, p.dy) : path.moveTo(p.dx, p.dy);
-        drawing = true;
-      }
-      if (i == 0) {
-        final fill = Path.from(path)
-          ..lineTo(size.width, size.height)
-          ..lineTo(size.width * (60 - values.length) / 59, size.height)
-          ..close();
-        canvas.drawPath(
-            fill,
-            Paint()
-              ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [color.withValues(alpha: 0.24), color.withValues(alpha: 0)])
-                  .createShader(Offset.zero & size));
-      }
-      canvas.drawPath(
-          path,
-          Paint()
-            ..color = color
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2
-            ..strokeJoin = StrokeJoin.round);
-    }
+  Widget _fps(Stats s, SystemStats sys, List<Stats> history, String? game) {
+    String ms(double? v) => v == null ? dash : '${v.toStringAsFixed(1)} ms';
+    final fps = s.fps;
+    return Panel(
+      caption: 'FPS',
+      note: game,
+      value: fps == null ? dash : '${fps.round()}',
+      child: Column(children: [
+        Line('Frame time', ms(fps == null || fps <= 0 ? null : 1000 / fps)),
+        Line('Slowest frame', ms(sys.frameMsMax)),
+        const SizedBox(height: 8),
+        Expanded(child: History(values: [for (final h in history) h.fps], color: C.accent, floor: 60)),
+      ]),
+    );
   }
 
-  @override
-  bool shouldRepaint(_Lines old) => true;
-}
+  Widget _disks(SystemStats sys) => Panel(
+        caption: 'DISKS · MB/s',
+        child: Shrink(children: [
+          if (sys.disks.isEmpty) const Line('Space', dash),
+          for (final d in sys.disks) ...[
+            Line('${d.name}  ${(d.used / 1e9).round()} / ${(d.total / 1e9).round()} GB', 'R ${megabytes(d.read)}  W ${megabytes(d.write)}'),
+            Bar(d.total == 0 ? null : d.used / d.total),
+          ],
+        ]),
+      );
 
-class _Footer extends StatelessWidget {
-  const _Footer({required this.stats});
-  final Stats stats;
+  Widget _network(Stats s, SystemStats sys) {
+    String rates(double down, double up) => '↓ ${megabits(down)}  ↑ ${megabits(up)}';
+    final busiest = [...sys.nets]..sort((a, b) => (b.down + b.up).compareTo(a.down + a.up));
+    return Panel(
+      caption: 'NETWORK · Mb/s',
+      child: Shrink(children: [
+        Line('All', rates(s.down, s.up)),
+        const SizedBox(height: 8),
+        if (busiest.isEmpty) const Line('Adapters', dash),
+        for (final n in busiest) Line(n.name, rates(n.down, n.up)),
+      ]),
+    );
+  }
 
-  @override
-  Widget build(BuildContext context) {
-    final style = mono(Theme.of(context).textTheme.bodyLarge!);
-    String mbps(double bytesPerSecond) => '${(bytesPerSecond * 8 / 1e6).toStringAsFixed(1)} Mb/s';
-    Widget item(IconData icon, String text) => Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
-          Icon(icon, size: 16, color: C.muted),
-          Text(text, style: style),
-        ]);
-    return Wrap(spacing: 24, runSpacing: 8, children: [
-      item(LucideIcons.arrowDown, mbps(stats.down)),
-      item(LucideIcons.arrowUp, mbps(stats.up)),
-      item(LucideIcons.memoryStick, '${(stats.ramUsed / 1e9).toStringAsFixed(1)} / ${(stats.ramTotal / 1e9).toStringAsFixed(1)} GB'),
-    ]);
+  /// The temperatures that have no panel of their own, and the fans.
+  Widget _sensors(SystemStats sys) => Panel(
+        caption: 'TEMPS · FANS',
+        child: Shrink(children: [
+          if (sys.temps.isEmpty) const Line('Drives', dash),
+          for (final t in sys.temps) Line(t.name, '${t.c.round()}°', color: tempColor(t.c)),
+          const SizedBox(height: 8),
+          if (sys.fans.isEmpty) const Line('Fans', dash),
+          for (final f in sys.fans) Line('${f.name} fan', '${f.rpm} rpm'),
+        ]),
+      );
+
+  Widget _battery(BatteryItem? b) {
+    final watts = b?.watts, minutes = b?.minutes;
+    return Panel(
+      caption: 'BATTERY',
+      value: percent(b?.percent),
+      child: Shrink(children: [
+        Bar(b == null ? null : b.percent / 100, color: b != null && !b.plugged && b.percent <= 20 ? C.watch : C.accent),
+        const SizedBox(height: 8),
+        Line('State', b == null ? dash : (b.charging ? 'Charging' : (b.plugged ? 'Plugged in' : 'On battery'))),
+        Line('Rate', watts == null ? dash : '${watts > 0 ? '+' : ''}${watts.toStringAsFixed(1)} W'),
+        Line(
+          (b?.charging ?? false) ? 'Time to full' : 'Time left',
+          minutes == null ? dash : (minutes < 60 ? '$minutes min' : '${minutes ~/ 60} h ${minutes % 60} min'),
+        ),
+      ]),
+    );
   }
 }
