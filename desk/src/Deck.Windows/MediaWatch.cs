@@ -27,6 +27,11 @@ public sealed class MediaWatch : IDisposable
     double _rate = 1;
     bool _disposed;
 
+    // The artwork is only decoded again after the track's properties change:
+    // timeline events can come every second, in the middle of a game.
+    volatile bool _artStale = true;
+    string? _artKey;
+
     /// At most every 250 ms, and only when something differs.
     public event Action<MediaState>? Changed;
 
@@ -104,6 +109,7 @@ public sealed class MediaWatch : IDisposable
         {
             // the session vanished while we took it: the next change brings another
         }
+        _artStale = true;
         Soon();
     }
 
@@ -123,7 +129,12 @@ public sealed class MediaWatch : IDisposable
         _session = null;
     }
 
-    void OnMedia(Session s, object e) => Soon();
+    void OnMedia(Session s, object e)
+    {
+        _artStale = true;
+        Soon();
+    }
+
     void OnPlayback(Session s, object e) => Soon();
     void OnTimeline(Session s, object e) => Soon();
 
@@ -159,7 +170,10 @@ public sealed class MediaWatch : IDisposable
 
     async Task<(MediaState State, double Rate)> ReadAsync(Session s)
     {
+        var newArt = _artStale;
+        _artStale = false; // before reading: a change from here on marks it again
         var properties = await s.TryGetMediaPropertiesAsync();
+        if (newArt) _artKey = await ReadArtAsync(properties?.Thumbnail);
         var info = s.GetPlaybackInfo();
         var t = s.GetTimelineProperties();
         var state = info.PlaybackStatus switch { Status.Playing => "playing", Status.Paused or Status.Changing => "paused", _ => "stopped" };
@@ -176,7 +190,7 @@ public sealed class MediaWatch : IDisposable
             position,
             duration,
             duration > 0 && info.Controls.IsPlaybackPositionEnabled,
-            await ReadArtAsync(properties?.Thumbnail)), rate);
+            _artKey), rate);
     }
 
     static string AppName(string id)
