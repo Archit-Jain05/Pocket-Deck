@@ -32,14 +32,12 @@ void main() {
     expect(dimmed(tester), isTrue);
   });
 
-  testWidgets('a touch on the dimmed screen only wakes it', (tester) async {
+  testWidgets('a touch on the dimmed screen wakes it and presses what was touched', (tester) async {
     await tester.pumpWidget(guarded());
     await tester.pump(const Duration(minutes: 3));
     await tester.tap(find.byKey(const Key('tile')), warnIfMissed: false);
     await tester.pump();
     expect(dimmed(tester), isFalse);
-    expect(taps, 0); // the wake-up touch didn't press the tile
-    await tester.tap(find.byKey(const Key('tile')));
     expect(taps, 1);
   });
 

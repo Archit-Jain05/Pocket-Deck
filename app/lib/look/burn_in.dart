@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 
 /// OLED burn-in care for a screen that stays on: everything shifts by up to
 /// 2 px in a slow circle once a minute, and after two minutes without a
-/// touch a 50% dark veil comes down. The touch that lifts it does nothing
-/// else. While [keepBright] is true (a game is on) it never dims.
+/// touch a 50% dark veil comes down, lifted by the next touch (which also
+/// does what it normally would). While [keepBright] is true (a game is on) it never dims.
 class BurnInGuard extends StatefulWidget {
   const BurnInGuard({
     super.key,
@@ -74,18 +74,14 @@ class _BurnInGuardState extends State<BurnInGuard> {
   @override
   Widget build(BuildContext context) => Listener(
         behavior: HitTestBehavior.translucent,
-        onPointerDown: (_) {
-          if (!_dim) _arm(); // any touch counts as activity
-        },
+        onPointerDown: (_) => _dim ? _wake() : _arm(), // any touch counts as activity
         child: Stack(fit: StackFit.expand, children: [
           Transform.translate(key: const Key('burn-in-shift'), offset: _path[_step % _path.length], child: widget.child),
           if (_dim)
-            GestureDetector(
-              key: const Key('burn-in-veil'),
-              behavior: HitTestBehavior.opaque,
-              onTapDown: (_) => _wake(),
-              onPanDown: (_) => _wake(),
-              child: const ColoredBox(color: Color(0x80000000)), // 50% black: dimmer pixels wear slower, the deck stays visible
+            // Only a tint: the touch goes straight through to what's under it.
+            const IgnorePointer(
+              key: Key('burn-in-veil'),
+              child: ColoredBox(color: Color(0x80000000)), // 50% black: dimmer pixels wear slower, the deck stays visible
             ),
         ]),
       );

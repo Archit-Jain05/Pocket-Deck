@@ -11,7 +11,7 @@ void main() {
   final veil = find.byKey(const Key('burn-in-veil'));
 
   for (final (name, hold) in [('a quick tap', Duration.zero), ('a slow press', const Duration(milliseconds: 300)), ('a long press', const Duration(seconds: 1))]) {
-    testWidgets('on the dimmed deck, $name on a tile only wakes; the next tap launches', (tester) async {
+    testWidgets('on the dimmed deck, $name on a tile wakes the screen and acts at once', (tester) async {
       useLandscapePhone(tester);
       final session = FakeSession()
         ..state.value = LinkState.connected
@@ -27,10 +27,6 @@ void main() {
       await g.up();
       await tester.pump(const Duration(milliseconds: 400));
       expect(veil, findsNothing);
-      expect(session.sent.whereType<Launch>(), isEmpty);
-
-      await tester.tapAt(tile);
-      await tester.pump(const Duration(milliseconds: 400));
       expect(session.sent.whereType<Launch>(), hasLength(1));
     });
   }
