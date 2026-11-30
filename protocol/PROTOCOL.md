@@ -22,6 +22,8 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 | `icon_get` | `key` string | Ask for an icon by key. |
 | `apps_get` | — | Ask for the app list. |
 | `stats_sub` | `on` bool | Start or stop `stats` messages. |
+| `widget_sub` | `widget` `ai` \| `batteries` \| `todo`, `on` bool | A widget page is showing, or no longer is. The laptop reads that data only while it is. |
+| `todo_tick` | `id` string, `done` bool | Tick off, or reopen, a task from the last `todo` list. Repeating tasks can't be ticked off. |
 
 ## Laptop → phone
 
@@ -36,10 +38,21 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 | `game` | `state` `started` \| `ended`, `name` string, `pid` int | A game started or ended. |
 | `stats` | `cpu` %, `gpu` %?, `cpuTemp` °C?, `gpuTemp` °C?, `ramUsed` bytes, `ramTotal` bytes, `down` B/s, `up` B/s, `fps`? | Every second while subscribed. |
 | `error` | `message` string | Something the phone asked for failed. Shown to the user. |
+| `ai_limits` | `available` bool, `accounts` AiAccount[] | While `ai` is on, when it changes (read once a minute). `available` is false if `cswap` can't be read. |
+| `batteries` | `pulse` bool, `items` BatteryItem[] | While `batteries` is on, when it changes. The laptop comes first. `pulse` false: no device batteries (Pulse isn't running). |
+| `todo` | `pulse` bool, `lists` TodoList[], `tasks` TodoTask[], `pending` int, `synced` int? | While `todo` is on, when it changes. `pending`: changes waiting for To Do on the laptop to close. `synced`: Unix seconds of the data. |
 
 **WinItem:** `hwnd` int, `title` string, `exe` string (file name), `icon` string (icon key), `active` bool, `minimised` bool.
 
 **AppItem:** `id` string, `name` string, `icon` string (icon key).
+
+**AiAccount:** `name` string (the part of the email before `@`, never more), `active` bool, `fiveHour` and `week` Window? — `pct` 0..100, `resetsAt` Unix seconds?.
+
+**BatteryItem:** `name` string, `level` 0..100?, `kind` string (`laptop`, `phone`, `earbuds`, `headphones`, `mouse`, `keyboard`, `gamepad`, `speaker`, `other`), `charging` bool.
+
+**TodoList:** `id` string, `name` string, `isDefault` bool.
+
+**TodoTask:** `id` string? (null: can't be ticked yet), `list` string, `title` string, `due` `yyyy-MM-dd`?, `important` bool, `repeating` bool, `done` bool.
 
 ## Fixtures
 

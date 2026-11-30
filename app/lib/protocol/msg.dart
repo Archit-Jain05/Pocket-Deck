@@ -1,6 +1,8 @@
 // Protocol v1 messages. See protocol/PROTOCOL.md.
 import 'dart:convert';
 
+part 'widget_msgs.dart';
+
 sealed class Msg {
   const Msg();
 
@@ -51,6 +53,7 @@ sealed class Msg {
             fps: _dn(j['fps']),
           ),
         'error' => ErrorMsg(j['message'] as String),
+        final String t when _widgetTypes.containsKey(t) => _widgetTypes[t]!(j),
         final t => throw FormatException('Unknown message type: $t'),
       };
 }

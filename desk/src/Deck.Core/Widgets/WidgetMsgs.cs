@@ -1,0 +1,27 @@
+namespace Deck.Core;
+
+// The desktop widget pages: AI usage limits, device batteries and To Do.
+
+/// A widget command from the phone.
+public abstract record WidgetMsg : Msg;
+
+/// Widget is ai, batteries or todo. On while the phone is showing that page.
+public sealed record WidgetSub(string Widget, bool On) : WidgetMsg;
+
+/// Tick a listed task off (Done) or reopen a completed one.
+public sealed record TodoTick(string Id, bool Done) : WidgetMsg;
+
+// Laptop → phone
+
+public sealed record AiLimits(bool Available, IReadOnlyList<AiAccount> Accounts) : Msg;
+public sealed record AiAccount(string Name, bool Active, AiWindow? FiveHour, AiWindow? Week);
+public sealed record AiWindow(double Pct, long? ResetsAt);              // ResetsAt: Unix seconds
+
+public sealed record Batteries(bool Pulse, IReadOnlyList<BatteryItem> Items) : Msg;
+public sealed record BatteryItem(string Name, int? Level, string Kind, bool Charging);
+
+/// The `todo` message.
+public sealed record TodoState(bool Pulse, IReadOnlyList<TodoList> Lists, IReadOnlyList<TodoTask> Tasks, int Pending, long? Synced) : Msg;
+public sealed record TodoList(string Id, string Name, bool IsDefault);
+/// Id is null while the task can't be ticked yet (waiting to be saved). Due is yyyy-MM-dd.
+public sealed record TodoTask(string? Id, string List, string Title, string? Due, bool Important, bool Repeating, bool Done);
