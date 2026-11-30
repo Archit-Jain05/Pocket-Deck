@@ -61,10 +61,7 @@ ButtonStyle roundButton() => IconButton.styleFrom(
 
 Widget _smoked(BuildContext context, Set<WidgetState> states, Widget? child) => ClipRRect(
       borderRadius: BorderRadius.circular(20),
-      child: BackdropFilter.grouped(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: CustomPaint(painter: _SmokedGlass(states.contains(WidgetState.disabled) ? 0.4 : 1), child: child),
-      ),
+      child: CustomPaint(painter: _SmokedGlass(states.contains(WidgetState.disabled) ? 0.4 : 1), child: child),
     );
 
 class _SmokedGlass extends CustomPainter {
