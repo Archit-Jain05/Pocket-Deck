@@ -5,7 +5,7 @@ import 'protocol/msg.dart';
 
 part 'workflow_tile.dart';
 
-enum PageKind { pinned, windows, stats, custom, workflows }
+enum PageKind { pinned, windows, stats, custom, workflows, clock }
 
 sealed class Tile {
   const Tile();

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'layout.dart';
 import 'link/link.dart';
 import 'protocol/msg.dart';
+import 'weather.dart';
 
 enum LinkState { searching, pairing, connected, reconnecting }
 
@@ -17,6 +18,9 @@ class Store {
   String? token;
   String device = 'Phone';
   Layout? layout;
+
+  /// The dock clock's weather city; null: no weather, nothing goes online.
+  Place? place;
 
   /// The Bluetooth device to fall back to when there's no cable, and its name.
   String? btAddress, btName;
@@ -33,6 +37,7 @@ class Store {
       s.btAddress = j['btAddress'] as String?;
       s.btName = j['btName'] as String?;
       s.showAppLabels.value = j['showAppLabels'] as bool? ?? false;
+      s.place = Place.fromJson(j['place']);
       try {
         final layout = j['layout'];
         if (layout is Map<String, Object?>) s.layout = Layout.fromJson(layout);
@@ -53,7 +58,7 @@ class Store {
   /// Saves what's here now. Saves run one after another in the order asked
   /// (callers often don't wait), so the last one asked for is what's kept.
   Future<void> save() {
-    final json = jsonEncode({'token': token, 'device': device, 'btAddress': btAddress, 'btName': btName, 'showAppLabels': showAppLabels.value, 'layout': layout?.toJson()});
+    final json = jsonEncode({'token': token, 'device': device, 'btAddress': btAddress, 'btName': btName, 'showAppLabels': showAppLabels.value, 'layout': layout?.toJson(), 'place': place?.toJson()});
     return _saving = _saving.catchError((Object _) {}).then((_) => _write(json));
   }
 
