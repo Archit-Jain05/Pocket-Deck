@@ -76,7 +76,7 @@ public sealed class Handler(WindowEnumerator windows, WindowCommands windowComma
     {
         if (_apps.Count == 0 || (rescan && DateTime.UtcNow - _scannedAt > TimeSpan.FromSeconds(30)))
         {
-            _apps = AppCatalog.Build(startMenu.Scan(), StartMenuScanner.UserRoot);
+            _apps = AppCatalog.Build(startMenu.Scan(), StartMenuScanner.UserRoot, StoreApps.List());
             _scannedAt = DateTime.UtcNow;
         }
         return _apps;
