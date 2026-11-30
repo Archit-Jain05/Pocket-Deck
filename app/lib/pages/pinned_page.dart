@@ -40,8 +40,18 @@ class _PinnedPageState extends State<PinnedPage> {
         for (var i = widget.page.tiles.length; i < DeckGrid.slots; i++) const EmptyTile(),
       ];
 
-  void _set(int spot, Tile tile) {
-    final spots = _spots..[spot] = tile;
+  void _set(int spot, Tile tile) => _save(_spots..[spot] = tile);
+
+  /// Editing: an app dropped on another swaps with it; on an empty spot, moves there.
+  void _move(int from, int to) {
+    final spots = _spots;
+    final moving = spots[from];
+    spots[from] = spots[to];
+    spots[to] = moving;
+    _save(spots);
+  }
+
+  void _save(List<Tile> spots) {
     // Saved without the empties at the end; the ones in between hold places.
     while (spots.isNotEmpty && spots.last is EmptyTile) {
       spots.removeLast();
@@ -92,16 +102,45 @@ class _PinnedPageState extends State<PinnedPage> {
                 closeTooltip: 'Remove $label',
                 showLabel: showLabels,
               );
+          // Editing: every spot takes a dropped app; apps can be picked up and dragged.
+          Widget spotFor(int spot, Widget cell, {Widget? dragIcon}) => !editing
+              ? cell
+              : DragTarget<int>(
+                  key: ValueKey('$spot:target'),
+                  onWillAcceptWithDetails: (d) => d.data != spot,
+                  onAcceptWithDetails: (d) => _move(d.data, spot),
+                  builder: (context, over, _) => DecoratedBox(
+                    position: DecorationPosition.foreground,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      border: over.isNotEmpty ? Border.all(color: C.accent, width: 2) : null,
+                    ),
+                    child: dragIcon == null
+                        ? cell
+                        : Draggable<int>(
+                            data: spot,
+                            childWhenDragging: Opacity(opacity: 0.3, child: cell),
+                            feedback: Material(
+                              type: MaterialType.transparency,
+                              child: SizedBox.square(dimension: 88, child: Glass(child: Center(child: SizedBox.square(dimension: 48, child: Center(child: dragIcon))))),
+                            ),
+                            child: cell,
+                          ),
+                  ),
+                );
           return DeckGrid(children: [
             for (final (spot, t) in _spots.indexed)
               switch (t) {
                 AppTile(:final appId, :final name) => switch (byId[appId]) {
-                    final a? => app(spot, appId, a.name, LaptopIcon(session: widget.session, iconKey: a.icon)),
+                    final a? => spotFor(spot, app(spot, appId, a.name, LaptopIcon(session: widget.session, iconKey: a.icon)),
+                        dragIcon: LaptopIcon(session: widget.session, iconKey: a.icon)),
                     // Not listed yet: show it as pinned; the laptop checks the id.
-                    null when apps.isEmpty => app(spot, appId, name, const Icon(LucideIcons.appWindow, size: 32, color: C.muted)),
-                    null => app(spot, appId, '$name · not on the laptop', const Icon(LucideIcons.circleSlash, size: 32, color: C.muted), known: false, dim: true),
+                    null when apps.isEmpty => spotFor(spot, app(spot, appId, name, const Icon(LucideIcons.appWindow, size: 32, color: C.muted)),
+                        dragIcon: const Icon(LucideIcons.appWindow, size: 32, color: C.muted)),
+                    null => spotFor(spot, app(spot, appId, '$name · not on the laptop', const Icon(LucideIcons.circleSlash, size: 32, color: C.muted), known: false, dim: true),
+                        dragIcon: const Icon(LucideIcons.circleSlash, size: 32, color: C.muted)),
                   },
-                _ => EmptyCell(key: ValueKey('$spot:empty'), tooltip: 'Pin an app here', onTap: () => _pin(spot)),
+                _ => spotFor(spot, EmptyCell(key: ValueKey('$spot:empty'), tooltip: 'Pin an app here', onTap: () => _pin(spot))),
               },
           ]);
         },

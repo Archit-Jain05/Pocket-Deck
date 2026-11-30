@@ -123,6 +123,45 @@ void main() {
     expect(session.sent.whereType<Launch>(), isEmpty); // editing taps don't launch
   });
 
+  group('reordering in edit mode', () {
+    Future<void> dragOnto(WidgetTester tester, Finder from, Finder to) async {
+      final g = await tester.startGesture(tester.getCenter(from));
+      await g.moveBy(const Offset(20, 0)); // past the drag slop
+      await tester.pump();
+      await g.moveTo(tester.getCenter(to));
+      await tester.pump();
+      await g.up();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('dragging an app onto another swaps them', (tester) async {
+      session.apps.value = [steam, chrome, discord];
+      page.tiles = [const AppTile('a1', 'Steam'), const AppTile('a2', 'Google Chrome')];
+      await tester.pumpWidget(host(PinnedPage(session: session, page: page, onChanged: changed.add, editing: ValueNotifier(true))));
+      await dragOnto(tester, find.text('Steam'), find.text('Google Chrome'));
+      expect([idAt(0), idAt(1)], ['a2', 'a1']);
+      expect(session.sent.whereType<Launch>(), isEmpty);
+    });
+
+    testWidgets('dragging an app onto an empty spot moves it there', (tester) async {
+      session.apps.value = [steam, chrome, discord];
+      page.tiles = [const AppTile('a1', 'Steam')];
+      await tester.pumpWidget(host(PinnedPage(session: session, page: page, onChanged: changed.add, editing: ValueNotifier(true))));
+      await dragOnto(tester, find.text('Steam'), find.byTooltip('Pin an app here').at(2)); // the fourth spot
+      expect(changed.last.tiles, hasLength(4));
+      expect(changed.last.tiles.take(3), everyElement(isA<EmptyTile>()));
+      expect(idAt(3), 'a1');
+    });
+
+    testWidgets('outside edit mode, apps stay put', (tester) async {
+      session.apps.value = [steam, chrome, discord];
+      page.tiles = [const AppTile('a1', 'Steam'), const AppTile('a2', 'Google Chrome')];
+      await tester.pumpWidget(pinned());
+      await dragOnto(tester, find.text('Steam'), find.text('Google Chrome'));
+      expect(changed, isEmpty);
+    });
+  });
+
   testWidgets('the picker searches by name', (tester) async {
     session.apps.value = [steam, chrome, discord];
     await tester.pumpWidget(pinned());
