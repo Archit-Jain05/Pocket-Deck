@@ -7,6 +7,7 @@ public static class WindowOp
     {
         "toggle" => isForeground && !isMinimised ? "minimise" : "front",
         "front" or "minimise" or "close" => op,
+        _ when SnapLayout.IsSnap(op) => op,
         _ => throw new ArgumentException($"Unknown window op: {op}", nameof(op)),
     };
 
