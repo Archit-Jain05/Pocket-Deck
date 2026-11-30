@@ -50,6 +50,29 @@ public class AppCatalogTests
         ["Counter-Strike 2", "Discord", "Google Chrome", "Notepad++", "Steam"],
         AppCatalog.Build(Shortcuts, User).Select(a => a.Name));
 
+    static readonly (string, string)[] Store =
+    [
+        ("WhatsApp", "5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App"),
+        ("Discord", "Discord.Store_abc!App"),          // also a shortcut: the shortcut wins
+        ("Get Help", "Microsoft.GetHelp_8wekyb3d8bbwe!App"), // help: left out like the shortcuts
+    ];
+
+    [Fact] public void Store_apps_are_listed_and_open_through_the_apps_folder() {
+        var whatsApp = AppCatalog.Build(Shortcuts, User, Store).Single(a => a.Name == "WhatsApp");
+        Assert.Equal(@"shell:AppsFolder\5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App", whatsApp.Path);
+        Assert.Matches("^[0-9a-f]{12}$", whatsApp.Id);
+    }
+
+    [Fact] public void A_shortcut_wins_over_a_store_app_of_the_same_name() =>
+        Assert.EndsWith("Discord.lnk", AppCatalog.Build(Shortcuts, User, Store).Single(a => a.Name == "Discord").Path);
+
+    [Fact] public void Store_apps_follow_the_same_rules() {
+        var all = AppCatalog.Build(Shortcuts, User, Store);
+        Assert.DoesNotContain("Get Help", all.Select(a => a.Name));
+        Assert.Equal(all.Select(a => a.Name).Order(StringComparer.OrdinalIgnoreCase), all.Select(a => a.Name));
+        Assert.Equal(all.Single(a => a.Name == "WhatsApp").Id, AppCatalog.Build([], User, Store).Single(a => a.Name == "WhatsApp").Id);
+    }
+
     [Fact] public void Find_returns_null_for_an_unknown_id() {
         var all = AppCatalog.Build(Shortcuts, User);
         Assert.Null(AppCatalog.Find(all, "000000000000"));
