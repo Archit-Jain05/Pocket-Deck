@@ -59,7 +59,7 @@ class Wide extends StatelessWidget {
 
 /// One glass tile: an icon over up to two lines of label.
 class DeckTile extends StatelessWidget {
-  const DeckTile({super.key, required this.icon, required this.label, this.active = false, this.dim = false, this.onTap, this.onLongPress, this.onClose, this.closeTooltip});
+  const DeckTile({super.key, required this.icon, required this.label, this.active = false, this.dim = false, this.onTap, this.onLongPress, this.onClose, this.closeTooltip, this.showLabel = true});
   final Widget icon;
   final String label;
   final bool active, dim;
@@ -68,6 +68,9 @@ class DeckTile extends StatelessWidget {
   /// Shows a small × in the corner (closing a window, removing a pinned app).
   final VoidCallback? onClose;
   final String? closeTooltip;
+
+  /// Off: no name under the icon, which grows to fill the tile (still named for screen readers).
+  final bool showLabel;
 
   @override
   Widget build(BuildContext context) => MergeSemantics(
@@ -97,13 +100,25 @@ class DeckTile extends StatelessWidget {
                     child: Stack(children: [
                       Padding(
                         padding: const EdgeInsets.all(8),
-                        child: Center(
-                          child: Column(mainAxisSize: MainAxisSize.min, children: [
-                            SizedBox.square(dimension: 48, child: Center(child: icon)),
-                            const SizedBox(height: 8),
-                            Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium),
-                          ]),
-                        ),
+                        child: showLabel
+                            ? Center(
+                                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                                  SizedBox.square(dimension: 48, child: Center(child: icon)),
+                                  const SizedBox(height: 8),
+                                  Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium),
+                                ]),
+                              )
+                            : Semantics(
+                                label: label,
+                                child: LayoutBuilder(
+                                  builder: (context, box) => Center(
+                                    child: SizedBox.square(
+                                      dimension: box.biggest.shortestSide * 0.62,
+                                      child: FittedBox(child: SizedBox.square(dimension: 48, child: Center(child: icon))),
+                                    ),
+                                  ),
+                                ),
+                              ),
                       ),
                       if (onClose != null)
                         Positioned(
