@@ -32,6 +32,12 @@ public sealed class PresentMonRunner(string exePath) : IDisposable
         lock (_gate) return _meter?.Fps();
     }
 
+    /// The slowest frame of the last second in ms, null whenever FPS is.
+    public double? WorstFrameMs()
+    {
+        lock (_gate) return _meter?.WorstMs();
+    }
+
     public void Stop()
     {
         Process? p;

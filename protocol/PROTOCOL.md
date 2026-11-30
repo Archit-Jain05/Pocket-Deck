@@ -36,12 +36,17 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 | `volume_state` | `level` 0..1, `muted` bool | Sent on pairing and whenever it changes. |
 | `game` | `state` `started` \| `ended`, `name` string, `pid` int | A game started or ended. |
 | `stats` | `cpu` %, `gpu` %?, `cpuTemp` °C?, `gpuTemp` °C?, `ramUsed` bytes, `ramTotal` bytes, `down` B/s, `up` B/s, `fps`? | Every second while subscribed. |
+| `system` | see below | The rest of the system, after each `stats` while a phone is subscribed. |
 | `error` | `message` string | Something the phone asked for failed. Shown to the user. |
 
 **WinItem:** `hwnd` int, `title` string, `exe` string (file name), `icon` string (icon key), `active` bool, `minimised` bool.
 
 **AppItem:** `id` string, `name` string, `icon` string (icon key).
 
+**`system`:** `cores` % [] (logical processors), `cpuClock` MHz?, `commitUsed` bytes?, `commitLimit` bytes?, `pageFile` %?, `gpuAsleep` bool (powered down, so not read: the GPU figures are `null`), `gpuClock` MHz?, `gpuMemClock` MHz?, `gpuMemUsed` bytes?, `gpuMemTotal` bytes?, `gpuPower` W?, `gpuPowerLimit` W?, `disks` DiskItem[], `nets` NetItem[] (adapters that are up and have carried traffic), `temps` TempItem[] (besides the CPU and GPU ones in `stats`), `fans` FanItem[], `battery` Battery?, `frameMsMax` ms? (the slowest frame of the last second).
+
+**DiskItem:** `name` string, `used` bytes, `total` bytes, `read` B/s?, `write` B/s?. **NetItem:** `name` string, `down` B/s, `up` B/s. **TempItem:** `name` string, `c` °C. **FanItem:** `name` string, `rpm` int. **Battery:** `percent` %, `charging` bool, `plugged` bool, `watts` W? (positive charging, negative draining), `minutes` int? (to full while charging, else left).
+
 ## Fixtures
 
-`fixtures/` holds one example line per message, named after its type, plus variants (`windows-unicode.json`, `stats-nulls.json`). Both sides parse and re-encode every fixture and must get the same JSON back.
+`fixtures/` holds one example line per message, named after its type, plus variants (`windows-unicode.json`, `stats-nulls.json`, `system-nulls.json`). Both sides parse and re-encode every fixture and must get the same JSON back.

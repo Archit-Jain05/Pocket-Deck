@@ -68,7 +68,7 @@ public sealed class GameWatch(Hub hub, Handler handler, ForegroundProbe probe, P
         {
             try
             {
-                var sample = probe.Sample(() => Metrics().Nvml?.GpuLoad(), handler.CurrentGame?.Pid);
+                var sample = probe.Sample(() => Metrics().GpuLoad(), handler.CurrentGame?.Pid);
                 var exe = Path.GetFileName(sample.ForegroundExePath);
                 if (exe.Length > 0 && !Shell.Contains(exe)) LastForegroundExe = exe;
 
@@ -93,6 +93,9 @@ public sealed class GameWatch(Hub hub, Handler handler, ForegroundProbe probe, P
                 if (statsIdle) metrics.Restart();
                 statsIdle = false;
                 await hub.BroadcastAsync(metrics.Sample(presentMon.Fps()));
+                // The rest is only worth reading for a phone that asked.
+                if (hub.Subscribers > 0) await hub.BroadcastAsync(metrics.Details(presentMon.WorstFrameMs()));
+                else metrics.DropDetails();
             }
             catch (Exception)
             {

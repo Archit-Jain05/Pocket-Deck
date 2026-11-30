@@ -166,11 +166,13 @@ void main() {
       ..receive(const VolumeState(level: 0.4, muted: true))
       ..receive(const Game(state: 'started', name: 'Doom', pid: 9))
       ..receive(const Stats(cpu: 12, ramUsed: 1, ramTotal: 2, down: 0, up: 0))
+      ..receive(const SystemStats(cpuClock: 3000))
       ..receive(const Apps([AppItem(id: 'a', name: 'Notepad', icon: 'i')]));
     await settle();
     expect(session.volume.value!.muted, isTrue);
     expect(session.game.value!.name, 'Doom');
     expect(session.stats.value!.cpu, 12);
+    expect(session.system.value!.cpuClock, 3000);
     expect(session.apps.value.single.name, 'Notepad');
   });
 

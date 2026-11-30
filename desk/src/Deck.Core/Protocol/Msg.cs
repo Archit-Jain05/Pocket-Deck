@@ -22,6 +22,7 @@ namespace Deck.Core;
 [JsonDerivedType(typeof(VolumeState), "volume_state")]
 [JsonDerivedType(typeof(Game), "game")]
 [JsonDerivedType(typeof(Stats), "stats")]
+[JsonDerivedType(typeof(SystemStats), "system")]
 [JsonDerivedType(typeof(Error), "error")]
 public abstract record Msg;
 

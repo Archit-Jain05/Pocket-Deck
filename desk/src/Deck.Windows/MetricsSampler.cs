@@ -11,23 +11,54 @@ public sealed class MetricsSampler : IDisposable
 {
     readonly PerformanceCounter? _cpu = OpenCpuCounter();
     readonly CpuTemp? _cpuTemp = CpuTemp.TryOpen();
+    readonly GpuPoller _gpu;
+    GpuReading? _gpuNow;
+    SystemSampler? _system;
     RateMeter _down = new(), _up = new();
 
-    public Nvml? Nvml { get; } = Nvml.TryOpen();
+    // NVML opens on the first read, so a sleeping GPU is not woken just by starting to watch.
+    Nvml? _nvml;
+    bool _nvmlTried;
 
-    /// Starts network rates afresh, so a pause in sampling isn't averaged in.
-    public void Restart() => (_down, _up) = (new RateMeter(), new RateMeter());
+    public MetricsSampler() => _gpu = new GpuPoller(NvidiaPower.AwakeCheck(), ReadGpu, TimeProvider.System);
+
+    GpuReading? ReadGpu()
+    {
+        if (!_nvmlTried) (_nvml, _nvmlTried) = (Nvml.TryOpen(), true);
+        return _nvml?.Read();
+    }
+
+    /// GPU busy right now, for the game check: null without a GPU, or while it sleeps.
+    public double? GpuLoad() => _gpu.LoadNow();
+
+    /// Starts rates afresh, so a pause in sampling isn't averaged in.
+    public void Restart()
+    {
+        (_down, _up) = (new RateMeter(), new RateMeter());
+        DropDetails();
+    }
+
+    /// The rest of the system, from the same moment as the last [Sample].
+    public SystemStats Details(double? worstFrameMs) => (_system ??= new SystemSampler()).Sample(_gpuNow, worstFrameMs);
+
+    /// No phone is watching: let the details' sources go.
+    public void DropDetails()
+    {
+        _system?.Dispose();
+        _system = null;
+    }
 
     public Stats Sample(double? fps)
     {
         var (used, total) = Memory();
         var (rx, tx) = NetworkTotals();
         var now = DateTimeOffset.UtcNow;
+        _gpuNow = _gpu.Poll();
         return new Stats(
             Cpu: Math.Clamp(_cpu?.NextValue() ?? 0, 0, 100),
-            Gpu: Nvml?.GpuLoad(),
+            Gpu: _gpuNow?.Load,
             CpuTemp: _cpuTemp?.Read(),
-            GpuTemp: Nvml?.GpuTemp(),
+            GpuTemp: _gpuNow?.Temp,
             RamUsed: used,
             RamTotal: total,
             Down: _down.Add(rx, now) ?? 0,
@@ -65,7 +96,7 @@ public sealed class MetricsSampler : IDisposable
         long rx = 0, tx = 0;
         foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
         {
-            if (nic.OperationalStatus != OperationalStatus.Up || nic.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) continue;
+            if (!Counts(nic)) continue;
             var s = nic.GetIPStatistics();
             rx += s.BytesReceived;
             tx += s.BytesSent;
@@ -73,10 +104,17 @@ public sealed class MetricsSampler : IDisposable
         return (rx, tx);
     }
 
+    /// An adapter that's up and carries real traffic.
+    internal static bool Counts(NetworkInterface nic) =>
+        nic.OperationalStatus == OperationalStatus.Up
+        && nic.NetworkInterfaceType is not (NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel)
+        && AdapterRules.IsAdapter(nic.Name);
+
     public void Dispose()
     {
         _cpu?.Dispose();
         _cpuTemp?.Dispose();
-        Nvml?.Dispose();
+        _nvml?.Dispose();
+        _system?.Dispose();
     }
 }
