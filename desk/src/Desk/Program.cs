@@ -25,6 +25,8 @@ static class Program
         var hub = new Hub(pairing, handler, Environment.MachineName);
         if (volume is not null) volume.Changed += (level, muted) => _ = hub.BroadcastAsync(new VolumeState(level, muted));
         using var stop = new CancellationTokenSource();
+        handler.Widgets = new WidgetService(new PulseSources(), hub.IsOpen, TimeProvider.System);
+        _ = handler.Widgets.RunAsync(stop.Token);
         _ = handler.WatchWindowsAsync(hub, stop.Token);
         using var presentMon = new PresentMonRunner(settings.PresentMonPath);
         using var games = new GameWatch(hub, handler, new ForegroundProbe(), presentMon, settings);

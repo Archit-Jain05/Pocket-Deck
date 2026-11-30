@@ -15,6 +15,9 @@ public sealed class Handler(WindowEnumerator windows, WindowCommands windowComma
     /// The game being played, if any: a phone that connects mid-game hears about it.
     public volatile Game? CurrentGame;
 
+    /// The widget pages (AI limits, batteries, To Do).
+    public WidgetService? Widgets;
+
     IReadOnlyList<AppEntry> _apps = [];
     DateTime _scannedAt = DateTime.MinValue;
 
@@ -22,6 +25,10 @@ public sealed class Handler(WindowEnumerator windows, WindowCommands windowComma
     {
         switch (m)
         {
+            case WidgetMsg widget when Widgets is not null:
+                await Widgets.OnCommandAsync(from, widget);
+                break;
+
             case AppsGet:
                 await from.SendAsync(new Apps([.. Catalogue(rescan: true).Select(a => new AppItem(a.Id, a.Name, icons.KeyFor(a.Path)))]));
                 break;

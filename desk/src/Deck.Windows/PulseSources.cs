@@ -1,0 +1,57 @@
+using System.Windows.Forms;
+using Deck.Core;
+using Microsoft.Win32;
+
+namespace Deck.Windows;
+
+/// The widget pages' data on this laptop: the user's Rainmeter "Pulse" skins
+/// (their registry values and PulseAct.exe), the battery and cswap.
+public sealed class PulseSources : IWidgetSources
+{
+    // ponytail: the default Rainmeter skins folder only; add a settings.json path if the skins move.
+    static readonly string PulseAct = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+        @"Rainmeter\Skins\Pulse\@Resources\PulseTemps\PulseAct.exe");
+
+    public string? Read(string name)
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(@"Software\Pulse");
+        return key?.GetValue(name)?.ToString();
+    }
+
+    public bool PulseRunning
+    {
+        get
+        {
+            try
+            {
+                if (!Mutex.TryOpenExisting(@"Local\PulseTemps", out var running)) return false;
+                running.Dispose();
+                return true;
+            }
+            catch (UnauthorizedAccessException) { return true; } // it's there, just not ours to open
+        }
+    }
+
+    public bool CanAct => File.Exists(PulseAct);
+
+    public (int? Level, bool OnAc) LaptopBattery()
+    {
+        var power = SystemInformation.PowerStatus;
+        // Over 1 means "unknown".
+        int? level = power.BatteryLifePercent <= 1 && !power.BatteryChargeStatus.HasFlag(BatteryChargeStatus.NoSystemBattery)
+            ? (int)Math.Round(power.BatteryLifePercent * 100) : null;
+        return (level, power.PowerLineStatus == PowerLineStatus.Online);
+    }
+
+    public async Task<string?> CswapAsync()
+    {
+        var folders = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries)
+            .Append(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @".local\bin"));
+        var exe = folders.Select(f => Path.Combine(f, "cswap.exe")).FirstOrDefault(File.Exists);
+        if (exe is null) return null;
+        return (await UserProcess.RunAsync(exe, ["list", "--json"], TimeSpan.FromSeconds(45)))?.Output;
+    }
+
+    public async Task<int> ActAsync(params string[] args) =>
+        CanAct && await UserProcess.RunAsync(PulseAct, args, TimeSpan.FromSeconds(20)) is { } result ? result.Exit : -1;
+}
