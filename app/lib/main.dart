@@ -10,6 +10,7 @@ import 'layout.dart';
 import 'link/bt_link.dart';
 import 'link/open_link.dart';
 import 'link/tcp_link.dart';
+import 'look/burn_in.dart';
 import 'look/look.dart';
 import 'pages/deck_view.dart';
 import 'session.dart';
@@ -44,6 +45,25 @@ class PocketDeckState extends State<PocketDeck> {
   final deck = GlobalKey<DeckViewState>();
   Session get session => widget.session;
 
+  /// A game is on: the burn-in guard keeps the stats bright.
+  final gameOn = ValueNotifier(false);
+
+  void _onGame() => gameOn.value = session.game.value?.state == 'started';
+
+  @override
+  void initState() {
+    super.initState();
+    session.game.addListener(_onGame);
+    _onGame();
+  }
+
+  @override
+  void dispose() {
+    session.game.removeListener(_onGame);
+    gameOn.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => MaterialApp(
         title: 'PocketDeck',
@@ -59,7 +79,8 @@ class PocketDeckState extends State<PocketDeck> {
             child: ValueListenableBuilder(
               valueListenable: session.state,
               builder: (context, state, _) => switch (state) {
-                LinkState.connected || LinkState.reconnecting => Stack(children: [
+                // The screen stays on while connected: guard the OLED against burn-in.
+                LinkState.connected || LinkState.reconnecting => BurnInGuard(keepBright: gameOn, child: Stack(children: [
                     AbsorbPointer(
                       absorbing: state == LinkState.reconnecting,
                       child: AnimatedOpacity(
@@ -69,7 +90,7 @@ class PocketDeckState extends State<PocketDeck> {
                       ),
                     ),
                     if (state == LinkState.reconnecting) const _Reconnecting(),
-                  ]),
+                  ])),
                 _ => ConnectScreen(session: session),
               },
             ),

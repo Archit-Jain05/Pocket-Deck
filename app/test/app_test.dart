@@ -1,4 +1,6 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocketdeck/protocol/msg.dart';
 import 'package:pocketdeck/main.dart';
 import 'package:pocketdeck/session.dart';
 
@@ -32,5 +34,15 @@ void main() {
     session.state.value = LinkState.connected;
     await tester.pump();
     expect(find.text('Reconnecting…'), findsNothing);
+  });
+
+  testWidgets('the connected deck dims when left alone, but not during a game', (tester) async {
+    final session = FakeSession()..state.value = LinkState.connected;
+    await tester.pumpWidget(PocketDeck(session: session));
+    await tester.pump(const Duration(minutes: 3));
+    expect(find.byKey(const Key('burn-in-veil')), findsOneWidget);
+    session.game.value = const Game(state: 'started', name: 'Doom', pid: 9);
+    await tester.pump();
+    expect(find.byKey(const Key('burn-in-veil')), findsNothing);
   });
 }
