@@ -6,9 +6,11 @@ using System.Text;
 
 namespace Deck.Windows;
 
-/// 64×64 PNG icons, keyed by a hash of the exe's (or shortcut's) path and rendered once.
+/// 256×256 PNG icons (sharp at a pinned tile's full size), keyed by a hash of the exe's (or shortcut's) path and rendered once.
 public sealed class IconCache
 {
+    const int Size = 256;
+
     readonly ConcurrentDictionary<string, string> _paths = new();
     readonly ConcurrentDictionary<string, string> _pngs = new();
 
@@ -46,7 +48,7 @@ public sealed class IconCache
         {
             if (ShellIcons.IsShellSource(path))
             {
-                using var shell = ShellIcons.Render(path, 64);
+                using var shell = ShellIcons.Render(path, Size);
                 if (shell is null) return null;
                 using var ms0 = new MemoryStream();
                 shell.Save(ms0, ImageFormat.Png);
@@ -55,13 +57,13 @@ public sealed class IconCache
             var (file, index) = (path, 0);
             try { (file, index) = IconSource(path); }
             catch (Exception) { } // an unreadable shortcut still has its own icon
-            using var icon = (File.Exists(file) ? Icon.ExtractIcon(file, index, 64) : null) ?? Icon.ExtractAssociatedIcon(path);
+            using var icon = (File.Exists(file) ? Icon.ExtractIcon(file, index, Size) : null) ?? Icon.ExtractAssociatedIcon(path);
             if (icon is null) return null;
-            using var bmp = new Bitmap(64, 64, PixelFormat.Format32bppArgb);
+            using var bmp = new Bitmap(Size, Size, PixelFormat.Format32bppArgb);
             using (var g = Graphics.FromImage(bmp))
             {
                 g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                g.DrawIcon(icon, new Rectangle(0, 0, 64, 64));
+                g.DrawIcon(icon, new Rectangle(0, 0, Size, Size));
             }
             using var ms = new MemoryStream();
             bmp.Save(ms, ImageFormat.Png);
