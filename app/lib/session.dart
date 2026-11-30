@@ -93,6 +93,7 @@ class Session {
   final laptop = ValueNotifier<String?>(null);
   final windows = ValueNotifier<List<WinItem>>(const []);
   final apps = ValueNotifier<List<AppItem>>(const []);
+  final commands = ValueNotifier<List<CommandItem>>(const []);
   final stats = ValueNotifier<Stats?>(null);
   final game = ValueNotifier<Game?>(null);
   final volume = ValueNotifier<VolumeState?>(null);
@@ -162,6 +163,8 @@ class Session {
         windows.value = items;
       case Apps(:final items):
         apps.value = items;
+      case Commands(:final items):
+        commands.value = items;
       case IconMsg(:final key, :final png):
         final bytes = base64Decode(png);
         _icons[key] = bytes;

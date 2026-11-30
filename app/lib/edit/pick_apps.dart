@@ -7,13 +7,14 @@ import '../protocol/msg.dart';
 import '../session.dart';
 
 /// Picks one app from the laptop's list. Null if cancelled.
-Future<AppItem?> pickApp(BuildContext context, Session session) => Navigator.of(context).push<AppItem>(
-      MaterialPageRoute(fullscreenDialog: true, builder: (_) => _PickApp(session: session)),
+Future<AppItem?> pickApp(BuildContext context, Session session, {String title = 'Pin an app'}) => Navigator.of(context).push<AppItem>(
+      MaterialPageRoute(fullscreenDialog: true, builder: (_) => _PickApp(session: session, title: title)),
     );
 
 class _PickApp extends StatefulWidget {
-  const _PickApp({required this.session});
+  const _PickApp({required this.session, required this.title});
   final Session session;
+  final String title;
 
   @override
   State<_PickApp> createState() => _PickAppState();
@@ -33,7 +34,7 @@ class _PickAppState extends State<_PickApp> {
         backgroundColor: C.bg,
         appBar: AppBar(
           backgroundColor: C.bg,
-          title: const Text('Pin an app'),
+          title: Text(widget.title),
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(56),
             child: Padding(

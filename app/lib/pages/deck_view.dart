@@ -13,6 +13,7 @@ import 'custom_page.dart';
 import 'pinned_page.dart';
 import 'stats_page.dart';
 import 'windows_page.dart';
+import 'workflows_page.dart';
 
 /// The deck: the layout's pages to swipe between, a title bar, and dots
 /// showing where you are. Every change to the layout is saved.
@@ -108,6 +109,7 @@ class DeckViewState extends State<DeckView> {
         PageKind.windows => WindowsPage(key: ValueKey(p.id), session: widget.session),
         PageKind.stats => StatsPage(key: ValueKey(p.id), session: widget.session),
         PageKind.custom => CustomPage(key: ValueKey(p.id), session: widget.session, page: p, onChanged: (_) => _save()),
+        PageKind.workflows => WorkflowsPage(key: ValueKey(p.id), session: widget.session, page: p, onChanged: (_) => _save()),
       };
 
   @override

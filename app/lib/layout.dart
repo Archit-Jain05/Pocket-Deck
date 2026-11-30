@@ -1,7 +1,11 @@
 /// The deck's pages and tiles, as the user set them up. Saved in Store.
 library;
 
-enum PageKind { pinned, windows, stats, custom }
+import 'protocol/msg.dart';
+
+part 'workflow_tile.dart';
+
+enum PageKind { pinned, windows, stats, custom, workflows }
 
 sealed class Tile {
   const Tile();
@@ -14,6 +18,7 @@ sealed class Tile {
         'volume' => VolumeTile(j['op'] as String),
         'keys' => KeysTile(j['combo'] as String, j['label'] as String),
         'empty' => const EmptyTile(),
+        'workflow' => WorkflowTile.fromJson(j),
         _ => null,
       };
 }
