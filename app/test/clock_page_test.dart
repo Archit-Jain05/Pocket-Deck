@@ -5,6 +5,7 @@ import 'package:pocketdeck/main.dart';
 import 'package:pocketdeck/pages/clock_page.dart';
 import 'package:pocketdeck/protocol/msg.dart';
 import 'package:pocketdeck/session.dart';
+import 'package:pocketdeck/weather.dart';
 
 import 'fake_session.dart';
 
@@ -56,24 +57,31 @@ void main() {
     expect(tester.getRect(find.text('LOQ')).top, greaterThanOrEqualTo(tester.getRect(find.text('15:05')).bottom));
   });
 
-  testWidgets('every colour is a blue, readable on black', (tester) async {
-    await tester.pumpWidget(clock(h24: false, session: FakeSession()..laptop.value = 'LOQ'));
-    final colours = <Color>{
-      for (final icon in tester.widgetList<Icon>(find.byType(Icon))) icon.color!,
-    };
-    for (final text in tester.widgetList<RichText>(find.byType(RichText))) {
-      text.text.visitChildren((span) {
-        if (span.style?.color case final c?) colours.add(c);
-        return true;
-      });
-    }
-    expect(colours.length, greaterThanOrEqualTo(3));
-    for (final c in colours) {
-      expect(c.b, greaterThan(c.g), reason: '$c');
-      expect(c.g, greaterThan(c.r), reason: '$c');
-      expect((c.computeLuminance() + 0.05) / 0.05, greaterThanOrEqualTo(7), reason: '$c on black');
-    }
-  });
+  for (final (name, place) in const [('without', null), ('with', Place('London', 51.5, -0.1))]) {
+    testWidgets('every colour $name weather is a blue, readable on black', (tester) async {
+      final session = FakeSession()..laptop.value = 'LOQ';
+      session.store.place = place;
+      await tester.pumpWidget(host(ClockPage(
+          session: session, fetch: (_) async => '{"current":{"temperature_2m":1},"daily":{"temperature_2m_max":[1,2]}}')));
+      await tester.pump();
+      expect(find.text('1°'), place == null ? findsNothing : findsOneWidget);
+      final colours = <Color>{
+        for (final icon in tester.widgetList<Icon>(find.byType(Icon))) icon.color!,
+      };
+      for (final text in tester.widgetList<RichText>(find.byType(RichText))) {
+        text.text.visitChildren((span) {
+          if (span.style?.color case final c?) colours.add(c);
+          return true;
+        });
+      }
+      expect(colours.length, greaterThanOrEqualTo(3));
+      for (final c in colours) {
+        expect(c.b, greaterThan(c.g), reason: '$c');
+        expect(c.g, greaterThan(c.r), reason: '$c');
+        expect((c.computeLuminance() + 0.05) / 0.05, greaterThanOrEqualTo(7), reason: '$c on black');
+      }
+    });
+  }
 
   testWidgets('follows the 12-hour setting', (tester) async {
     await tester.pumpWidget(clock(h24: false));
