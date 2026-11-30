@@ -15,6 +15,9 @@ public sealed class Handler(WindowEnumerator windows, WindowCommands windowComma
     /// The game being played, if any: a phone that connects mid-game hears about it.
     public volatile Game? CurrentGame;
 
+    /// What's playing on the laptop.
+    public MediaWatch? NowPlaying { get; init; }
+
     IReadOnlyList<AppEntry> _apps = [];
     DateTime _scannedAt = DateTime.MinValue;
 
@@ -45,6 +48,14 @@ public sealed class Handler(WindowEnumerator windows, WindowCommands windowComma
                 catch (ArgumentException) { await from.SendAsync(new Error("That window action isn't supported.")); break; }
                 // A stale handle: the phone's list is out of date, so send it a fresh one.
                 if (!applied) await from.SendAsync(new WindowsMsg(WindowOrder.Keep(LastWindows, windows.List())));
+                break;
+
+            case IconGet g when NowPlaying?.Art(g.Key) is { } art:
+                await from.SendAsync(art);
+                break;
+
+            case MediaSeek s when NowPlaying is not null:
+                await NowPlaying.SeekAsync(s.Position);
                 break;
 
             case IconGet g when icons.Png(g.Key) is { } png:
@@ -116,6 +127,7 @@ public sealed class Handler(WindowEnumerator windows, WindowCommands windowComma
         await c.SendAsync(new WindowsMsg(LastWindows));
         if (volume is not null) await c.SendAsync(new VolumeState(volume.Level, volume.Muted));
         if (CurrentGame is { } game) await c.SendAsync(game);
+        if (NowPlaying is not null) await c.SendAsync(NowPlaying.Current);
     }
 
     /// Every 500 ms, sends the window list to every phone if it changed.

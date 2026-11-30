@@ -21,9 +21,12 @@ static class Program
         var pairing = new PairingStore(Path.Combine(Settings.Folder, "paired.json"), TimeProvider.System);
         var icons = new IconCache();
         using var volume = Volume.TryOpen();
-        var handler = new Handler(new WindowEnumerator(icons), new WindowCommands(), icons, new StartMenuScanner(), volume);
+        using var media = new MediaWatch();
+        var handler = new Handler(new WindowEnumerator(icons), new WindowCommands(), icons, new StartMenuScanner(), volume) { NowPlaying = media };
         var hub = new Hub(pairing, handler, Environment.MachineName);
         if (volume is not null) volume.Changed += (level, muted) => _ = hub.BroadcastAsync(new VolumeState(level, muted));
+        media.Changed += state => _ = hub.BroadcastAsync(state);
+        _ = Task.Run(media.StartAsync);
         using var stop = new CancellationTokenSource();
         _ = handler.WatchWindowsAsync(hub, stop.Token);
         using var presentMon = new PresentMonRunner(settings.PresentMonPath);
