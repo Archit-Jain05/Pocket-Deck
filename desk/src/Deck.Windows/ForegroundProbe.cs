@@ -10,8 +10,10 @@ namespace Deck.Windows;
 public sealed class ForegroundProbe
 {
     /// [gpuLoad] is only called when the window fills its monitor, so an idle
-    /// NVIDIA GPU isn't woken every second just to be asked.
-    public unsafe GameSample Sample(Func<double?> gpuLoad)
+    /// NVIDIA GPU isn't woken every second just to be asked. RunningPids only
+    /// says whether [gamePid] is still alive: that's all the detector needs,
+    /// and listing every process each second is wasted work.
+    public unsafe GameSample Sample(Func<double?> gpuLoad, int? gamePid)
     {
         var fg = PInvoke.GetForegroundWindow();
         uint pid = 0;
@@ -23,7 +25,24 @@ public sealed class ForegroundProbe
             pid == 0 ? "" : WindowEnumerator.ProcessPath(pid),
             covers,
             covers ? gpuLoad() : null,
-            RunningPids());
+            gamePid is { } g && IsRunning(g) ? new HashSet<int> { g } : []);
+    }
+
+    static bool IsRunning(int pid)
+    {
+        try
+        {
+            using var p = Process.GetProcessById(pid);
+            return !p.HasExited;
+        }
+        catch (ArgumentException)
+        {
+            return false; // gone
+        }
+        catch (Exception)
+        {
+            return true; // there, but not ours to open: assume it runs
+        }
     }
 
     static unsafe bool CoversMonitor(HWND h)
@@ -33,16 +52,5 @@ public sealed class ForegroundProbe
         if (!PInvoke.GetMonitorInfo(PInvoke.MonitorFromWindow(h, MONITOR_FROM_FLAGS.MONITOR_DEFAULTTONEAREST), ref info)) return false;
         var m = info.rcMonitor;
         return r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom;
-    }
-
-    static HashSet<int> RunningPids()
-    {
-        var pids = new HashSet<int>();
-        foreach (var p in Process.GetProcesses())
-        {
-            pids.Add(p.Id);
-            p.Dispose();
-        }
-        return pids;
     }
 }
