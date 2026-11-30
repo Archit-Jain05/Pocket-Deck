@@ -47,7 +47,7 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 ## Use
 
 1. **Connect.** Plug the phone into the laptop. USB debugging must be on, and wireless debugging works too. Desk sets up `adb reverse` by itself and keeps it set up.
-2. **Pair, once per device.** Desk has no window: it's the blue four-tile icon in the tray, maybe behind the `^` arrow. Click it and choose **Pair a device**. Opening Desk again while it runs just points you to that icon. Type the 6-digit code on the phone. The code works for 2 minutes and for one device, and five wrong tries close pairing. Nothing that isn't paired can open pairing or control the laptop.
+2. **Pair, once per device.** Desk has no window: it's the four-key PocketDeck icon in the tray, maybe behind the `^` arrow. Click it and choose **Pair a device**. Opening Desk again while it runs just points you to that icon. Type the 6-digit code on the phone. The code works for 2 minutes and for one device, and five wrong tries close pairing. Nothing that isn't paired can open pairing or control the laptop.
 3. **Pages.** Swipe between them. **Edit pages** (top right), or a long press on the dots, adds, renames, reorders or removes pages. The stats page can move but can't be removed.
    - **Pinned:** tap *Pin apps* and pick from the laptop's Start menu.
    - **Windows:** tap a window to bring it to the front, or to minimise it if it's already in front.
