@@ -26,9 +26,8 @@ static class Program
         if (volume is not null) volume.Changed += (level, muted) => _ = hub.BroadcastAsync(new VolumeState(level, muted));
         using var stop = new CancellationTokenSource();
         _ = handler.WatchWindowsAsync(hub, stop.Token);
-        using var metrics = new MetricsSampler();
         using var presentMon = new PresentMonRunner(settings.PresentMonPath);
-        var games = new GameWatch(hub, handler, metrics, new ForegroundProbe(), presentMon, settings);
+        using var games = new GameWatch(hub, handler, new ForegroundProbe(), presentMon, settings);
         _ = games.RunAsync(stop.Token);
 
         var tcp = new TcpServer(hub);

@@ -5,8 +5,30 @@ namespace Desk;
 
 /// Once a second: is a game on (start or stop PresentMon, tell the phones),
 /// and `stats` while a phone is watching or a game is on.
-public sealed class GameWatch(Hub hub, Handler handler, MetricsSampler metrics, ForegroundProbe probe, PresentMonRunner presentMon, Settings settings)
+public sealed class GameWatch(Hub hub, Handler handler, ForegroundProbe probe, PresentMonRunner presentMon, Settings settings) : IDisposable
 {
+    static readonly TimeSpan KeepMetrics = TimeSpan.FromMinutes(1);
+
+    // The metrics libraries (NVML, LibreHardwareMonitor, performance counters)
+    // load only when stats or the GPU are needed, and go after a minute unused.
+    MetricsSampler? _metrics;
+    DateTime _metricsUsed;
+
+    MetricsSampler Metrics()
+    {
+        _metricsUsed = DateTime.UtcNow;
+        return _metrics ??= new MetricsSampler();
+    }
+
+    void ReleaseIdleMetrics()
+    {
+        if (_metrics is null || DateTime.UtcNow - _metricsUsed < KeepMetrics) return;
+        _metrics.Dispose();
+        _metrics = null;
+    }
+
+    public void Dispose() => _metrics?.Dispose();
+
     // Never what the user means by "this": the shell, which owns the taskbar the tray menu opens from, and Desk.
     static readonly HashSet<string> Shell = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -46,7 +68,7 @@ public sealed class GameWatch(Hub hub, Handler handler, MetricsSampler metrics, 
         {
             try
             {
-                var sample = probe.Sample(() => metrics.Nvml?.GpuLoad());
+                var sample = probe.Sample(() => Metrics().Nvml?.GpuLoad(), handler.CurrentGame?.Pid);
                 var exe = Path.GetFileName(sample.ForegroundExePath);
                 if (exe.Length > 0 && !Shell.Contains(exe)) LastForegroundExe = exe;
 
@@ -64,8 +86,10 @@ public sealed class GameWatch(Hub hub, Handler handler, MetricsSampler metrics, 
                 if (hub.Subscribers == 0 && handler.CurrentGame is null)
                 {
                     statsIdle = true;
+                    ReleaseIdleMetrics();
                     continue;
                 }
+                var metrics = Metrics();
                 if (statsIdle) metrics.Restart();
                 statsIdle = false;
                 await hub.BroadcastAsync(metrics.Sample(presentMon.Fps()));
