@@ -13,7 +13,7 @@ $exe = Join-Path $out 'Desk.exe'
 
 Stop-Process -Name Desk -ErrorAction SilentlyContinue
 dotnet publish (Join-Path $PSScriptRoot 'src\Desk') -c Release -r win-x64 --self-contained `
-    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o $out
+    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishReadyToRun=true -o $out
 if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed.' }
 
 # Register-ScheduledTask rather than schtasks: schtasks can't lift the
