@@ -14,7 +14,7 @@ public static class Launcher
     {
         try
         {
-            ShellExecuteAsDesktopUser(app.Path, maximised ? 3 /* SW_SHOWMAXIMIZED */ : 1 /* SW_SHOWNORMAL */);
+            ShellExecuteAsDesktopUser(app.Path, "", "", maximised ? 3 /* SW_SHOWMAXIMIZED */ : 1 /* SW_SHOWNORMAL */);
         }
         catch (Exception)
         {
@@ -24,10 +24,16 @@ public static class Launcher
         }
     }
 
+    /// Runs a command from Desk's settings.json, unelevated. No fallback:
+    /// explorer.exe can't pass arguments on, and starting the program
+    /// ourselves would run it as admin.
+    public static void Run(string path, string args) =>
+        ShellExecuteAsDesktopUser(path, args, Path.GetDirectoryName(path) ?? "", 1 /* SW_SHOWNORMAL */);
+
     // The desktop's folder view → its Shell.Application → ShellExecute, all
     // running inside explorer. (The documented way to launch unelevated from
     // an elevated process.)
-    static void ShellExecuteAsDesktopUser(string path, int show)
+    static void ShellExecuteAsDesktopUser(string path, string args, string folder, int show)
     {
         dynamic shellWindows = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("9BA05972-F6A8-11CF-A442-00A0C90A8F39"))!)!;
         object desktop = 0; // CSIDL_DESKTOP
@@ -43,7 +49,7 @@ public static class Launcher
             var dispatchIid = new Guid("00020400-0000-0000-C000-000000000046"); // IID_IDispatch
             Marshal.ThrowExceptionForHR(view.GetItemObject(0 /* SVGIO_BACKGROUND */, ref dispatchIid, out var folderView));
             dynamic shell = ((dynamic)folderView).Application;
-            shell.ShellExecute(path, "", "", "", show);
+            shell.ShellExecute(path, args, folder, "", show);
         }
         finally
         {

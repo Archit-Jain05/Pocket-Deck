@@ -16,12 +16,22 @@ public sealed class Handler(WindowEnumerator windows, WindowCommands windowComma
     public volatile Game? CurrentGame;
 
     IReadOnlyList<AppEntry> _apps = [];
+    WorkflowRunner? _workflows;
+    WorkflowRunner Workflows => _workflows ??= new(new WorkflowDesk(windows, windowCommands, icons), () => Catalogue(rescan: false), Settings.ReadCommands);
     DateTime _scannedAt = DateTime.MinValue;
 
     public async Task OnCommandAsync(IConnection from, Msg m)
     {
         switch (m)
         {
+            case CommandsGet:
+                await Workflows.SendCommandsAsync(from);
+                break;
+
+            case Workflow flow:
+                _ = Workflows.RunAsync(from, flow.Steps); // takes seconds: don't hold up this phone's other taps
+                break;
+
             case AppsGet:
                 await from.SendAsync(new Apps([.. Catalogue(rescan: true).Select(a => new AppItem(a.Id, a.Name, icons.KeyFor(a.Path)))]));
                 break;
