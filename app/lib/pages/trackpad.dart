@@ -10,7 +10,7 @@ import '../session.dart';
 /// The phone as the laptop's touchpad, with Windows' gestures:
 /// one finger moves, taps click (1 left, 2 right, 3 search, 4 notifications),
 /// two fingers scroll or pinch to zoom, tap-then-drag drags, three fingers
-/// swipe between desktops and four between apps (up: Task View, down: desktop).
+/// swipe between windows and four between desktops (up: Task View, down: desktop).
 class TrackpadScreen extends StatefulWidget {
   const TrackpadScreen({super.key, required this.session});
   final Session session;
@@ -36,6 +36,7 @@ class _TrackpadScreenState extends State<TrackpadScreen> {
   final _fingers = <int, _Finger>{};
   var _most = 0; // fingers at once in this touch
   var _moved = false, _holding = false, _swiped = false;
+  var _swipeBy = Offset.zero; // how far three or four fingers have gone
   var _two = _Two.undecided;
   Timer? _tapTimer; // running while the touch could still be a tap
   Timer? _afterTap; // running while a new touch means "drag"
@@ -76,11 +77,15 @@ class _TrackpadScreenState extends State<TrackpadScreen> {
     if (_fingers.isEmpty) {
       _most = 0;
       _moved = _swiped = false;
+      _swipeBy = Offset.zero;
       _two = _Two.undecided;
       _tapTimer = Timer(_tapTime, () {});
     }
     _fingers[e.pointer] = _Finger(e.position);
-    if (_fingers.length > _most) _most = _fingers.length;
+    if (_fingers.length > _most) {
+      _most = _fingers.length;
+      _swipeBy = Offset.zero; // a late finger: it's a different gesture, measure afresh
+    }
   }
 
   void _moveFinger(PointerMoveEvent e) {
@@ -121,30 +126,33 @@ class _TrackpadScreenState extends State<TrackpadScreen> {
         _wheel += Offset(-d.dx, d.dy);
       }
     } else {
-      _swipeFingers();
+      if (_fingers.length == _most) _swipeBy = _travel;
       return;
     }
     _queue();
   }
 
-  /// Three or four fingers: one action per touch, once they've gone far enough.
+  /// Three or four fingers: one action per touch, decided as the first finger
+  /// lifts, when the number of fingers is certain.
   void _swipeFingers() {
-    if (_swiped || _fingers.length < _most) return;
-    final t = _travel;
-    if (t.distance < _swipe) return;
+    if (_most < 3 || _swiped || _swipeBy.distance < _swipe) return;
     _swiped = true;
-    final desktops = _most == 3;
+    final t = _swipeBy;
+    final windows = _most == 3;
     if (t.dy.abs() > t.dx.abs()) {
       _keys(t.dy < 0 ? 'win+tab' : 'win+d');
     } else if (t.dx < 0) {
-      _keys(desktops ? 'ctrl+win+right' : 'alt+shift+tab');
+      _keys(windows ? 'alt+shift+tab' : 'ctrl+win+right');
     } else {
-      _keys(desktops ? 'ctrl+win+left' : 'alt+tab');
+      _keys(windows ? 'alt+tab' : 'ctrl+win+left');
     }
   }
 
   void _up(PointerEvent e) {
-    if (_fingers.remove(e.pointer) == null || _fingers.isNotEmpty) return;
+    if (!_fingers.containsKey(e.pointer)) return;
+    _swipeFingers();
+    _fingers.remove(e.pointer);
+    if (_fingers.isNotEmpty) return;
     _sendQueued();
     if (_holding) {
       _holding = false;
@@ -199,7 +207,7 @@ class _TrackpadScreenState extends State<TrackpadScreen> {
                   ),
                   child: Center(
                     child: Text(
-                      'Tap: click · 2 fingers: right-click, scroll, pinch\n3 fingers: desktops · 4 fingers: apps · tap then drag',
+                      'Tap: click · 2 fingers: right-click, scroll, pinch\n3 fingers: windows · 4 fingers: desktops · tap then drag',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodySmall!.copyWith(color: C.muted),
                     ),

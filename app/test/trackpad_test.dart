@@ -116,12 +116,12 @@ void main() {
   for (final (n, name, by, combo) in [
     (3, 'up', const Offset(0, -120), 'win+tab'),
     (3, 'down', const Offset(0, 120), 'win+d'),
-    (3, 'left', const Offset(-120, 0), 'ctrl+win+right'),
-    (3, 'right', const Offset(120, 0), 'ctrl+win+left'),
+    (3, 'left', const Offset(-120, 0), 'alt+shift+tab'),
+    (3, 'right', const Offset(120, 0), 'alt+tab'),
     (4, 'up', const Offset(0, -120), 'win+tab'),
     (4, 'down', const Offset(0, 120), 'win+d'),
-    (4, 'left', const Offset(-120, 0), 'alt+shift+tab'),
-    (4, 'right', const Offset(120, 0), 'alt+tab'),
+    (4, 'left', const Offset(-120, 0), 'ctrl+win+right'),
+    (4, 'right', const Offset(120, 0), 'ctrl+win+left'),
   ]) {
     testWidgets('$n-finger swipe $name presses $combo once, and nothing else', (tester) async {
       final c = await open(tester);
@@ -130,6 +130,39 @@ void main() {
       expect(sent(), isEmpty);
     });
   }
+
+  testWidgets('a fourth finger landing late still makes it a four-finger swipe, once', (tester) async {
+    final c = await open(tester);
+    final fingers = [for (var i = 0; i < 3; i++) await tester.startGesture(c + Offset(60.0 * i - 90, 0), pointer: i + 1)];
+    for (final f in fingers) {
+      await f.moveBy(const Offset(-90, 0)); // already past the swipe distance
+    }
+    fingers.add(await tester.startGesture(c + const Offset(90, 0), pointer: 4));
+    for (var step = 0; step < 3; step++) {
+      for (final f in fingers) {
+        await f.moveBy(const Offset(-40, 0));
+      }
+    }
+    for (final f in fingers) {
+      await f.up();
+    }
+    await tester.pump(wait);
+    expect(keys(), ['ctrl+win+right']);
+    expect(sent().where((m) => m.op != 'move'), isEmpty);
+  });
+
+  testWidgets('a swipe the system cancels still counts', (tester) async {
+    final c = await open(tester);
+    final fingers = [for (var i = 0; i < 3; i++) await tester.startGesture(c + Offset(60.0 * i - 90, 0), pointer: i + 1)];
+    for (final f in fingers) {
+      await f.moveBy(const Offset(120, 0));
+    }
+    for (final f in fingers) {
+      await f.cancel();
+    }
+    await tester.pump(wait);
+    expect(keys(), ['alt+tab']);
+  });
 
   for (final (n, combo) in [(3, 'win+s'), (4, 'win+n')]) {
     testWidgets('a $n-finger tap presses $combo', (tester) async {
