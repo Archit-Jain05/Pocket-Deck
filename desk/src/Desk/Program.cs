@@ -30,6 +30,8 @@ static class Program
         media.Changed += state => _ = hub.BroadcastAsync(state);
         _ = Task.Run(media.StartAsync);
         using var stop = new CancellationTokenSource();
+        handler.Widgets = new WidgetService(new PulseSources(), hub.IsOpen, TimeProvider.System);
+        _ = handler.Widgets.RunAsync(stop.Token);
         _ = handler.WatchWindowsAsync(hub, stop.Token);
         _ = Task.Run(() => system.RunAsync(stop.Token)); // off the UI thread: its reads can block
         using var presentMon = new PresentMonRunner(settings.PresentMonPath);

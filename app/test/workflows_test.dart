@@ -181,8 +181,11 @@ void main() {
     await tapAndSettle(tester, find.text('Add page'));
     await tapAndSettle(tester, find.text('Workflows'));
     await tapAndSettle(tester, find.text('Done'));
-    await tester.fling(find.byType(PageView), const Offset(-600, 0), 2000);
-    await tester.pumpAndSettle();
+    // The deck also appends the media page, so the new one may be a swipe further on.
+    for (var i = 0; i < 2 && find.byType(WorkflowsPage).evaluate().isEmpty; i++) {
+      await tester.fling(find.byType(PageView), const Offset(-600, 0), 2000);
+      await tester.pumpAndSettle();
+    }
     expect(find.byType(WorkflowsPage), findsOneWidget);
   });
 }

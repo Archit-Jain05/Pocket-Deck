@@ -4,6 +4,7 @@ import 'dart:convert';
 part 'system_msg.dart';
 part 'workflow_msg.dart';
 part 'controls_msg.dart';
+part 'widget_msgs.dart';
 
 sealed class Msg {
   const Msg();
@@ -65,6 +66,7 @@ sealed class Msg {
         'system_state' => SystemState.fromJson(j),
         'media_state' => MediaState.fromJson(j),
         'media_seek' => MediaSeek(_d(j['position'])),
+        final String t when _widgetTypes.containsKey(t) => _widgetTypes[t]!(j),
         final t => throw FormatException('Unknown message type: $t'),
       };
 }

@@ -13,6 +13,9 @@ IconData kindIcon(PageKind k) => switch (k) {
       PageKind.clock => LucideIcons.clock,
       PageKind.system => LucideIcons.slidersHorizontal,
       PageKind.media => LucideIcons.music,
+      PageKind.aiLimits => LucideIcons.sparkles,
+      PageKind.batteries => LucideIcons.batteryMedium,
+      PageKind.todo => LucideIcons.listTodo,
     };
 
 String kindName(PageKind k) => switch (k) {
@@ -24,6 +27,9 @@ String kindName(PageKind k) => switch (k) {
       PageKind.clock => 'Clock',
       PageKind.system => 'System controls',
       PageKind.media => 'Media player',
+      PageKind.aiLimits => 'AI limits',
+      PageKind.batteries => 'Batteries',
+      PageKind.todo => 'To Do',
     };
 
 /// Add, rename, reorder and remove pages. The stats and media pages can move
@@ -52,11 +58,20 @@ class _EditPagesState extends State<_EditPages> {
     final kind = await showModalBottomSheet<PageKind>(
       context: context,
       backgroundColor: C.surface,
+      isScrollControlled: true,
       builder: (context) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          for (final k in [PageKind.pinned, PageKind.windows, PageKind.custom, PageKind.workflows, PageKind.clock, PageKind.system])
-            ListTile(leading: Icon(kindIcon(k)), title: Text(kindName(k)), onTap: () => Navigator.pop(context, k)),
-        ]),
+        // Three columns, so every kind fits a phone on its side.
+        child: SingleChildScrollView(
+          child: LayoutBuilder(
+            builder: (context, box) => Wrap(children: [
+              for (final k in [PageKind.pinned, PageKind.windows, PageKind.custom, PageKind.workflows, PageKind.clock, PageKind.system, PageKind.aiLimits, PageKind.batteries, PageKind.todo])
+                SizedBox(
+                  width: box.maxWidth / 3,
+                  child: ListTile(leading: Icon(kindIcon(k)), title: Text(kindName(k)), onTap: () => Navigator.pop(context, k)),
+                ),
+            ]),
+          ),
+        ),
       ),
     );
     if (kind != null) setState(() => pages.add(DeckPage(id: DeckPage.newId(), kind: kind, title: kindName(kind))));

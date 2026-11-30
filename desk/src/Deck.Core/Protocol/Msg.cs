@@ -32,6 +32,11 @@ namespace Deck.Core;
 [JsonDerivedType(typeof(Workflow), "workflow")]
 [JsonDerivedType(typeof(MediaState), "media_state")]
 [JsonDerivedType(typeof(MediaSeek), "media_seek")]
+[JsonDerivedType(typeof(WidgetSub), "widget_sub")]
+[JsonDerivedType(typeof(TodoTick), "todo_tick")]
+[JsonDerivedType(typeof(AiLimits), "ai_limits")]
+[JsonDerivedType(typeof(Batteries), "batteries")]
+[JsonDerivedType(typeof(TodoState), "todo")]
 public abstract record Msg;
 
 // Phone → laptop

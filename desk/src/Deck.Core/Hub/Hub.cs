@@ -11,6 +11,9 @@ public sealed class Hub(PairingStore pairing, ICommandHandler handler, string la
 
     public int Subscribers { get { lock (_gate) return _clients.Values.Count(c => c.Paired && c.Subscribed); } }
 
+    /// Still connected (a closed one is forgotten).
+    public bool IsOpen(IConnection c) { lock (_gate) return _clients.ContainsKey(c); }
+
     public async Task OnLineAsync(IConnection c, string line)
     {
         Msg m;

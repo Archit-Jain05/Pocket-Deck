@@ -28,6 +28,8 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 | `system_sub` | `on` bool | Start or stop `system_state` messages (while the System controls page is showing). |
 | `system_set` | `op` `wifi` \| `bluetooth` \| `mic_mute` \| `brightness` \| `power_mode`, `value` int | Change one setting. `wifi`, `bluetooth`: 0 off, 1 on. `mic_mute`: 1 muted. `brightness`: 0..100. `power_mode`: 0 best efficiency, 1 balanced, 2 best performance. Anything else is refused with `error`. |
 | `media_seek` | `position` seconds | Move the current media session to that point, if its app allows it. |
+| `widget_sub` | `widget` `ai` \| `batteries` \| `todo`, `on` bool | A widget page is showing, or no longer is. The laptop reads that data only while it is. |
+| `todo_tick` | `id` string, `done` bool | Tick off, or reopen, a task from the last `todo` list. Repeating tasks can't be ticked off. |
 
 ## Laptop → phone
 
@@ -46,6 +48,9 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 | `error` | `message` string | Something the phone asked for failed. Shown to the user. |
 | `commands` | `items` CommandItem[] | Reply to `commands_get`. |
 | `media_state` | `state` `playing` / `paused` / `stopped`, `title`, `artist`, `app` strings, `position` s, `duration` s (0: unknown), `canSeek` bool, `art` string? | Windows' current media session. Sent on pairing and whenever it changes. `art` is a key for `icon_get`; the picture is at most 384 px a side, so the reply fits in a line. |
+| `ai_limits` | `available` bool, `accounts` AiAccount[] | While `ai` is on, when it changes (read once a minute). `available` is false if `cswap` can't be read. |
+| `batteries` | `pulse` bool, `items` DeviceBattery[] | While `batteries` is on, when it changes. The laptop comes first. `pulse` false: no device batteries (Pulse isn't running). |
+| `todo` | `pulse` bool, `lists` TodoList[], `tasks` TodoTask[], `pending` int, `synced` int? | While `todo` is on, when it changes. `pending`: changes waiting for To Do on the laptop to close. `synced`: Unix seconds of the data. |
 
 **WinItem:** `hwnd` int, `title` string, `exe` string (file name), `icon` string (icon key), `active` bool, `minimised` bool.
 
@@ -58,6 +63,13 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 **CommandItem:** `id` string, `name` string. A command's path and arguments are defined in Desk's `settings.json` and never cross the link.
 
 **Step:** `kind` string, `value` string, `snap` string? (left out when unused). By `kind`: `app` (`value`: an id from `apps`; `snap`: `left` `right` `top` `bottom` `top-left` `top-right` `bottom-left` `bottom-right` `left-third` `center-third` `right-third` `left-two-thirds` `right-two-thirds` `centre` `maximise`, otherwise it opens like a `launch`), `keys` (`value`: a combo, as in `keys`), `media` (an op, as in `media`), `command` (an id from `commands`). The phone never sends a path or a command line.
+**AiAccount:** `name` string (the part of the email before `@`, never more), `active` bool, `fiveHour` and `week` Window? — `pct` 0..100, `resetsAt` Unix seconds?.
+
+**DeviceBattery:** `name` string, `level` 0..100?, `kind` string (`laptop`, `phone`, `earbuds`, `headphones`, `mouse`, `keyboard`, `gamepad`, `speaker`, `other`), `charging` bool.
+
+**TodoList:** `id` string, `name` string, `isDefault` bool.
+
+**TodoTask:** `id` string? (null: can't be ticked yet), `list` string, `title` string, `due` `yyyy-MM-dd`?, `important` bool, `repeating` bool, `done` bool.
 
 ## Fixtures
 

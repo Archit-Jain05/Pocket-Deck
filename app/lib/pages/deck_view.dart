@@ -11,12 +11,15 @@ import '../playback.dart';
 import '../protocol/msg.dart';
 import '../session.dart';
 import 'clock_page.dart';
+import 'ai_limits_page.dart';
+import 'batteries_page.dart';
 import 'custom_page.dart';
 import 'media_page.dart';
 import 'pinned_page.dart';
 import 'stats_page.dart';
 import 'trackpad.dart';
 import 'system_page.dart';
+import 'todo_page.dart';
 import 'windows_page.dart';
 import 'workflows_page.dart';
 
@@ -154,6 +157,9 @@ class DeckViewState extends State<DeckView> {
         PageKind.clock => ClockPage(key: ValueKey(p.id), session: widget.session),
         PageKind.system => SystemPage(key: ValueKey(p.id), session: widget.session),
         PageKind.media => MediaPage(key: ValueKey(p.id), session: widget.session),
+        PageKind.aiLimits => AiLimitsPage(key: ValueKey(p.id), session: widget.session),
+        PageKind.batteries => BatteriesPage(key: ValueKey(p.id), session: widget.session),
+        PageKind.todo => TodoPage(key: ValueKey(p.id), session: widget.session),
       };
 
   @override
@@ -184,7 +190,7 @@ class DeckViewState extends State<DeckView> {
                 Expanded(
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: Tooltip(
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Tooltip(
                       message: 'Pages',
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
@@ -202,12 +208,12 @@ class DeckViewState extends State<DeckView> {
                           ]),
                         ),
                       ),
-                    ),
+                    )),
                   ),
                 ),
                 Text(current?.title ?? '', style: t.titleLarge, overflow: TextOverflow.ellipsis),
                 Expanded(
-                  child: Row(mainAxisAlignment: MainAxisAlignment.end, spacing: 8, children: [
+                  child: Align(alignment: Alignment.centerRight, child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
                     if (current?.kind == PageKind.pinned)
                       ValueListenableBuilder(
                         valueListenable: pinnedEditing,
@@ -238,7 +244,7 @@ class DeckViewState extends State<DeckView> {
                       buzz();
                       _editPages();
                     }),
-                  ]),
+                  ]))),
                 ),
               ]);
             },

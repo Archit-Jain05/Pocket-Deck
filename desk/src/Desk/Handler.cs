@@ -17,6 +17,8 @@ public sealed class Handler(WindowEnumerator windows, WindowCommands windowComma
 
     /// What's playing on the laptop.
     public MediaWatch? NowPlaying { get; init; }
+    /// The widget pages (AI limits, batteries, To Do).
+    public WidgetService? Widgets;
 
     IReadOnlyList<AppEntry> _apps = [];
     WorkflowRunner? _workflows;
@@ -37,6 +39,10 @@ public sealed class Handler(WindowEnumerator windows, WindowCommands windowComma
 
             case SystemSub or SystemCmd:
                 await system.OnAsync(from, m);
+                break;
+
+            case WidgetMsg widget when Widgets is not null:
+                await Widgets.OnCommandAsync(from, widget);
                 break;
 
             case AppsGet:

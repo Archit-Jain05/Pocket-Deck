@@ -8,6 +8,7 @@ import 'layout.dart';
 import 'link/link.dart';
 import 'protocol/msg.dart';
 import 'weather.dart';
+import 'widget_state.dart';
 
 enum LinkState { searching, pairing, connected, reconnecting }
 
@@ -110,6 +111,9 @@ class Session {
   /// How long ago [media] arrived, to move its position on.
   final mediaAge = Stopwatch()..start();
 
+  /// The AI limits, batteries and To Do pages' data.
+  final widgets = WidgetState();
+
   /// True after the laptop turned down a code; false again on the next try.
   final pairFailed = ValueNotifier(false);
 
@@ -196,6 +200,8 @@ class Session {
       case MediaState():
         mediaAge.reset();
         media.value = m;
+      case AiLimits() || Batteries() || TodoState() || ErrorMsg():
+        widgets.take(m);
       default:
         break;
     }
