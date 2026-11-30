@@ -41,7 +41,7 @@ public sealed class Handler(WindowEnumerator windows, WindowCommands windowComma
                 try { applied = windowCommands.Apply(w.Hwnd, w.Op, LastWindows); }
                 catch (ArgumentException) { await from.SendAsync(new Error("That window action isn't supported.")); break; }
                 // A stale handle: the phone's list is out of date, so send it a fresh one.
-                if (!applied) await from.SendAsync(new WindowsMsg(windows.List()));
+                if (!applied) await from.SendAsync(new WindowsMsg(WindowOrder.Keep(LastWindows, windows.List())));
                 break;
 
             case IconGet g when icons.Png(g.Key) is { } png:
@@ -97,7 +97,7 @@ public sealed class Handler(WindowEnumerator windows, WindowCommands windowComma
         {
             try
             {
-                var list = windows.List();
+                var list = WindowOrder.Keep(LastWindows, windows.List());
                 if (list.SequenceEqual(LastWindows)) continue;
                 LastWindows = list;
                 await hub.BroadcastAsync(new WindowsMsg(list));
