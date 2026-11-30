@@ -15,7 +15,7 @@
 
 ## Global Constraints
 
-- Repo root: `D:\Projects\Flutter_projects\PocketDeck`. Commit locally after every task. The remote is `origin` = `https://github.com/Archit-Jain05/Pocket-Deck.git`, branch `main`. Push only when the user asks.
+- Repo root: `D:\Projects\PocketDeck`. Commit locally after every task. The remote is `origin` = `https://github.com/Archit-Jain05/Pocket-Deck.git`, branch `main`. Push only when the user asks.
 - Laptop: Windows 11 x64. The Desk projects that call Windows target `net10.0-windows10.0.19041.0`. `Deck.Core` targets `net10.0` and has no Windows calls.
 - Phone: Android only, Flutter's default `minSdk`, package id `in.architjain.pocketdeck`.
 - The wire format is newline-delimited UTF-8 JSON. Every message has `"t"` (its type). Protocol version `1`. A line longer than **1 048 576 bytes** is a protocol error and closes the connection.
