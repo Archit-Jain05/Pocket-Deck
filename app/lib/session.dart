@@ -97,6 +97,11 @@ class Session {
   final game = ValueNotifier<Game?>(null);
   final volume = ValueNotifier<VolumeState?>(null);
 
+  final media = ValueNotifier<MediaState?>(null);
+
+  /// How long ago [media] arrived, to move its position on.
+  final mediaAge = Stopwatch()..start();
+
   /// True after the laptop turned down a code; false again on the next try.
   final pairFailed = ValueNotifier(false);
 
@@ -164,6 +169,8 @@ class Session {
         apps.value = items;
       case IconMsg(:final key, :final png):
         final bytes = base64Decode(png);
+        // Artwork is big and changes with every track: keep only the latest.
+        if (key.startsWith('art:')) _icons.removeWhere((k, _) => k.startsWith('art:'));
         _icons[key] = bytes;
         _iconArrived.remove(key)?.complete(bytes);
       case VolumeState():
@@ -172,6 +179,9 @@ class Session {
         game.value = m;
       case Stats():
         stats.value = m;
+      case MediaState():
+        mediaAge.reset();
+        media.value = m;
       default:
         break;
     }
