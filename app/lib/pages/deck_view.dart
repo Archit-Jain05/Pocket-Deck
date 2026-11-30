@@ -9,6 +9,7 @@ import '../layout.dart';
 import '../look/look.dart';
 import '../protocol/msg.dart';
 import '../session.dart';
+import 'clock_page.dart';
 import 'custom_page.dart';
 import 'pinned_page.dart';
 import 'stats_page.dart';
@@ -108,6 +109,7 @@ class DeckViewState extends State<DeckView> {
         PageKind.windows => WindowsPage(key: ValueKey(p.id), session: widget.session),
         PageKind.stats => StatsPage(key: ValueKey(p.id), session: widget.session),
         PageKind.custom => CustomPage(key: ValueKey(p.id), session: widget.session, page: p, onChanged: (_) => _save()),
+        PageKind.clock => ClockPage(key: ValueKey(p.id), session: widget.session),
       };
 
   @override

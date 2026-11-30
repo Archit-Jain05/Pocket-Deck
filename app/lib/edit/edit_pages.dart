@@ -9,6 +9,7 @@ IconData kindIcon(PageKind k) => switch (k) {
       PageKind.windows => LucideIcons.appWindow,
       PageKind.stats => LucideIcons.gauge,
       PageKind.custom => LucideIcons.layoutGrid,
+      PageKind.clock => LucideIcons.clock,
     };
 
 String kindName(PageKind k) => switch (k) {
@@ -16,6 +17,7 @@ String kindName(PageKind k) => switch (k) {
       PageKind.windows => 'Taskbar',
       PageKind.stats => 'Game stats',
       PageKind.custom => 'Buttons',
+      PageKind.clock => 'Clock',
     };
 
 /// Add, rename, reorder and remove pages. The stats page can move but not
@@ -46,7 +48,7 @@ class _EditPagesState extends State<_EditPages> {
       backgroundColor: C.surface,
       builder: (context) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          for (final k in [PageKind.pinned, PageKind.windows, PageKind.custom])
+          for (final k in [PageKind.pinned, PageKind.windows, PageKind.custom, PageKind.clock])
             ListTile(leading: Icon(kindIcon(k)), title: Text(kindName(k)), onTap: () => Navigator.pop(context, k)),
         ]),
       ),
