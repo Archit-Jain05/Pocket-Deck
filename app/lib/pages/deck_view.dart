@@ -94,7 +94,7 @@ class DeckViewState extends State<DeckView> {
   }
 
   Future<void> _editPages() async {
-    final edited = await editPages(context, layout);
+    final edited = await editPages(context, layout, appLabels: session.store.showAppLabels, onSettingChanged: () => session.store.save());
     if (edited == null || !mounted) return;
     setState(() => layout = edited);
     final last = math.max(0, layout.pages.length - 1);

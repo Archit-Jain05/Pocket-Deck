@@ -20,13 +20,18 @@ String kindName(PageKind k) => switch (k) {
 
 /// Add, rename, reorder and remove pages. The stats page can move but not
 /// go. Works on a copy: null if left without Done.
-Future<Layout?> editPages(BuildContext context, Layout layout) => Navigator.of(context).push<Layout>(
-      MaterialPageRoute(fullscreenDialog: true, builder: (_) => _EditPages(layout)),
+/// [appLabels] (if given) is the "Show app names on pinned tiles" switch;
+/// [onSettingChanged] is called after each flip so it can be saved.
+Future<Layout?> editPages(BuildContext context, Layout layout, {ValueNotifier<bool>? appLabels, VoidCallback? onSettingChanged}) =>
+    Navigator.of(context).push<Layout>(
+      MaterialPageRoute(fullscreenDialog: true, builder: (_) => _EditPages(layout, appLabels, onSettingChanged)),
     );
 
 class _EditPages extends StatefulWidget {
-  const _EditPages(this.layout);
+  const _EditPages(this.layout, this.appLabels, this.onSettingChanged);
   final Layout layout;
+  final ValueNotifier<bool>? appLabels;
+  final VoidCallback? onSettingChanged;
 
   @override
   State<_EditPages> createState() => _EditPagesState();
@@ -75,6 +80,20 @@ class _EditPagesState extends State<_EditPages> {
         ),
         body: ReorderableListView(
           padding: const EdgeInsets.only(bottom: 32),
+          header: widget.appLabels == null
+              ? null
+              : ValueListenableBuilder(
+                  valueListenable: widget.appLabels!,
+                  builder: (context, on, _) => SwitchListTile(
+                    title: const Text('Show app names on pinned tiles'),
+                    subtitle: const Text('Off: bigger icons, no names', style: TextStyle(color: C.muted)),
+                    value: on,
+                    onChanged: (v) {
+                      widget.appLabels!.value = v;
+                      widget.onSettingChanged?.call();
+                    },
+                  ),
+                ),
           onReorderItem: (from, to) => setState(() => pages.insert(to, pages.removeAt(from))),
           footer: Padding(
             padding: const EdgeInsets.all(16),
