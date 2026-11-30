@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui' show FontVariation, PointMode;
 
 import 'package:flutter/material.dart';
@@ -89,19 +88,35 @@ class _Sheet extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
     final shape = RRect.fromRectAndRadius(rect, Radius.circular(radius));
-    const sheen = Color(0xFFB9BABD);
+    const white = Color(0xFFFFFFFF);
     void fill(Gradient g) => canvas.drawRRect(shape, Paint()..shader = g.createShader(rect));
-    fill(const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xD92A2B2D), Color(0xCC19191B), Color(0xCC131417)], stops: [0, 0.55, 1]));
-    final reach = math.min(size.longestSide, 260.0);
+    LinearGradient down(List<Color> colors, List<double> stops) =>
+        LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: colors, stops: stops);
+
+    // The body: see-through smoked glass, lighter at the top.
+    fill(down(const [Color(0xD9303236), Color(0xCC1A1B1F), Color(0xD9101114)], const [0, 0.5, 1]));
+    // Light gathering along the bottom edge, as it does in thick glass.
+    fill(RadialGradient(center: const Alignment(0, 1.5), radius: 1, colors: [C.glow.withValues(alpha: 0.28), C.glow.withValues(alpha: 0)]));
+    // The gloss: a curved reflection over the top half.
+    canvas.save();
+    canvas.clipRRect(shape.deflate(3));
+    final gloss = Path()
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width, size.height * 0.34)
+      ..quadraticBezierTo(size.width / 2, size.height * 0.56, 0, size.height * 0.44)
+      ..close();
+    canvas.drawPath(gloss, Paint()..shader = down([white.withValues(alpha: 0.14), white.withValues(alpha: 0.03)], const [0, 1]).createShader(Rect.fromLTWH(0, 0, size.width, size.height * 0.5)));
+    canvas.restore();
+    // The bevel: a bright lip at the top, shadow in the middle, a faint catch at the bottom.
     canvas.drawRRect(
-        shape,
+        shape.deflate(2.25),
         Paint()
-          ..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [sheen.withValues(alpha: 0.1), sheen.withValues(alpha: 0.045), sheen.withValues(alpha: 0)], stops: const [0, 0.55, 1])
-              .createShader(Rect.fromPoints(Offset.zero, Offset(reach * 0.8, reach * 0.5))));
-    fill(RadialGradient(center: const Alignment(1, 1.2), radius: reach / size.shortestSide * 0.7, colors: [C.glow.withValues(alpha: 0.12), C.glow.withValues(alpha: 0)]));
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..shader = down([white.withValues(alpha: 0.34), white.withValues(alpha: 0.04), white.withValues(alpha: 0), white.withValues(alpha: 0.12)], const [0, 0.3, 0.7, 1]).createShader(rect));
     // A dark blue border all the way round.
     canvas.drawRRect(
-        RRect.fromRectAndRadius(rect.deflate(0.75), Radius.circular(radius - 0.75)),
+        shape.deflate(0.75),
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.5
