@@ -54,6 +54,7 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
    - **Game stats:** FPS, CPU, GPU, temperatures, network and RAM. When a game starts, the deck switches here by itself, and when it ends it goes back to where you were, unless you moved meanwhile.
    - **Buttons:** media keys, volume (buttons or a slider) and keyboard shortcuts. A long press on a button moves or removes it.
 4. **Bluetooth.** First pair the laptop in Android's Bluetooth settings. Then, on the connect screen, tap **No cable? Use Bluetooth** and pick it. The cable is always tried first, and Bluetooth is the fallback.
+   **Without USB debugging:** the cable link needs debugging on, because it runs over adb. To keep debugging off, pair with PocketDeck once (over the cable or wireless debugging), then turn debugging off and use Bluetooth.
 5. **Games.** A game is anything in a Steam or Epic library, anything on your own list, or anything that fills the screen while the GPU is at least 60% busy. Browsers and video players never count. If Desk gets one wrong, switch to the app, then use the tray: **"x.exe is a game"** or **"x.exe is not a game"**.
 
 ## Full check
