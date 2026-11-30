@@ -12,17 +12,17 @@ public class LaunchMatchTests
     [Fact] public void A_program_is_found_by_its_exe_whatever_the_case() =>
         Assert.Equal(5, LaunchMatch.Pick("chrome.exe", null, [W(4, "Code.exe"), W(5, "Chrome.EXE")], _ => null)?.Hwnd);
 
-    [Fact] public void With_no_match_a_single_new_window_in_front_is_taken() {
-        // Control Panel's shortcut runs control.exe, but the window belongs to explorer.exe.
+    [Fact] public void With_no_match_the_only_new_window_is_taken_even_in_the_back() {
+        // Control Panel's shortcut names no program; its window (explorer.exe) may not get the focus.
+        Assert.Equal(9, LaunchMatch.Pick(null, null, [W(9, "explorer.exe", active: false)], _ => null)?.Hwnd);
         Assert.Equal(9, LaunchMatch.Pick("control.exe", null, [W(9, "explorer.exe", active: true)], _ => null)?.Hwnd);
     }
 
     [Fact] public void It_does_not_guess_in_the_first_seconds_when_a_splash_screen_may_be_up() =>
         Assert.Null(LaunchMatch.Pick("studio64.exe", null, [W(9, "splash.exe", active: true)], _ => null, mayGuess: false));
 
-    [Fact] public void Without_a_match_it_does_not_guess_between_windows_or_take_one_in_the_back() {
+    [Fact] public void Without_a_match_it_does_not_guess_between_several_new_windows() {
         Assert.Null(LaunchMatch.Pick("control.exe", null, [W(9, "explorer.exe", active: true), W(10, "notepad.exe")], _ => null));
-        Assert.Null(LaunchMatch.Pick("control.exe", null, [W(9, "explorer.exe", active: false)], _ => null));
         Assert.Null(LaunchMatch.Pick("chrome.exe", null, [], _ => null));
     }
 
