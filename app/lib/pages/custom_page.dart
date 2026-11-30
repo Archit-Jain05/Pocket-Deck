@@ -64,7 +64,7 @@ class _CustomPageState extends State<CustomPage> {
     Widget glyph(IconData icon) => Icon(icon, size: 32, color: C.accent);
     return switch (t) {
       MediaTile(:final op) => DeckTile(icon: glyph(mediaIcon(op)), label: mediaOps[op] ?? op, onTap: () => s.send(Media(op)), onLongPress: () => manage(i)),
-      VolumeTile(op: 'slider') => Wide(child: _VolumeSlider(session: s, onLongPress: () => manage(i))),
+      VolumeTile(op: 'slider') => Wide(child: VolumeSlider(session: s, onLongPress: () => manage(i))),
       VolumeTile(:final op) => DeckTile(icon: glyph(volumeIcon(op)), label: volumeOps[op] ?? op, onTap: () => s.send(VolumeCmd(op: op)), onLongPress: () => manage(i)),
       KeysTile(:final combo, :final label) => DeckTile(icon: glyph(LucideIcons.keyboard), label: label, onTap: () => s.send(Keys(combo)), onLongPress: () => manage(i)),
       AppTile(:final appId, :final name) => DeckTile(icon: glyph(LucideIcons.appWindow), label: name, onTap: () => s.send(Launch(appId)), onLongPress: () => manage(i)),
@@ -86,16 +86,16 @@ class _CustomPageState extends State<CustomPage> {
 
 /// The laptop's master volume. Follows the laptop, and while dragging
 /// sends the level at most every 100 ms, ending on the exact last value.
-class _VolumeSlider extends StatefulWidget {
-  const _VolumeSlider({required this.session, required this.onLongPress});
+class VolumeSlider extends StatefulWidget {
+  const VolumeSlider({super.key, required this.session, this.onLongPress});
   final Session session;
-  final VoidCallback onLongPress;
+  final VoidCallback? onLongPress;
 
   @override
-  State<_VolumeSlider> createState() => _VolumeSliderState();
+  State<VolumeSlider> createState() => _VolumeSliderState();
 }
 
-class _VolumeSliderState extends State<_VolumeSlider> {
+class _VolumeSliderState extends State<VolumeSlider> {
   static const _every = Duration(milliseconds: 100);
   late double shown = widget.session.volume.value?.level ?? 0;
   var dragging = false;
@@ -163,10 +163,12 @@ class _VolumeSliderState extends State<_VolumeSlider> {
               IconButton(
                 tooltip: muted ? 'Unmute' : 'Mute',
                 icon: Icon(muted ? LucideIcons.volumeX : LucideIcons.volume2, color: muted ? C.error : C.accent),
-                onPressed: () => widget.session.send(const VolumeCmd(op: 'mute')),
+                onPressed: () {
+                  buzz();
+                  widget.session.send(const VolumeCmd(op: 'mute'));
+                },
               ),
-              Text('Volume', style: Theme.of(context).textTheme.bodyMedium),
-              const Spacer(),
+              Expanded(child: Text('Volume', maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodyMedium)),
               Text('${(shown * 100).round()}%', style: mono(Theme.of(context).textTheme.bodyMedium!)),
             ]),
             Expanded(child: Slider(value: shown.clamp(0, 1), onChanged: _changed, onChangeEnd: _ended)),

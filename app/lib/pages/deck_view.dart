@@ -7,9 +7,11 @@ import '../edit/edit_pages.dart';
 import '../game_switch.dart';
 import '../layout.dart';
 import '../look/look.dart';
+import '../playback.dart';
 import '../protocol/msg.dart';
 import '../session.dart';
 import 'custom_page.dart';
+import 'media_page.dart';
 import 'pinned_page.dart';
 import 'stats_page.dart';
 import 'windows_page.dart';
@@ -28,8 +30,13 @@ class DeckView extends StatefulWidget {
 class DeckViewState extends State<DeckView> {
   final _controller = PageController();
   final page = ValueNotifier(0);
-  late Layout layout = widget.layout;
+  late Layout layout = widget.layout..addMediaPage();
   final _switch = GameSwitch();
+  final _mediaSwitch = GameSwitch(); // the same idea; a running game comes first
+  late final _playback = Playback(onStart: _mediaStarted, onStop: _mediaStopped);
+  var _jumping = false; // a page change of ours, not the user's
+  var _movedInGame = false;
+  var _mediaOwed = false; // media should have the screen once the game ends
   var _subscribed = false; // what the laptop was last told
 
   /// The pinned page's edit mode (the title bar's small pencil); off when you swipe away.
@@ -44,13 +51,35 @@ class DeckViewState extends State<DeckView> {
     super.initState();
     session.game.addListener(_onGame);
     session.state.addListener(_onState);
-    if (_gameOn) WidgetsBinding.instance.addPostFrameCallback((_) => _onGame());
+    session.media.addListener(_onMedia);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _onGame();
+      _onMedia();
+    });
   }
 
-  /// Moves to a page without the user swiping (the game switch uses this).
+  /// Moves to a page without the user swiping (the game and media switches use this).
   void jumpTo(int index) {
     if (index < 0 || index >= layout.pages.length || !_controller.hasClients) return;
+    _jumping = true;
     _controller.jumpToPage(index);
+    _jumping = false;
+  }
+
+  void _onMedia() {
+    if (mounted) _playback.update(session.media.value?.state ?? 'stopped');
+  }
+
+  void _mediaStarted() {
+    if (_gamePid != null) {
+      _mediaOwed = true;
+      return;
+    }
+    if (_mediaSwitch.started(current: page.value, statsIndex: layout.mediaIndex) case final to?) jumpTo(to);
+  }
+
+  void _mediaStopped() {
+    if (_mediaSwitch.ended(current: page.value) case final to?) jumpTo(to);
   }
 
   void _onGame() {
@@ -58,10 +87,15 @@ class DeckViewState extends State<DeckView> {
     if (g == null || !mounted) return;
     if (g.state == 'started' && g.pid != _gamePid) {
       _gamePid = g.pid;
-      if (_switch.started(current: page.value, statsIndex: layout.statsIndex) case final to?) jumpTo(to);
+      _movedInGame = false;
+      // Taking over from media: the game goes back to where media would have.
+      final under = _mediaSwitch.ended(current: page.value);
+      _mediaOwed = under != null;
+      jumpTo(_switch.started(current: under ?? page.value, statsIndex: layout.statsIndex) ?? layout.statsIndex);
     } else if (g.state == 'ended' && _gamePid != null) {
       _gamePid = null;
       if (_switch.ended(current: page.value) case final to?) jumpTo(to);
+      if (_mediaOwed && _playback.on && !_movedInGame) _mediaStarted();
     }
     _syncStats();
   }
@@ -84,7 +118,11 @@ class DeckViewState extends State<DeckView> {
   void _onPage(int i) {
     page.value = i;
     pinnedEditing.value = false;
-    _switch.userMoved(i);
+    if (!_jumping) {
+      _switch.userMoved(i);
+      _mediaSwitch.userMoved(i);
+      _movedInGame = true;
+    }
     _syncStats();
   }
 
@@ -108,12 +146,15 @@ class DeckViewState extends State<DeckView> {
         PageKind.windows => WindowsPage(key: ValueKey(p.id), session: widget.session),
         PageKind.stats => StatsPage(key: ValueKey(p.id), session: widget.session),
         PageKind.custom => CustomPage(key: ValueKey(p.id), session: widget.session, page: p, onChanged: (_) => _save()),
+        PageKind.media => MediaPage(key: ValueKey(p.id), session: widget.session),
       };
 
   @override
   void dispose() {
     session.game.removeListener(_onGame);
     session.state.removeListener(_onState);
+    session.media.removeListener(_onMedia);
+    _playback.dispose();
     _controller.dispose();
     page.dispose();
     pinnedEditing.dispose();

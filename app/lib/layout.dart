@@ -1,7 +1,7 @@
 /// The deck's pages and tiles, as the user set them up. Saved in Store.
 library;
 
-enum PageKind { pinned, windows, stats, custom }
+enum PageKind { pinned, windows, stats, custom, media }
 
 sealed class Tile {
   const Tile();
@@ -87,10 +87,20 @@ class Layout {
 
   int get statsIndex => pages.indexWhere((p) => p.kind == PageKind.stats);
 
+  int get mediaIndex => pages.indexWhere((p) => p.kind == PageKind.media);
+
+  /// Layouts saved before the media page existed get one at the end.
+  void addMediaPage() {
+    if (mediaIndex < 0) pages.add(_mediaPage());
+  }
+
+  static DeckPage _mediaPage() => DeckPage(id: 'media', kind: PageKind.media, title: 'Now playing');
+
   static Layout initial() => Layout([
         DeckPage(id: 'pinned', kind: PageKind.pinned, title: 'Pinned'),
         DeckPage(id: 'windows', kind: PageKind.windows, title: 'Taskbar'),
         DeckPage(id: 'stats', kind: PageKind.stats, title: 'Game stats'),
+        _mediaPage(),
       ]);
 
   Map<String, Object?> toJson() => {'pages': [for (final p in pages) p.toJson()]};

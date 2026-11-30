@@ -52,6 +52,7 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
    - **Pinned:** tap *Pin apps* and pick from the laptop's Start menu.
    - **Windows:** tap a window to bring it to the front, or to minimise it if it's already in front.
    - **Game stats:** FPS, CPU, GPU, temperatures, network and RAM. When a game starts, the deck switches here by itself, and when it ends it goes back to where you were, unless you moved meanwhile.
+   - **Now playing:** artwork, track, progress with seek, previous, play/pause, next and volume, for whatever Windows says is playing (Spotify, browsers, VLC...). When something plays, the deck switches here; after 30 s of pause, or once playback ends, it goes back, unless you moved meanwhile. A running game comes first.
    - **Buttons:** media keys, volume (buttons or a slider) and keyboard shortcuts. A long press on a button moves or removes it.
 4. **Bluetooth.** First pair the laptop in Android's Bluetooth settings. Then, on the connect screen, tap **No cable? Use Bluetooth** and pick it. The cable is always tried first, and Bluetooth is the fallback.
    **Without USB debugging:** the cable link needs debugging on, because it runs over adb. To keep debugging off, pair with PocketDeck once (over the cable or wireless debugging), then turn debugging off and use Bluetooth.
