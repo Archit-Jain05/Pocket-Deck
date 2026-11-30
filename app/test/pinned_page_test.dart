@@ -46,6 +46,15 @@ void main() {
     expect(session.sent.whereType<AppsGet>(), hasLength(1));
   });
 
+  testWidgets('the picker asks the laptop for a fresh list every time it opens', (tester) async {
+    session.apps.value = [steam]; // an old list: apps installed since must still show up
+    await tester.pumpWidget(pinned());
+    session.sent.clear();
+    await tester.tap(find.byTooltip('Pin an app here').first);
+    await tester.pumpAndSettle();
+    expect(session.sent.whereType<AppsGet>(), hasLength(1));
+  });
+
   String? idAt(int i) => switch (changed.last.tiles[i]) { AppTile(:final appId) => appId, _ => null };
 
   testWidgets('empty spots up to ten show as placeholders', (tester) async {

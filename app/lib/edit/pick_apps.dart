@@ -25,7 +25,7 @@ class _PickAppState extends State<_PickApp> {
   @override
   void initState() {
     super.initState();
-    if (widget.session.apps.value.isEmpty) widget.session.send(const AppsGet());
+    widget.session.send(const AppsGet()); // always fresh: apps installed since show up
   }
 
   @override
