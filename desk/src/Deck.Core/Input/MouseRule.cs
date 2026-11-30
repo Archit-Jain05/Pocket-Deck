@@ -7,7 +7,7 @@ public static class MouseRule
 
     /// The command with its distances clamped, or null for an unknown op.
     public static MouseCmd? Check(MouseCmd m) =>
-        m.Op is "move" or "scroll" or "left" or "right" or "down" or "up"
+        m.Op is "move" or "scroll" or "zoom" or "left" or "right" or "down" or "up"
             ? m with { Dx = Math.Clamp(m.Dx, -Max, Max), Dy = Math.Clamp(m.Dy, -Max, Max) }
             : null;
 }

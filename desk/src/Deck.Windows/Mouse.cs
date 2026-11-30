@@ -26,6 +26,11 @@ public sealed class Mouse : IDisposable
                     if (m.Dy != 0) Send(MOUSE_EVENT_FLAGS.MOUSEEVENTF_WHEEL, data: m.Dy);
                     if (m.Dx != 0) Send(MOUSE_EVENT_FLAGS.MOUSEEVENTF_HWHEEL, data: m.Dx);
                     break;
+                case "zoom": // Ctrl + wheel, as a pinch on the laptop's touchpad does
+                    WindowCommands.Send([WindowCommands.Key(VIRTUAL_KEY.VK_CONTROL, up: false)]);
+                    Send(MOUSE_EVENT_FLAGS.MOUSEEVENTF_WHEEL, data: m.Dy);
+                    WindowCommands.Send([WindowCommands.Key(VIRTUAL_KEY.VK_CONTROL, up: true)]);
+                    break;
                 case "left": Send(MOUSE_EVENT_FLAGS.MOUSEEVENTF_LEFTDOWN); Send(MOUSE_EVENT_FLAGS.MOUSEEVENTF_LEFTUP); break;
                 case "right": Send(MOUSE_EVENT_FLAGS.MOUSEEVENTF_RIGHTDOWN); Send(MOUSE_EVENT_FLAGS.MOUSEEVENTF_RIGHTUP); break;
                 case "down": Send(MOUSE_EVENT_FLAGS.MOUSEEVENTF_LEFTDOWN); _held = true; break;
