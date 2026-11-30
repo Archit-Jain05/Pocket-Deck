@@ -27,6 +27,7 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 | `workflow` | `steps` Step[] (1 to 16) | Run the steps in order. If any step isn't allowed, none run. One workflow runs at a time. |
 | `system_sub` | `on` bool | Start or stop `system_state` messages (while the System controls page is showing). |
 | `system_set` | `op` `wifi` \| `bluetooth` \| `mic_mute` \| `brightness` \| `power_mode`, `value` int | Change one setting. `wifi`, `bluetooth`: 0 off, 1 on. `mic_mute`: 1 muted. `brightness`: 0..100. `power_mode`: 0 best efficiency, 1 balanced, 2 best performance. Anything else is refused with `error`. |
+| `media_seek` | `position` seconds | Move the current media session to that point, if its app allows it. |
 
 ## Laptop → phone
 
@@ -44,6 +45,7 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 | `system_state` | `wifi` bool?, `network` string?, `bluetooth` bool?, `brightness` 0..100?, `micMuted` bool?, `powerMode` 0..2?, `batterySaver` bool? | While subscribed: at once, every 2 s and after each `system_set`. `null`: the laptop can't offer it (`network`: no Wi-Fi network joined). Volume and its mute stay on `volume` / `volume_state`. `batterySaver` can only be read. Airplane mode, night light and Do Not Disturb have no supported Windows API, so they aren't here. |
 | `error` | `message` string | Something the phone asked for failed. Shown to the user. |
 | `commands` | `items` CommandItem[] | Reply to `commands_get`. |
+| `media_state` | `state` `playing` / `paused` / `stopped`, `title`, `artist`, `app` strings, `position` s, `duration` s (0: unknown), `canSeek` bool, `art` string? | Windows' current media session. Sent on pairing and whenever it changes. `art` is a key for `icon_get`; the picture is at most 384 px a side, so the reply fits in a line. |
 
 **WinItem:** `hwnd` int, `title` string, `exe` string (file name), `icon` string (icon key), `active` bool, `minimised` bool.
 

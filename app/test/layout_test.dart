@@ -22,8 +22,8 @@ void main() {
     expect(Layout.fromJson(json).toJson(), everyKind().toJson());
   });
 
-  test('initial layout has pinned, windows, stats', () {
-    expect(Layout.initial().pages.map((p) => p.kind), [PageKind.pinned, PageKind.windows, PageKind.stats]);
+  test('initial layout has pinned, windows, stats, media', () {
+    expect(Layout.initial().pages.map((p) => p.kind), [PageKind.pinned, PageKind.windows, PageKind.stats, PageKind.media]);
     expect(Layout.initial().statsIndex, 2);
   });
 

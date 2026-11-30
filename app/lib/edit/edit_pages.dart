@@ -12,6 +12,7 @@ IconData kindIcon(PageKind k) => switch (k) {
       PageKind.workflows => LucideIcons.zap,
       PageKind.clock => LucideIcons.clock,
       PageKind.system => LucideIcons.slidersHorizontal,
+      PageKind.media => LucideIcons.music,
     };
 
 String kindName(PageKind k) => switch (k) {
@@ -22,10 +23,11 @@ String kindName(PageKind k) => switch (k) {
       PageKind.workflows => 'Workflows',
       PageKind.clock => 'Clock',
       PageKind.system => 'System controls',
+      PageKind.media => 'Media player',
     };
 
-/// Add, rename, reorder and remove pages. The stats page can move but not
-/// go. Works on a copy: null if left without Done.
+/// Add, rename, reorder and remove pages. The stats and media pages can move
+/// but not go. Works on a copy: null if left without Done.
 /// [appLabels] (if given) is the "Show app names on pinned tiles" switch;
 /// [onSettingChanged] is called after each flip so it can be saved.
 Future<Layout?> editPages(BuildContext context, Layout layout, {ValueNotifier<bool>? appLabels, VoidCallback? onSettingChanged}) =>
@@ -114,7 +116,7 @@ class _EditPagesState extends State<_EditPages> {
                 subtitle: Text(kindName(p.kind), style: const TextStyle(color: C.muted)),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   IconButton(tooltip: 'Rename ${p.title}', icon: const Icon(LucideIcons.pencil), onPressed: () => rename(p)),
-                  if (p.kind != PageKind.stats)
+                  if (p.kind != PageKind.stats && p.kind != PageKind.media)
                     IconButton(tooltip: 'Remove ${p.title}', icon: const Icon(LucideIcons.trash2), onPressed: () => setState(() => pages.remove(p))),
                 ]),
               ),

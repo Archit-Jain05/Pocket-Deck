@@ -63,6 +63,8 @@ sealed class Msg {
         'system_sub' => SystemSub(j['on'] as bool),
         'system_set' => SystemCmd(j['op'] as String, j['value'] as int),
         'system_state' => SystemState.fromJson(j),
+        'media_state' => MediaState.fromJson(j),
+        'media_seek' => MediaSeek(_d(j['position'])),
         final t => throw FormatException('Unknown message type: $t'),
       };
 }
@@ -291,6 +293,52 @@ class ErrorMsg extends Msg {
   String get t => 'error';
   @override
   Map<String, Object?> get fields => {'message': message};
+}
+
+/// Seek the laptop's current media to [position] seconds.
+class MediaSeek extends Msg {
+  const MediaSeek(this.position);
+  final double position;
+  @override
+  String get t => 'media_seek';
+  @override
+  Map<String, Object?> get fields => {'position': position};
+}
+
+/// What's playing. [state] is playing, paused or stopped; [position] and
+/// [duration] are seconds (duration 0: unknown); [art] is an icon_get key.
+class MediaState extends Msg {
+  const MediaState({
+    required this.state,
+    required this.title,
+    required this.artist,
+    required this.app,
+    required this.position,
+    required this.duration,
+    required this.canSeek,
+    this.art,
+  });
+  final String state, title, artist, app;
+  final double position, duration;
+  final bool canSeek;
+  final String? art;
+
+  factory MediaState.fromJson(Map<String, Object?> j) => MediaState(
+        state: j['state'] as String,
+        title: j['title'] as String,
+        artist: j['artist'] as String,
+        app: j['app'] as String,
+        position: _d(j['position']),
+        duration: _d(j['duration']),
+        canSeek: j['canSeek'] as bool,
+        art: j['art'] as String?,
+      );
+
+  @override
+  String get t => 'media_state';
+  @override
+  Map<String, Object?> get fields =>
+      {'state': state, 'title': title, 'artist': artist, 'app': app, 'position': position, 'duration': duration, 'canSeek': canSeek, 'art': art};
 }
 
 class WinItem {

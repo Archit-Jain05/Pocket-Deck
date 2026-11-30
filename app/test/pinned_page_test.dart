@@ -190,7 +190,7 @@ void main() {
         await tester.tap(find.byTooltip('Remove Pinned'));
         await tester.pump();
       });
-      expect(result!.pages.map((p) => p.kind), [PageKind.windows, PageKind.stats]);
+      expect(result!.pages.map((p) => p.kind), [PageKind.windows, PageKind.stats, PageKind.media]);
     });
 
     testWidgets('adding a custom page puts it at the end', (tester) async {
@@ -201,7 +201,7 @@ void main() {
         await tester.pumpAndSettle();
       });
       expect(result!.pages.last.kind, PageKind.custom);
-      expect(result.pages, hasLength(4));
+      expect(result.pages, hasLength(5));
     });
 
     testWidgets('renaming a page', (tester) async {
@@ -224,7 +224,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Remove Pinned'));
       await tester.pump();
-      expect(layout.pages, hasLength(3));
+      expect(layout.pages, hasLength(4));
     });
   });
 }

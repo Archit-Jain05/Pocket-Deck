@@ -48,7 +48,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Taskbar'), findsOneWidget); // now the first page
     // Store.save writing the file is covered in layout_test; here, the store got the new layout.
-    expect(session.store.layout!.pages.map((p) => p.kind), [PageKind.windows, PageKind.stats]);
+    expect(session.store.layout!.pages.map((p) => p.kind), [PageKind.windows, PageKind.stats, PageKind.media]);
   });
 
   group('stats and games', () {

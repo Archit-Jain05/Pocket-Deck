@@ -22,10 +22,13 @@ static class Program
         var icons = new IconCache();
         using var volume = Volume.TryOpen();
         using var mouse = new Mouse();
+        using var media = new MediaWatch();
         var system = new SystemScreen(new WindowsControls());
-        var handler = new Handler(new WindowEnumerator(icons), new WindowCommands(), icons, new StartMenuScanner(), volume, mouse, system);
+        var handler = new Handler(new WindowEnumerator(icons), new WindowCommands(), icons, new StartMenuScanner(), volume, mouse, system) { NowPlaying = media };
         var hub = new Hub(pairing, handler, Environment.MachineName);
         if (volume is not null) volume.Changed += (level, muted) => _ = hub.BroadcastAsync(new VolumeState(level, muted));
+        media.Changed += state => _ = hub.BroadcastAsync(state);
+        _ = Task.Run(media.StartAsync);
         using var stop = new CancellationTokenSource();
         _ = handler.WatchWindowsAsync(hub, stop.Token);
         _ = Task.Run(() => system.RunAsync(stop.Token)); // off the UI thread: its reads can block
