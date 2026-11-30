@@ -24,6 +24,9 @@ namespace Deck.Core;
 [JsonDerivedType(typeof(Stats), "stats")]
 [JsonDerivedType(typeof(SystemStats), "system")]
 [JsonDerivedType(typeof(Error), "error")]
+[JsonDerivedType(typeof(CommandsGet), "commands_get")]
+[JsonDerivedType(typeof(Commands), "commands")]
+[JsonDerivedType(typeof(Workflow), "workflow")]
 public abstract record Msg;
 
 // Phone → laptop

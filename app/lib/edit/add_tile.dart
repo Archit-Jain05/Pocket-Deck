@@ -40,12 +40,14 @@ IconData volumeIcon(String op) => switch (op) {
       _ => LucideIcons.slidersHorizontal,
     };
 
-/// Choose a media, volume or shortcut button. Null if cancelled.
-Future<Tile?> addTile(BuildContext context) =>
-    Navigator.of(context).push<Tile>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => const _AddTile()));
+/// Choose a media, volume or shortcut button. Null if cancelled. As a
+/// workflow [step]: media and shortcuts only.
+Future<Tile?> addTile(BuildContext context, {bool step = false}) =>
+    Navigator.of(context).push<Tile>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => _AddTile(step: step)));
 
 class _AddTile extends StatefulWidget {
-  const _AddTile();
+  const _AddTile({required this.step});
+  final bool step;
 
   @override
   State<_AddTile> createState() => _AddTileState();
@@ -69,14 +71,16 @@ class _AddTileState extends State<_AddTile> {
     final combo = key == null ? null : buildCombo(mods, key!);
     return Scaffold(
       backgroundColor: C.bg,
-      appBar: AppBar(backgroundColor: C.bg, title: const Text('Add a button')),
+      appBar: AppBar(backgroundColor: C.bg, title: Text(widget.step ? 'Add a step' : 'Add a button')),
       body: ListView(padding: const EdgeInsets.only(bottom: 48), children: [
         heading('Media'),
         for (final e in mediaOps.entries)
           ListTile(leading: Icon(mediaIcon(e.key)), title: Text(e.value), onTap: () => Navigator.pop(context, MediaTile(e.key))),
-        heading('Volume'),
-        for (final e in volumeOps.entries)
-          ListTile(leading: Icon(volumeIcon(e.key)), title: Text(e.value), onTap: () => Navigator.pop(context, VolumeTile(e.key))),
+        if (!widget.step) ...[
+          heading('Volume'),
+          for (final e in volumeOps.entries)
+            ListTile(leading: Icon(volumeIcon(e.key)), title: Text(e.value), onTap: () => Navigator.pop(context, VolumeTile(e.key))),
+        ],
         heading('Shortcut'),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),

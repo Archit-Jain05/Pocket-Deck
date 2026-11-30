@@ -53,6 +53,12 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
    - **Windows:** tap a window to bring it to the front, or to minimise it if it's already in front.
    - **Game stats:** everything the laptop reports, on one screen: FPS and frame time, CPU (each core and its clock), GPU, memory, disks, network adapters, temperatures, fans and battery. A dash is a figure it can't read; fan speeds are read on Lenovo gaming laptops only, and an NVIDIA GPU that's powered down says "Asleep" and is left that way. When a game starts, the deck switches here by itself, and when it ends it goes back to where you were, unless you moved meanwhile.
    - **Buttons:** media keys, volume (buttons or a slider) and keyboard shortcuts. A long press on a button moves or removes it.
+   - **Workflows:** one tap runs up to 16 steps in order: open apps (each optionally snapped), shortcuts, media keys and laptop commands. Tap an empty spot to build one; long-press to edit or remove it. Commands are written on the laptop only, in `%AppData%\PocketDeck\settings.json` (double the backslashes). They run as you, not as admin, and Desk reads the list again whenever the phone asks, so there's no restart:
+     ```json
+     "Commands": [
+       { "Name": "Dev server", "Path": "C:\Windows\System32\cmd.exe", "Args": "/k cd /d D:\Projects\site && npm run dev" }
+     ]
+     ```
 4. **Bluetooth.** First pair the laptop in Android's Bluetooth settings. Then, on the connect screen, tap **No cable? Use Bluetooth** and pick it. The cable is always tried first, and Bluetooth is the fallback.
    **Without USB debugging:** the cable link needs debugging on, because it runs over adb. To keep debugging off, pair with PocketDeck once (over the cable or wireless debugging), then turn debugging off and use Bluetooth.
 5. **Games.** A game is anything in a Steam or Epic library, anything on your own list, or anything that fills the screen while the GPU is at least 60% busy. Browsers and video players never count. If Desk gets one wrong, switch to the app, then use the tray: **"x.exe is a game"** or **"x.exe is not a game"**.
