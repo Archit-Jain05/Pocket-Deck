@@ -11,14 +11,17 @@ public sealed class TrayContext : ApplicationContext
 {
     readonly NotifyIcon _icon;
     readonly RegisteredWaitHandle _openedAgainWait;
+    PairingWindow? _pairingWindow;
 
     public TrayContext(PairingStore pairing, GameWatch games, string? adbPath, EventWaitHandle openedAgain)
     {
         var menu = new ContextMenuStrip();
         menu.Items.Add("Pair a device", null, (_, _) =>
         {
-            var code = pairing.Open();
-            _icon!.ShowBalloonTip(15_000, $"Pairing code {code}", $"Type {code} on the phone. It works for 2 minutes.", ToolTipIcon.Info);
+            // One window at a time, keeping its code; a new one gets a fresh code.
+            if (_pairingWindow is null || _pairingWindow.IsDisposed) _pairingWindow = new PairingWindow(pairing, pairing.Open());
+            _pairingWindow.Show();
+            _pairingWindow.Activate();
         });
         var isGame = new ToolStripMenuItem("This is a game", null, (_, _) => games.Mark(isGame: true));
         var notGame = new ToolStripMenuItem("Not a game", null, (_, _) => games.Mark(isGame: false));
@@ -55,9 +58,13 @@ public sealed class TrayContext : ApplicationContext
 
         // Opening Desk while it runs: there's no window, so say where it is.
         var ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
+        // A message box rather than a balloon: Windows drops tray balloons on this build.
         _openedAgainWait = ThreadPool.RegisterWaitForSingleObject(openedAgain, (_, _) => ui.Post(_ =>
-            _icon.ShowBalloonTip(8_000, "PocketDeck is running", "It lives here in the tray. Click its icon to pair a device or quit.", ToolTipIcon.Info), null),
-            null, Timeout.Infinite, executeOnlyOnce: false);
+        {
+            using var owner = new Form { TopMost = true, ShowInTaskbar = false };
+            MessageBox.Show(owner, "PocketDeck is already running. It has no window: it's the blue four-tile icon in the tray (maybe behind the ^ arrow). Click it to pair a device or quit.",
+                "PocketDeck", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }, null), null, Timeout.Infinite, executeOnlyOnce: false);
     }
 
     /// A blue rounded square with four white tiles: a deck.

@@ -33,6 +33,18 @@ public sealed class PairingStore(string path, TimeProvider clock)
 
     public bool IsOpen { get { lock (_gate) return OpenNow(); } }
 
+    /// Until the code stops working; zero once pairing is closed.
+    public TimeSpan TimeLeft
+    {
+        get { lock (_gate) return OpenNow() ? CodeLife - (clock.GetUtcNow() - _openedAt) : TimeSpan.Zero; }
+    }
+
+    /// Cancels pairing: the code stops working now.
+    public void Close()
+    {
+        lock (_gate) _code = null;
+    }
+
     bool OpenNow() => _code is not null && clock.GetUtcNow() - _openedAt < CodeLife;
 
     /// The new token, or null. Always null while pairing is closed.

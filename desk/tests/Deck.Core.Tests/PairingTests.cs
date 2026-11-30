@@ -60,6 +60,24 @@ public class PairingTests
         Assert.False(Make.Hub(path).Pairing.IsKnown(token + "x"));
     }
 
+    [Fact] public void Closing_pairing_turns_the_code_away() {
+        var (_, pairing, _, _, _) = Make.Hub();
+        var code = pairing.Open();
+        pairing.Close();
+        Assert.False(pairing.IsOpen);
+        Assert.Null(pairing.TryPair(code, "S25"));
+    }
+
+    [Fact] public void Time_left_counts_down_and_is_zero_when_closed() {
+        var (_, pairing, _, clock, _) = Make.Hub();
+        Assert.Equal(TimeSpan.Zero, pairing.TimeLeft);
+        pairing.Open();
+        clock.Advance(TimeSpan.FromSeconds(30));
+        Assert.Equal(TimeSpan.FromSeconds(90), pairing.TimeLeft);
+        clock.Advance(TimeSpan.FromSeconds(100));
+        Assert.Equal(TimeSpan.Zero, pairing.TimeLeft);
+    }
+
     [Fact] public void A_damaged_pairing_file_starts_empty_instead_of_crashing() {
         var path = Make.TempFile();
         File.WriteAllText(path, "{ not json");
