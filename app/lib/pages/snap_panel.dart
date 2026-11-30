@@ -80,15 +80,13 @@ class _Zone extends StatelessWidget {
         onAcceptWithDetails: (d) => onDrop(d.data, op),
         builder: (context, over, _) => Semantics(
           label: label,
-          child: Padding(
-            padding: const EdgeInsets.all(2),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 120),
-              decoration: BoxDecoration(
-                color: over.isNotEmpty ? C.accent.withValues(alpha: 0.7) : C.raised,
-                border: Border.all(color: over.isNotEmpty ? C.accent : C.edge, width: 1.5),
-                borderRadius: BorderRadius.circular(6),
-              ),
+          // Neighbouring zones' borders make the dividing line between them.
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            decoration: BoxDecoration(
+              color: over.isNotEmpty ? C.accent.withValues(alpha: 0.7) : C.raised,
+              border: Border.all(color: over.isNotEmpty ? C.accent : C.edge, width: 1.5),
+              borderRadius: BorderRadius.circular(6),
             ),
           ),
         ),
