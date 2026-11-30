@@ -74,9 +74,10 @@ class _PinnedPageState extends State<PinnedPage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([widget.session.apps, widget.editing ?? _notEditing]),
+        listenable: Listenable.merge([widget.session.apps, widget.editing ?? _notEditing, widget.session.store.showAppLabels]),
         builder: (context, _) {
           final apps = widget.session.apps.value;
+          final showLabels = widget.session.store.showAppLabels.value;
           final editing = (widget.editing ?? _notEditing).value;
           final byId = {for (final a in apps) a.id: a};
           Widget app(int spot, String appId, String label, Widget icon, {bool known = true, bool dim = false}) => DeckTile(
@@ -89,6 +90,7 @@ class _PinnedPageState extends State<PinnedPage> {
                 onLongPress: () => _manage(spot, label),
                 onClose: editing ? () => _set(spot, const EmptyTile()) : null,
                 closeTooltip: 'Remove $label',
+                showLabel: showLabels,
               );
           return DeckGrid(children: [
             for (final (spot, t) in _spots.indexed)

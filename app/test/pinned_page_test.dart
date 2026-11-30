@@ -17,7 +17,7 @@ void main() {
   const discord = AppItem(id: 'a3', name: 'Discord', icon: 'i3');
 
   setUp(() {
-    session = FakeSession();
+    session = FakeSession()..store.showAppLabels.value = true; // these tests find apps by name
     page = DeckPage(id: 'p', kind: PageKind.pinned, title: 'Pinned');
     changed = [];
   });
