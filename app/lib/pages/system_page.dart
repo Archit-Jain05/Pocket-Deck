@@ -120,9 +120,9 @@ class _SystemPageState extends State<SystemPage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([session.system, session.volume]),
+        listenable: Listenable.merge([session.controls, session.volume]),
         builder: (context, _) {
-          final s = session.system.value;
+          final s = session.controls.value;
           if (s == null) return const EmptyNote('Waiting for the laptop…');
           final volume = session.volume.value;
           final wifi = s.wifi, bluetooth = s.bluetooth, mic = s.micMuted, power = s.powerMode, saver = s.batterySaver;

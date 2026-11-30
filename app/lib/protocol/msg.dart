@@ -1,7 +1,7 @@
 // Protocol v1 messages. See protocol/PROTOCOL.md.
 import 'dart:convert';
 
-part 'system_msg.dart';
+part 'controls_msg.dart';
 
 sealed class Msg {
   const Msg();
@@ -54,7 +54,7 @@ sealed class Msg {
           ),
         'error' => ErrorMsg(j['message'] as String),
         'system_sub' => SystemSub(j['on'] as bool),
-        'system' => SystemCmd(j['op'] as String, j['value'] as int),
+        'system_set' => SystemCmd(j['op'] as String, j['value'] as int),
         'system_state' => SystemState.fromJson(j),
         final t => throw FormatException('Unknown message type: $t'),
       };

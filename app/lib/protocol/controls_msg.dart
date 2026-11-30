@@ -19,7 +19,7 @@ class SystemCmd extends Msg {
   final String op;
   final int value;
   @override
-  String get t => 'system';
+  String get t => 'system_set';
   @override
   Map<String, Object?> get fields => {'op': op, 'value': value};
 }

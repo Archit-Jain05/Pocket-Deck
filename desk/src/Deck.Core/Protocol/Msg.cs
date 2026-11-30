@@ -14,7 +14,7 @@ namespace Deck.Core;
 [JsonDerivedType(typeof(AppsGet), "apps_get")]
 [JsonDerivedType(typeof(StatsSub), "stats_sub")]
 [JsonDerivedType(typeof(SystemSub), "system_sub")]
-[JsonDerivedType(typeof(SystemCmd), "system")]
+[JsonDerivedType(typeof(SystemCmd), "system_set")]
 [JsonDerivedType(typeof(SystemState), "system_state")]
 [JsonDerivedType(typeof(Welcome), "welcome")]
 [JsonDerivedType(typeof(Denied), "denied")]

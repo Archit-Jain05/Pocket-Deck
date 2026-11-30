@@ -27,7 +27,7 @@ public sealed class SystemScreen(ISystemControls controls)
         _ => false,
     };
 
-    /// A `system_sub` or `system` from a paired phone.
+    /// A `system_sub` or `system_set` from a paired phone.
     public async Task OnAsync(IConnection from, Msg m)
     {
         await _turn.WaitAsync();

@@ -19,7 +19,7 @@ void main() {
 
   Future<void> show(WidgetTester tester, [SystemState? s]) async {
     useLandscapePhone(tester);
-    session.system.value = s ?? state();
+    session.controls.value = s ?? state();
     await tester.pumpWidget(host(SystemPage(session: session)));
     session.sent.clear();
   }
@@ -136,7 +136,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     final volume = session.sent.whereType<VolumeCmd>().last;
     expect((volume.op, volume.level), ('set', 0.0));
-    session.system.value = state(brightness: 30);
+    session.controls.value = state(brightness: 30);
     await tester.pump();
     expect(find.text('30%'), findsOneWidget);
   });
