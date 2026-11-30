@@ -14,6 +14,7 @@ import 'custom_page.dart';
 import 'pinned_page.dart';
 import 'stats_page.dart';
 import 'trackpad.dart';
+import 'system_page.dart';
 import 'windows_page.dart';
 import 'workflows_page.dart';
 
@@ -113,6 +114,7 @@ class DeckViewState extends State<DeckView> {
         PageKind.custom => CustomPage(key: ValueKey(p.id), session: widget.session, page: p, onChanged: (_) => _save()),
         PageKind.workflows => WorkflowsPage(key: ValueKey(p.id), session: widget.session, page: p, onChanged: (_) => _save()),
         PageKind.clock => ClockPage(key: ValueKey(p.id), session: widget.session),
+        PageKind.system => SystemPage(key: ValueKey(p.id), session: widget.session),
       };
 
   @override

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 part 'system_msg.dart';
 part 'workflow_msg.dart';
+part 'controls_msg.dart';
 
 sealed class Msg {
   const Msg();
@@ -59,6 +60,9 @@ sealed class Msg {
         'commands_get' => const CommandsGet(),
         'commands' => Commands([for (final i in j['items'] as List) CommandItem.fromJson(i as Map<String, Object?>)]),
         'workflow' => Workflow([for (final i in j['steps'] as List) WorkflowStep.fromJson(i as Map<String, Object?>)]),
+        'system_sub' => SystemSub(j['on'] as bool),
+        'system_set' => SystemCmd(j['op'] as String, j['value'] as int),
+        'system_state' => SystemState.fromJson(j),
         final t => throw FormatException('Unknown message type: $t'),
       };
 }

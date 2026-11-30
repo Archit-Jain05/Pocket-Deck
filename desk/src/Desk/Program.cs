@@ -22,11 +22,13 @@ static class Program
         var icons = new IconCache();
         using var volume = Volume.TryOpen();
         using var mouse = new Mouse();
-        var handler = new Handler(new WindowEnumerator(icons), new WindowCommands(), icons, new StartMenuScanner(), volume, mouse);
+        var system = new SystemScreen(new WindowsControls());
+        var handler = new Handler(new WindowEnumerator(icons), new WindowCommands(), icons, new StartMenuScanner(), volume, mouse, system);
         var hub = new Hub(pairing, handler, Environment.MachineName);
         if (volume is not null) volume.Changed += (level, muted) => _ = hub.BroadcastAsync(new VolumeState(level, muted));
         using var stop = new CancellationTokenSource();
         _ = handler.WatchWindowsAsync(hub, stop.Token);
+        _ = Task.Run(() => system.RunAsync(stop.Token)); // off the UI thread: its reads can block
         using var presentMon = new PresentMonRunner(settings.PresentMonPath);
         using var games = new GameWatch(hub, handler, new ForegroundProbe(), presentMon, settings);
         _ = games.RunAsync(stop.Token);

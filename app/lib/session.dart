@@ -103,6 +103,7 @@ class Session {
   final system = ValueNotifier<SystemStats?>(null);
   final game = ValueNotifier<Game?>(null);
   final volume = ValueNotifier<VolumeState?>(null);
+  final controls = ValueNotifier<SystemState?>(null);
 
   /// True after the laptop turned down a code; false again on the next try.
   final pairFailed = ValueNotifier(false);
@@ -183,6 +184,8 @@ class Session {
         stats.value = m;
       case SystemStats():
         system.value = m;
+      case SystemState():
+        controls.value = m;
       default:
         break;
     }
