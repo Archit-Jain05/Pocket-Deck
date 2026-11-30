@@ -23,10 +23,12 @@ public class WindowOpTests
     [InlineData("toggle", true,  true,  "front")]
     [InlineData("minimise", false, false, "minimise")]
     [InlineData("front", true, false, "front")]
+    [InlineData("close", true, false, "close")]
+    [InlineData("close", false, true, "close")]
     public void Toggle_rule(string op, bool fg, bool min, string expected) => Assert.Equal(expected, WindowOp.Decide(op, fg, min));
 
     [Fact] public void Unknown_op_is_refused() =>
-        Assert.Throws<ArgumentException>(() => WindowOp.Decide("close", false, false));
+        Assert.Throws<ArgumentException>(() => WindowOp.Decide("kill", false, false));
 
     static readonly WinItem Seven = new(7, "Chrome", "chrome.exe", "k", false, false);
 

@@ -89,7 +89,7 @@ class Launch extends Msg {
   Map<String, Object?> get fields => {'id': id};
 }
 
-/// [op] is toggle, front or minimise.
+/// [op] is toggle, front, minimise or close.
 class WindowCmd extends Msg {
   const WindowCmd({required this.hwnd, required this.op});
   final int hwnd;

@@ -17,10 +17,15 @@ public sealed class WindowCommands
         if (!WindowOp.ShouldApply(hwnd, lastList, PInvoke.IsWindow(h))) return false;
 
         var minimised = PInvoke.IsIconic(h);
-        if (WindowOp.Decide(op, PInvoke.GetForegroundWindow() == h, minimised) == "minimise")
+        switch (WindowOp.Decide(op, PInvoke.GetForegroundWindow() == h, minimised))
         {
-            PInvoke.ShowWindow(h, SHOW_WINDOW_CMD.SW_MINIMIZE);
-            return true;
+            case "minimise":
+                PInvoke.ShowWindow(h, SHOW_WINDOW_CMD.SW_MINIMIZE);
+                return true;
+            case "close":
+                // Asks, like the title bar's ×: an app with unsaved work can still say "Save changes?".
+                PInvoke.PostMessage(h, PInvoke.WM_CLOSE, default, default);
+                return true;
         }
 
         if (minimised) PInvoke.ShowWindow(h, SHOW_WINDOW_CMD.SW_RESTORE);

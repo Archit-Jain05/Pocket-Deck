@@ -18,6 +18,14 @@ void main() {
     expect(find.text('Discord'), findsOneWidget);
   });
 
+  testWidgets('the close button sends close for its handle, not toggle', (tester) async {
+    session.windows.value = [win(1, 'Chrome'), win(42, 'Spotify')];
+    await tester.pumpWidget(host(WindowsPage(session: session)));
+    await tester.tap(find.byTooltip('Close Spotify'));
+    final cmd = session.sent.single as WindowCmd;
+    expect((cmd.hwnd, cmd.op), (42, 'close'));
+  });
+
   testWidgets('tapping a tile sends toggle for its handle', (tester) async {
     session.windows.value = [win(1, 'Chrome'), win(42, 'Spotify')];
     await tester.pumpWidget(host(WindowsPage(session: session)));

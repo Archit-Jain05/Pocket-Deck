@@ -48,11 +48,14 @@ class Wide extends StatelessWidget {
 
 /// One glass tile: an icon over up to two lines of label.
 class DeckTile extends StatelessWidget {
-  const DeckTile({super.key, required this.icon, required this.label, this.active = false, this.dim = false, this.onTap, this.onLongPress});
+  const DeckTile({super.key, required this.icon, required this.label, this.active = false, this.dim = false, this.onTap, this.onLongPress, this.onClose});
   final Widget icon;
   final String label;
   final bool active, dim;
   final VoidCallback? onTap, onLongPress;
+
+  /// Shows a small × in the corner (window tiles).
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) => MergeSemantics(
@@ -79,14 +82,29 @@ class DeckTile extends StatelessWidget {
                             onTap!();
                           },
                     onLongPress: onLongPress,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        SizedBox.square(dimension: 48, child: icon),
-                        const SizedBox(height: 8),
-                        Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodyMedium),
-                      ]),
-                    ),
+                    child: Stack(children: [
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          SizedBox.square(dimension: 48, child: icon),
+                          const SizedBox(height: 8),
+                          Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodyMedium),
+                        ]),
+                      ),
+                      if (onClose != null)
+                        Positioned(
+                          top: 0,
+                          right: 0,
+                          child: IconButton(
+                            tooltip: 'Close $label',
+                            icon: const Icon(LucideIcons.x, size: 18, color: C.muted),
+                            onPressed: () {
+                              HapticFeedback.mediumImpact();
+                              onClose!();
+                            },
+                          ),
+                        ),
+                    ]),
                   ),
                 ),
               ),

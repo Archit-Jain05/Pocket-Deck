@@ -15,7 +15,7 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 | `hello` | `v` int, `device` string, `token` string? | Start of every connection. No token before pairing. |
 | `pair` | `code` string (6 digits), `device` string | Pair with the code the laptop's tray shows. |
 | `launch` | `id` string | Start an app from the laptop's `apps` list. |
-| `window` | `hwnd` int, `op` `toggle` \| `front` \| `minimise` | Act on a window from the last `windows` list. |
+| `window` | `hwnd` int, `op` `toggle` \| `front` \| `minimise` \| `close` | Act on a window from the last `windows` list. `close` asks it to close, like its title bar ×. |
 | `keys` | `combo` string | Press a combo, e.g. `ctrl+shift+m`. Modifiers `ctrl shift alt win`, then one key: `a`–`z`, `0`–`9`, `f1`–`f24`, `enter esc tab space backspace delete insert home end pgup pgdn up down left right printscreen`. |
 | `media` | `op` `playpause` \| `next` \| `prev` \| `stop` | Media keys. |
 | `volume` | `op` `up` \| `down` \| `mute` \| `set`, `level` 0..1? | Master volume. `level` only with `set`. |

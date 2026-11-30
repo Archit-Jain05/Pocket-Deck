@@ -20,3 +20,5 @@ GlobalMemoryStatusEx
 GetWindowRect
 MonitorFromWindow
 GetMonitorInfo
+PostMessage
+WM_CLOSE

@@ -6,7 +6,7 @@ public static class WindowOp
     public static string Decide(string op, bool isForeground, bool isMinimised) => op switch
     {
         "toggle" => isForeground && !isMinimised ? "minimise" : "front",
-        "front" or "minimise" => op,
+        "front" or "minimise" or "close" => op,
         _ => throw new ArgumentException($"Unknown window op: {op}", nameof(op)),
     };
 

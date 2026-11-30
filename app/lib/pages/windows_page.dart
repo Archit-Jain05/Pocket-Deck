@@ -24,6 +24,7 @@ class WindowsPage extends StatelessWidget {
                     active: w.active,
                     dim: w.minimised,
                     onTap: () => session.send(WindowCmd(hwnd: w.hwnd, op: 'toggle')),
+                    onClose: () => session.send(WindowCmd(hwnd: w.hwnd, op: 'close')),
                   ),
               ]),
       );
