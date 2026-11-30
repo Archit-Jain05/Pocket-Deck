@@ -23,6 +23,7 @@ class C {
   static const compare = Color(0xFFB9C6E0);
   static const violet = Color(0xFF9257FF);
   static const glow = Color(0xFF1F7BFF); // cool light around the glass
+  static const edge = Color(0xFF1E3A8A); // dark blue: the tiles' border
   static const dot = Color(0x1AFFFFFF); // the ground's dot grid
 }
 
@@ -130,16 +131,13 @@ class _Sheet extends CustomPainter {
           ..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [sheen.withValues(alpha: 0.1), sheen.withValues(alpha: 0.045), sheen.withValues(alpha: 0)], stops: const [0, 0.55, 1])
               .createShader(Rect.fromPoints(Offset.zero, Offset(reach * 0.8, reach * 0.5))));
     fill(RadialGradient(center: const Alignment(1, 1.2), radius: reach / size.shortestSide * 0.7, colors: [C.glow.withValues(alpha: 0.12), C.glow.withValues(alpha: 0)]));
+    // A dark blue border all the way round.
     canvas.drawRRect(
-        RRect.fromRectAndRadius(rect.deflate(0.5), Radius.circular(radius - 0.5)),
+        RRect.fromRectAndRadius(rect.deflate(0.75), Radius.circular(radius - 0.75)),
         Paint()
           ..style = PaintingStyle.stroke
-          ..shader = LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [sheen.withValues(alpha: 0.5), C.text.withValues(alpha: 0.1), C.text.withValues(alpha: 0.07), C.glow.withValues(alpha: 0.45)],
-            stops: const [0, 0.35, 0.7, 1],
-          ).createShader(rect));
+          ..strokeWidth = 1.5
+          ..color = C.edge);
   }
 
   @override
