@@ -9,9 +9,12 @@ import '../layout.dart';
 import '../look/look.dart';
 import '../protocol/msg.dart';
 import '../session.dart';
+import 'ai_limits_page.dart';
+import 'batteries_page.dart';
 import 'custom_page.dart';
 import 'pinned_page.dart';
 import 'stats_page.dart';
+import 'todo_page.dart';
 import 'windows_page.dart';
 
 /// The deck: the layout's pages to swipe between, a title bar, and dots
@@ -108,6 +111,9 @@ class DeckViewState extends State<DeckView> {
         PageKind.windows => WindowsPage(key: ValueKey(p.id), session: widget.session),
         PageKind.stats => StatsPage(key: ValueKey(p.id), session: widget.session),
         PageKind.custom => CustomPage(key: ValueKey(p.id), session: widget.session, page: p, onChanged: (_) => _save()),
+        PageKind.aiLimits => AiLimitsPage(key: ValueKey(p.id), session: widget.session),
+        PageKind.batteries => BatteriesPage(key: ValueKey(p.id), session: widget.session),
+        PageKind.todo => TodoPage(key: ValueKey(p.id), session: widget.session),
       };
 
   @override

@@ -1,7 +1,7 @@
 /// The deck's pages and tiles, as the user set them up. Saved in Store.
 library;
 
-enum PageKind { pinned, windows, stats, custom }
+enum PageKind { pinned, windows, stats, custom, aiLimits, batteries, todo }
 
 sealed class Tile {
   const Tile();

@@ -9,6 +9,9 @@ IconData kindIcon(PageKind k) => switch (k) {
       PageKind.windows => LucideIcons.appWindow,
       PageKind.stats => LucideIcons.gauge,
       PageKind.custom => LucideIcons.layoutGrid,
+      PageKind.aiLimits => LucideIcons.sparkles,
+      PageKind.batteries => LucideIcons.batteryMedium,
+      PageKind.todo => LucideIcons.listTodo,
     };
 
 String kindName(PageKind k) => switch (k) {
@@ -16,6 +19,9 @@ String kindName(PageKind k) => switch (k) {
       PageKind.windows => 'Taskbar',
       PageKind.stats => 'Game stats',
       PageKind.custom => 'Buttons',
+      PageKind.aiLimits => 'AI limits',
+      PageKind.batteries => 'Batteries',
+      PageKind.todo => 'To Do',
     };
 
 /// Add, rename, reorder and remove pages. The stats page can move but not
@@ -45,8 +51,8 @@ class _EditPagesState extends State<_EditPages> {
       context: context,
       backgroundColor: C.surface,
       builder: (context) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          for (final k in [PageKind.pinned, PageKind.windows, PageKind.custom])
+        child: ListView(shrinkWrap: true, children: [
+          for (final k in [PageKind.pinned, PageKind.windows, PageKind.custom, PageKind.aiLimits, PageKind.batteries, PageKind.todo])
             ListTile(leading: Icon(kindIcon(k)), title: Text(kindName(k)), onTap: () => Navigator.pop(context, k)),
         ]),
       ),
