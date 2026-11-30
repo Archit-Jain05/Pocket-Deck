@@ -1,5 +1,8 @@
 using System.Diagnostics;
+using System.Drawing.Drawing2D;
+using System.Reflection;
 using Deck.Core;
+using Icon = System.Drawing.Icon;
 
 namespace Desk;
 
@@ -7,8 +10,9 @@ namespace Desk;
 public sealed class TrayContext : ApplicationContext
 {
     readonly NotifyIcon _icon;
+    readonly RegisteredWaitHandle _openedAgainWait;
 
-    public TrayContext(PairingStore pairing, GameWatch games, string? adbPath)
+    public TrayContext(PairingStore pairing, GameWatch games, string? adbPath, EventWaitHandle openedAgain)
     {
         var menu = new ContextMenuStrip();
         menu.Items.Add("Pair a device", null, (_, _) =>
@@ -37,15 +41,44 @@ public sealed class TrayContext : ApplicationContext
 
         _icon = new NotifyIcon
         {
-            Icon = SystemIcons.Application,
+            Icon = DeckIcon(),
             Text = adbPath is null ? "PocketDeck (adb not found: USB off)" : "PocketDeck",
             ContextMenuStrip = menu,
             Visible = true,
         };
+        // A left click opens the menu too (NotifyIcon only does that for a right click).
+        _icon.MouseUp += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Left)
+                typeof(NotifyIcon).GetMethod("ShowContextMenu", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(_icon, null);
+        };
+
+        // Opening Desk while it runs: there's no window, so say where it is.
+        var ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
+        _openedAgainWait = ThreadPool.RegisterWaitForSingleObject(openedAgain, (_, _) => ui.Post(_ =>
+            _icon.ShowBalloonTip(8_000, "PocketDeck is running", "It lives here in the tray. Click its icon to pair a device or quit.", ToolTipIcon.Info), null),
+            null, Timeout.Infinite, executeOnlyOnce: false);
+    }
+
+    /// A blue rounded square with four white tiles: a deck.
+    static Icon DeckIcon()
+    {
+        using var bmp = new Bitmap(32, 32);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using var blue = new SolidBrush(Color.FromArgb(0x2F, 0x95, 0xFF));
+            g.FillRoundedRectangle(blue, new Rectangle(1, 1, 30, 30), new Size(10, 10));
+            for (var x = 0; x < 2; x++)
+                for (var y = 0; y < 2; y++)
+                    g.FillRoundedRectangle(Brushes.White, new Rectangle(7 + x * 10, 7 + y * 10, 8, 8), new Size(3, 3));
+        }
+        return Icon.FromHandle(bmp.GetHicon());
     }
 
     protected override void ExitThreadCore()
     {
+        _openedAgainWait.Unregister(null);
         _icon.Visible = false;
         _icon.Dispose();
         base.ExitThreadCore();

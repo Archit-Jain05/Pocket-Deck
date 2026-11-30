@@ -9,7 +9,12 @@ static class Program
     static void Main()
     {
         using var single = new Mutex(true, @"Local\PocketDeckDesk", out var first);
-        if (!first) return;
+        using var openedAgain = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\PocketDeckDeskOpenedAgain");
+        if (!first)
+        {
+            openedAgain.Set(); // the running Desk says where it is
+            return;
+        }
 
         ApplicationConfiguration.Initialize();
         var settings = Settings.Load();
@@ -34,7 +39,7 @@ static class Program
         using var bluetooth = new BluetoothServer(hub);
         _ = Task.Run(bluetooth.StartAsync); // no radio: Bluetooth just stays off
 
-        Application.Run(new TrayContext(pairing, games, adbPath));
+        Application.Run(new TrayContext(pairing, games, adbPath, openedAgain));
         stop.Cancel();
         tcp.Stop();
     }
