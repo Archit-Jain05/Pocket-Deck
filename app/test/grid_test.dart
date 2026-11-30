@@ -27,7 +27,9 @@ void main() {
         ];
         for (final v in values) {
           final hairline = v == '2' && (l.contains('SizedBox(width: 2)') || l.contains('EdgeInsets.only(right: 2)'));
-          if (double.parse(v) % 8 != 0 && !hairline) bad.add('${f.path}:${i + 1}  $v');
+          // The gap between deck tiles is 12, chosen by eye on the phone (between 8 and 16).
+          final tileGap = v == '12.0' && f.path.endsWith('tile.dart') && l.contains('const gap = 12.0;');
+          if (double.parse(v) % 8 != 0 && !hairline && !tileGap) bad.add('${f.path}:${i + 1}  $v');
         }
       }
     }
