@@ -9,6 +9,9 @@
     <RootNamespace>Desk</RootNamespace>
     <!-- Real pixel coordinates on every screen, so snapping lands right at 125%/150% scaling. -->
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <!-- A background tray app: no background GC thread, no ICU culture data (all text handling is ordinal/invariant). -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
 
   <ItemGroup>
