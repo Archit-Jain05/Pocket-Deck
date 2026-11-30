@@ -97,7 +97,13 @@ void main() {
     expect(session.state.value, LinkState.connected);
     expect(session.laptop.value, 'LOQ');
     expect(store.token, 'tok');
-    expect(jsonDecode(await store.file.readAsString())['token'], 'tok');
+    // The session saves in the background: wait for it to land.
+    String? saved;
+    for (var i = 0; i < 100 && saved != 'tok'; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      if (store.file.existsSync()) saved = jsonDecode(await store.file.readAsString())['token'] as String?;
+    }
+    expect(saved, 'tok');
   });
 
   test('Session reconnects after the link closes', () async {
