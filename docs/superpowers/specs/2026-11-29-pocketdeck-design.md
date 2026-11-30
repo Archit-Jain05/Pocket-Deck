@@ -21,7 +21,7 @@ The deck is a set of **pages you swipe between**. He sets them up himself.
 
 - Opening an app or switching a window takes one tap, and the laptop reacts within 200 ms over the cable.
 - Game stats appear without touching the phone.
-- Works with nothing but the cable and the laptop: no internet and no account.
+- Works with nothing but the cable and the laptop: no internet and no account. (One optional exception, the clock page's weather: see *Later: dock mode*.)
 
 ## Not doing (now)
 
@@ -41,6 +41,8 @@ Moved here from Montrack's plan on 29 November 2026. It belongs in this app, not
   - **A clock page in this app**, shown when the phone is turned sideways on the charger while the app is open.
 - **Watch for:** screen burn-in (shift the clock now and then, dim it at night) and battery.
 - **Not in the first version:** plan it once the deck works.
+- **Built since:** the clock page (a page of the deck, so only while connected). `DreamService` and starting by itself while charging are still later options.
+- **The one thing that goes online:** the clock's weather, if he sets a city. It asks Open-Meteo (free, no key) and sends only the city search and coordinates; no location permission. Offline, the clock shows without it.
 
 ## Must not
 
