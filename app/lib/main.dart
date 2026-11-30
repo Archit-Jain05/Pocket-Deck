@@ -16,7 +16,8 @@ import 'session.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // The whole screen is the deck; bars come back with a swipe. Any orientation.
+  // The whole screen is the deck, on its side; bars come back with a swipe.
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   final docs = await getApplicationDocumentsDirectory();
   final store = await Store.load(File('${docs.path}/pocketdeck.json'));

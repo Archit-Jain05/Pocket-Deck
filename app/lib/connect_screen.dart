@@ -16,7 +16,8 @@ class ConnectScreen extends StatelessWidget {
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
+              // Wide enough in landscape for the pairing pad's two columns.
+              constraints: BoxConstraints(maxWidth: MediaQuery.orientationOf(context) == Orientation.landscape ? 760 : 400),
               child: ValueListenableBuilder(
                 valueListenable: session.state,
                 builder: (context, state, _) => switch (state) {
@@ -92,7 +93,7 @@ class _PairingState extends State<_Pairing> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    return Column(mainAxisSize: MainAxisSize.min, children: [
+    final info = <Widget>[
       Text('Pair with the laptop', style: t.titleLarge, textAlign: TextAlign.center),
       const SizedBox(height: 8),
       Text('On the laptop: tray icon → Pair a device', style: t.bodyMedium!.copyWith(color: C.muted), textAlign: TextAlign.center),
@@ -111,9 +112,15 @@ class _PairingState extends State<_Pairing> {
           textAlign: TextAlign.center,
         ),
       ),
-      const SizedBox(height: 24),
-      KeyPad(onKey: press),
-    ]);
+    ];
+    // On its side, the phone is too short for a column: the code and messages beside the keypad.
+    if (MediaQuery.orientationOf(context) == Orientation.landscape) {
+      return Row(crossAxisAlignment: CrossAxisAlignment.center, spacing: 32, children: [
+        Expanded(child: Column(mainAxisSize: MainAxisSize.min, children: info)),
+        SizedBox(width: 320, child: KeyPad(onKey: press)),
+      ]);
+    }
+    return Column(mainAxisSize: MainAxisSize.min, children: [...info, const SizedBox(height: 24), KeyPad(onKey: press)]);
   }
 }
 

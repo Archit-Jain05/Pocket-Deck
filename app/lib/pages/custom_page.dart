@@ -73,10 +73,15 @@ class _CustomPageState extends State<CustomPage> {
   }
 
   @override
-  Widget build(BuildContext context) => DeckGrid(children: [
-        for (final (i, t) in tiles.indexed) _tile(i, t),
+  Widget build(BuildContext context) {
+    final buttons = [for (final (i, t) in tiles.indexed) _tile(i, t)];
+    return DeckGrid(children: [
+      ...buttons,
+      // Only while there's a free cell (the volume slider takes two).
+      if (DeckGrid.cellsFor(buttons) < DeckGrid.slots)
         DeckTile(icon: const Icon(LucideIcons.plus, size: 32, color: C.muted), label: 'Add a button', onTap: add),
-      ]);
+    ]);
+  }
 }
 
 /// The laptop's master volume. Follows the laptop, and while dragging

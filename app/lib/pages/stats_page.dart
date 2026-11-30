@@ -99,7 +99,7 @@ class _Figure extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(caption, style: tag(t)),
               Expanded(
-                child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: dots(t.displayLarge!))),
+                child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: t.displayLarge!.copyWith(fontWeight: FontWeight.w600, fontFeatures: tnum))),
               ),
             ]),
           ),

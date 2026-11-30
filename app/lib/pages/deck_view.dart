@@ -119,6 +119,7 @@ class DeckViewState extends State<DeckView> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return SafeArea(
+      // One slim bar on top (title · page dots · edit), so the tiles get the height.
       child: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
@@ -133,7 +134,34 @@ class DeckViewState extends State<DeckView> {
                 ),
               ),
             ),
-            IconButton(tooltip: 'Edit pages', style: roundButton(), icon: const Icon(LucideIcons.layoutGrid, size: 20), onPressed: _editPages),
+            Tooltip(
+              message: 'Pages',
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onLongPress: _editPages,
+                child: SizedBox(
+                  height: 40,
+                  child: ValueListenableBuilder(
+                    valueListenable: page,
+                    builder: (context, at, _) => Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
+                      for (var i = 0; i < layout.pages.length; i++)
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          width: i == at ? 16 : 8,
+                          height: 8,
+                          decoration: BoxDecoration(color: i == at ? C.text : C.muted.withValues(alpha: 0.4), borderRadius: BorderRadius.circular(4)),
+                        ),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: IconButton(tooltip: 'Edit pages', style: roundButton(), icon: const Icon(LucideIcons.layoutGrid, size: 20), onPressed: _editPages),
+              ),
+            ),
           ]),
         ),
         Expanded(
@@ -141,28 +169,6 @@ class DeckViewState extends State<DeckView> {
             controller: _controller,
             onPageChanged: _onPage,
             children: [for (final p in layout.pages) _page(p)],
-          ),
-        ),
-        Tooltip(
-          message: 'Pages',
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onLongPress: _editPages,
-            child: SizedBox(
-              height: 40,
-              child: ValueListenableBuilder(
-                valueListenable: page,
-                builder: (context, at, _) => Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 8, children: [
-                  for (var i = 0; i < layout.pages.length; i++)
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      width: i == at ? 16 : 8,
-                      height: 8,
-                      decoration: BoxDecoration(color: i == at ? C.text : C.muted.withValues(alpha: 0.4), borderRadius: BorderRadius.circular(4)),
-                    ),
-                ]),
-              ),
-            ),
           ),
         ),
       ]),

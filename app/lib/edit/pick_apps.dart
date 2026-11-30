@@ -35,7 +35,7 @@ class _PickAppsState extends State<_PickApps> {
         backgroundColor: C.bg,
         appBar: AppBar(
           backgroundColor: C.bg,
-          title: const Text('Pin apps'),
+          title: Text('Pin apps · ${picked.length} of ${DeckGrid.slots}'),
           actions: [TextButton(onPressed: () => Navigator.pop(context, picked), child: const Text('Done'))],
         ),
         body: Column(children: [
@@ -63,7 +63,15 @@ class _PickAppsState extends State<_PickApps> {
                       trailing: at < 0
                           ? const Icon(LucideIcons.circle, color: C.muted)
                           : CircleAvatar(radius: 12, backgroundColor: C.accent, child: Text('${at + 1}', style: const TextStyle(color: C.onAccent, fontSize: 12))),
-                      onTap: () => setState(() => at < 0 ? picked.add(a.id) : picked.remove(a.id)),
+                      onTap: () {
+                        if (at < 0 && picked.length >= DeckGrid.slots) {
+                          ScaffoldMessenger.of(context)
+                            ..clearSnackBars()
+                            ..showSnackBar(SnackBar(content: Text('A page holds ${DeckGrid.slots} apps. Untick one first.')));
+                          return;
+                        }
+                        setState(() => at < 0 ? picked.add(a.id) : picked.remove(a.id));
+                      },
                     );
                   },
                 );

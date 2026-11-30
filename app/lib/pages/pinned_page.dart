@@ -49,6 +49,7 @@ class _PinnedPageState extends State<PinnedPage> {
                       icon: LaptopIcon(session: widget.session, iconKey: app.icon),
                       label: app.name,
                       onTap: () => widget.session.send(Launch(t.appId)),
+                      onLongPress: edit,
                     ),
                   // Not listed yet: show it as pinned; the laptop checks the id.
                   null when apps.isEmpty => DeckTile(
@@ -56,19 +57,23 @@ class _PinnedPageState extends State<PinnedPage> {
                       icon: const Icon(LucideIcons.appWindow, size: 32, color: C.muted),
                       label: t.name,
                       onTap: () => widget.session.send(Launch(t.appId)),
+                      onLongPress: edit,
                     ),
                   null => DeckTile(
                       key: ValueKey(t.appId),
                       icon: const Icon(LucideIcons.circleSlash, size: 32, color: C.muted),
                       label: '${t.name} · not on the laptop',
                       dim: true,
+                      onLongPress: edit,
                     ),
                 },
-            DeckTile(
-              icon: const Icon(LucideIcons.pencil, size: 32, color: C.accent),
-              label: widget.page.tiles.isEmpty ? 'Pin apps' : 'Edit',
-              onTap: edit,
-            ),
+            // Ten apps fill the page; then a long press on any of them edits.
+            if (widget.page.tiles.length < DeckGrid.slots)
+              DeckTile(
+                icon: const Icon(LucideIcons.pencil, size: 32, color: C.accent),
+                label: widget.page.tiles.isEmpty ? 'Pin apps' : 'Edit',
+                onTap: edit,
+              ),
           ]);
         },
       );

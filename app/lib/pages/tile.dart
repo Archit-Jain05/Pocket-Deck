@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -9,35 +7,48 @@ import '../session.dart';
 
 bool isTablet(BuildContext context) => MediaQuery.sizeOf(context).shortestSide >= 600;
 
-/// The deck's grid: glass tiles about 160 wide on a phone and 200 on a
-/// tablet (columns sized like GridView's max-extent grid), 136 high.
-/// A [Wide] child takes two columns.
+/// The deck's grid: exactly 5 × 2 equal tiles filling the page, never
+/// scrolling. Pages put at most [slots] cells in it; a [Wide] child takes two
+/// cells side by side. Anything past ten cells isn't shown.
 class DeckGrid extends StatelessWidget {
   const DeckGrid({super.key, required this.children});
   final List<Widget> children;
 
+  static const columns = 5, rows = 2, slots = columns * rows;
+
+  /// Cells a list of children needs (a Wide child is two).
+  static int cellsFor(Iterable<Widget> children) => children.fold(0, (n, c) => n + (c is Wide ? 2 : 1));
+
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-        const gap = 8.0;
-        final usable = box.maxWidth - 32;
-        final cols = math.max(1, (usable / ((isTablet(context) ? 200 : 160) + gap)).ceil());
-        final width = (usable - gap * (cols - 1)) / cols;
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
-          child: Wrap(spacing: gap, runSpacing: gap, children: [
-            for (final (i, child) in children.indexed)
-              SizedBox(
-                key: ValueKey('tile-$i'),
-                width: child is Wide && cols > 1 ? width * 2 + gap : width,
-                height: 136,
-                child: child,
-              ),
-          ]),
-        );
-      });
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        child: LayoutBuilder(builder: (context, box) {
+          const gap = 8.0;
+          final cellW = (box.maxWidth - gap * (columns - 1)) / columns;
+          final cellH = (box.maxHeight - gap * (rows - 1)) / rows;
+          // Place each child in reading order; a Wide child that won't fit at a row's end starts the next row.
+          final placed = <Widget>[];
+          var col = 0, row = 0;
+          for (final (i, child) in children.indexed) {
+            final span = child is Wide ? 2 : 1;
+            if (col + span > columns) (col, row) = (0, row + 1);
+            if (row >= rows) break;
+            placed.add(Positioned(
+              key: ValueKey('tile-$i'),
+              left: col * (cellW + gap),
+              top: row * (cellH + gap),
+              width: span * cellW + (span - 1) * gap,
+              height: cellH,
+              child: child,
+            ));
+            col += span;
+          }
+          return Stack(children: placed);
+        }),
+      );
 }
 
-/// A grid child two columns wide.
+/// A grid child two cells wide.
 class Wide extends StatelessWidget {
   const Wide({super.key, required this.child});
   final Widget child;
@@ -84,12 +95,14 @@ class DeckTile extends StatelessWidget {
                     onLongPress: onLongPress,
                     child: Stack(children: [
                       Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          SizedBox.square(dimension: 48, child: icon),
-                          const SizedBox(height: 8),
-                          Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodyMedium),
-                        ]),
+                        padding: const EdgeInsets.all(8),
+                        child: Center(
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            SizedBox.square(dimension: 48, child: Center(child: icon)),
+                            const SizedBox(height: 8),
+                            Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium),
+                          ]),
+                        ),
                       ),
                       if (onClose != null)
                         Positioned(
