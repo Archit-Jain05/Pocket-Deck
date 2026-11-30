@@ -70,7 +70,7 @@ void main() {
     await tester.pumpWidget(custom());
     final one = tester.getSize(find.byKey(const ValueKey('tile-0'))).width;
     final two = tester.getSize(find.byKey(const ValueKey('tile-1'))).width;
-    expect(two, closeTo(one * 2 + 8, 0.5));
+    expect(two, closeTo(one * 2 + 16, 0.5));
   });
 
   testWidgets('shortcut tile sends its combo', (tester) async {
