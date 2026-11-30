@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'dart:ui' show FontVariation, ImageFilter, PointMode;
+import 'dart:ui' show FontVariation, PointMode;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -49,7 +49,7 @@ TextStyle dots(TextStyle s) => s.copyWith(
 /// Small captions under figures: "CPU", "FPS".
 TextStyle tag(TextTheme t) => mono(t.labelSmall!, weight: 500).copyWith(letterSpacing: 1, color: C.muted);
 
-/// Round buttons in smoked glass.
+/// Round icon buttons: just the icon, no frosted circle behind it.
 ButtonStyle roundButton() => IconButton.styleFrom(
       backgroundColor: Colors.transparent,
       foregroundColor: C.text,
@@ -57,41 +57,7 @@ ButtonStyle roundButton() => IconButton.styleFrom(
       disabledForegroundColor: C.muted.withValues(alpha: 0.4),
       fixedSize: const Size.square(40),
       minimumSize: const Size.square(40),
-    ).copyWith(backgroundBuilder: _smoked);
-
-Widget _smoked(BuildContext context, Set<WidgetState> states, Widget? child) => ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: CustomPaint(painter: _SmokedGlass(states.contains(WidgetState.disabled) ? 0.4 : 1), child: child),
     );
-
-class _SmokedGlass extends CustomPainter {
-  const _SmokedGlass(this.strength);
-  final double strength;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final shape = RRect.fromRectAndRadius(rect, Radius.circular(size.height / 2));
-    const sheen = Color(0xFFB9BABD);
-    void fill(Gradient g) => canvas.drawRRect(shape, Paint()..shader = g.createShader(rect));
-    canvas.drawRRect(shape, Paint()..color = const Color(0xFF28292B).withValues(alpha: 0.75 * strength));
-    fill(RadialGradient(center: const Alignment(-0.6, -0.8), radius: 0.75, colors: [sheen.withValues(alpha: 0.14 * strength), sheen.withValues(alpha: 0)]));
-    fill(RadialGradient(center: const Alignment(0.4, 1.1), radius: 0.7, colors: [C.glow.withValues(alpha: 0.2 * strength), C.glow.withValues(alpha: 0)]));
-    canvas.drawRRect(
-        shape.deflate(0.5),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..shader = LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [sheen.withValues(alpha: 0.5 * strength), C.text.withValues(alpha: 0.1 * strength), C.text.withValues(alpha: 0.07 * strength), C.glow.withValues(alpha: 0.45 * strength)],
-            stops: const [0.1, 0.4, 0.65, 0.95],
-          ).createShader(rect));
-  }
-
-  @override
-  bool shouldRepaint(_SmokedGlass old) => old.strength != strength;
-}
 
 /// A sheet of smoked glass: grey and see-through, one soft reflection across
 /// the corner, a thin rim, and a hint of blue at the bottom right.
