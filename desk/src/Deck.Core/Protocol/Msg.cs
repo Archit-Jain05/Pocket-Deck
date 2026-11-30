@@ -11,6 +11,7 @@ namespace Deck.Core;
 [JsonDerivedType(typeof(Media), "media")]
 [JsonDerivedType(typeof(VolumeCmd), "volume")]
 [JsonDerivedType(typeof(IconGet), "icon_get")]
+[JsonDerivedType(typeof(MouseCmd), "mouse")]
 [JsonDerivedType(typeof(AppsGet), "apps_get")]
 [JsonDerivedType(typeof(StatsSub), "stats_sub")]
 [JsonDerivedType(typeof(Welcome), "welcome")]
@@ -34,6 +35,7 @@ public sealed record Media(string Op) : Msg;                         // playpaus
 public sealed record VolumeCmd(string Op, double? Level = null) : Msg; // up | down | mute | set; Level 0..1
 public sealed record IconGet(string Key) : Msg;
 public sealed record AppsGet : Msg;
+public sealed record MouseCmd(string Op, int Dx = 0, int Dy = 0) : Msg; // move | scroll | left | right | down | up
 public sealed record StatsSub(bool On) : Msg;
 
 // Laptop → phone
