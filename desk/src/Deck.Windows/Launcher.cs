@@ -10,11 +10,11 @@ public static class Launcher
     /// Desk: the running shell (explorer) opens it for us. Asking the shell
     /// directly is ~2 s faster than starting a new explorer.exe to hand it
     /// over; that stays as the fallback.
-    public static void Start(AppEntry app)
+    public static void Start(AppEntry app, bool maximised = false)
     {
         try
         {
-            ShellExecuteAsDesktopUser(app.Path);
+            ShellExecuteAsDesktopUser(app.Path, maximised ? 3 /* SW_SHOWMAXIMIZED */ : 1 /* SW_SHOWNORMAL */);
         }
         catch (Exception)
         {
@@ -27,7 +27,7 @@ public static class Launcher
     // The desktop's folder view → its Shell.Application → ShellExecute, all
     // running inside explorer. (The documented way to launch unelevated from
     // an elevated process.)
-    static void ShellExecuteAsDesktopUser(string path)
+    static void ShellExecuteAsDesktopUser(string path, int show)
     {
         dynamic shellWindows = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("9BA05972-F6A8-11CF-A442-00A0C90A8F39"))!)!;
         object desktop = 0; // CSIDL_DESKTOP
@@ -43,12 +43,32 @@ public static class Launcher
             var dispatchIid = new Guid("00020400-0000-0000-C000-000000000046"); // IID_IDispatch
             Marshal.ThrowExceptionForHR(view.GetItemObject(0 /* SVGIO_BACKGROUND */, ref dispatchIid, out var folderView));
             dynamic shell = ((dynamic)folderView).Application;
-            shell.ShellExecute(path, "", "", "", 1 /* SW_SHOWNORMAL */);
+            shell.ShellExecute(path, "", "", "", show);
         }
         finally
         {
             Marshal.FinalReleaseComObject(found);
             Marshal.FinalReleaseComObject(shellWindows);
+        }
+    }
+
+    /// What the app's window will be: its Store app ID, or the exe its
+    /// shortcut (or path) runs. Both null when it can't be told in advance.
+    public static (string? Exe, string? AppId) Identity(AppEntry app)
+    {
+        const string appsFolder = @"shell:AppsFolder\";
+        if (app.Path.StartsWith(appsFolder, StringComparison.OrdinalIgnoreCase)) return (null, app.Path[appsFolder.Length..]);
+        if (app.Path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return (Path.GetFileName(app.Path), null);
+        if (!app.Path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)) return (null, null);
+        try
+        {
+            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
+            string target = shell.CreateShortcut(app.Path).TargetPath;
+            return (target.Length > 0 ? Path.GetFileName(target) : null, null);
+        }
+        catch (Exception)
+        {
+            return (null, null);
         }
     }
 

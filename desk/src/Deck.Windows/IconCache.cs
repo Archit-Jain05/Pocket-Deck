@@ -24,11 +24,14 @@ public sealed class IconCache
         return key;
     }
 
+    /// A window's app ID (cached per window), or null.
+    public string? AppIdOf(long hwnd) => _appIds.GetOrAdd(hwnd, h => { try { return ShellIcons.AppId(h); } catch (Exception) { return null; } });
+
     /// A window's icon as the taskbar shows it: its app's icon when it has an
     /// app ID (Edge/Chrome apps like Pinterest, Store apps), else its exe's.
     public string KeyForWindow(long hwnd, string exePath)
     {
-        var appId = _appIds.GetOrAdd(hwnd, h => { try { return ShellIcons.AppId(h); } catch (Exception) { return null; } });
+        var appId = AppIdOf(hwnd);
         return KeyFor(appId is null ? exePath : ShellIcons.SourceFor(appId));
     }
 
