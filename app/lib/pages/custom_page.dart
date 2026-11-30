@@ -69,6 +69,7 @@ class _CustomPageState extends State<CustomPage> {
       VolumeTile(:final op) => DeckTile(icon: glyph(volumeIcon(op)), label: volumeOps[op] ?? op, onTap: () => s.send(VolumeCmd(op: op)), onLongPress: () => manage(i)),
       KeysTile(:final combo, :final label) => DeckTile(icon: glyph(LucideIcons.keyboard), label: label, onTap: () => s.send(Keys(combo)), onLongPress: () => manage(i)),
       AppTile(:final appId, :final name) => DeckTile(icon: glyph(LucideIcons.appWindow), label: name, onTap: () => s.send(Launch(appId)), onLongPress: () => manage(i)),
+      EmptyTile() => const SizedBox.shrink(), // a pinned-page spot; never on a buttons page
     };
   }
 

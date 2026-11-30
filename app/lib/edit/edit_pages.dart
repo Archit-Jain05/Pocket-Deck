@@ -13,7 +13,7 @@ IconData kindIcon(PageKind k) => switch (k) {
 
 String kindName(PageKind k) => switch (k) {
       PageKind.pinned => 'Pinned apps',
-      PageKind.windows => 'Windows',
+      PageKind.windows => 'Taskbar',
       PageKind.stats => 'Game stats',
       PageKind.custom => 'Buttons',
     };

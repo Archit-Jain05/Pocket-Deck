@@ -19,7 +19,7 @@ void main() {
   testWidgets('connected shows the deck', (tester) async {
     final session = FakeSession()..state.value = LinkState.connected;
     await tester.pumpWidget(PocketDeck(session: session));
-    expect(find.text('Pin apps'), findsOneWidget);
+    expect(find.byTooltip('Pin an app here'), findsNWidgets(10));
   });
 
   testWidgets('reconnecting keeps the deck on screen with a banner', (tester) async {
@@ -27,7 +27,7 @@ void main() {
     await tester.pumpWidget(PocketDeck(session: session));
     session.state.value = LinkState.reconnecting;
     await tester.pump();
-    expect(find.text('Pin apps'), findsOneWidget);
+    expect(find.byTooltip('Pin an app here'), findsNWidgets(10));
     expect(find.text('Reconnecting…'), findsOneWidget);
     session.state.value = LinkState.connected;
     await tester.pump();

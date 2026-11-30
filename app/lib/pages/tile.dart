@@ -59,14 +59,15 @@ class Wide extends StatelessWidget {
 
 /// One glass tile: an icon over up to two lines of label.
 class DeckTile extends StatelessWidget {
-  const DeckTile({super.key, required this.icon, required this.label, this.active = false, this.dim = false, this.onTap, this.onLongPress, this.onClose});
+  const DeckTile({super.key, required this.icon, required this.label, this.active = false, this.dim = false, this.onTap, this.onLongPress, this.onClose, this.closeTooltip});
   final Widget icon;
   final String label;
   final bool active, dim;
   final VoidCallback? onTap, onLongPress;
 
-  /// Shows a small × in the corner (window tiles).
+  /// Shows a small × in the corner (closing a window, removing a pinned app).
   final VoidCallback? onClose;
+  final String? closeTooltip;
 
   @override
   Widget build(BuildContext context) => MergeSemantics(
@@ -109,7 +110,7 @@ class DeckTile extends StatelessWidget {
                           top: 0,
                           right: 0,
                           child: IconButton(
-                            tooltip: 'Close $label',
+                            tooltip: closeTooltip ?? 'Close $label',
                             icon: const Icon(LucideIcons.x, size: 18, color: C.muted),
                             onPressed: () {
                               HapticFeedback.mediumImpact();
@@ -152,4 +153,51 @@ class EmptyNote extends StatelessWidget {
   Widget build(BuildContext context) => Center(
         child: Text(text, style: Theme.of(context).textTheme.bodyLarge!.copyWith(color: C.muted)),
       );
+}
+
+/// An empty spot: a dotted outline with a plus. Tap to fill it.
+class EmptyCell extends StatelessWidget {
+  const EmptyCell({super.key, required this.tooltip, required this.onTap});
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: tooltip,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onTap();
+            },
+            child: CustomPaint(
+              painter: const _DottedOutline(),
+              child: const Center(child: Icon(LucideIcons.plus, size: 32, color: C.muted)),
+            ),
+          ),
+        ),
+      );
+}
+
+class _DottedOutline extends CustomPainter {
+  const _DottedOutline();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final outline = Path()..addRRect(RRect.fromRectAndRadius((Offset.zero & size).deflate(1), const Radius.circular(16)));
+    final paint = Paint()
+      ..color = C.muted.withValues(alpha: 0.5)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    for (final metric in outline.computeMetrics()) {
+      for (var d = 0.0; d < metric.length; d += 10) {
+        canvas.drawPath(metric.extractPath(d, d + 5), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DottedOutline old) => false;
 }

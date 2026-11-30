@@ -12,7 +12,29 @@ void main() {
     final session = FakeSession();
     await tester.pumpWidget(host(DeckView(session: session, layout: Layout.initial())));
     expect(find.text('Pinned'), findsOneWidget);
-    expect(find.text('Pin apps'), findsOneWidget);
+    expect(find.byTooltip('Pin an app here'), findsNWidgets(10));
+  });
+
+  testWidgets('a small pencil on pinned pages only turns on editing', (tester) async {
+    final session = FakeSession()..apps.value = const [AppItem(id: 'a1', name: 'Steam', icon: 'i')];
+    final layout = Layout.initial()..pages.first.tiles = [const AppTile('a1', 'Steam')];
+    await tester.pumpWidget(host(DeckView(session: session, layout: layout)));
+    expect(find.byTooltip('Remove Steam'), findsNothing);
+    await tester.tap(find.byTooltip('Edit pinned apps'));
+    await tester.pump();
+    expect(find.byTooltip('Remove Steam'), findsOneWidget);
+    await tester.tap(find.byTooltip('Done editing'));
+    await tester.pump();
+    expect(find.byTooltip('Remove Steam'), findsNothing);
+    await tester.fling(find.byType(PageView), const Offset(-600, 0), 2000);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Edit pinned apps'), findsNothing); // the Taskbar page
+  });
+
+  testWidgets('the page title is centred', (tester) async {
+    await tester.pumpWidget(host(DeckView(session: FakeSession(), layout: Layout.initial())));
+    final screen = tester.getRect(find.byType(DeckView));
+    expect(tester.getCenter(find.text('Pinned')).dx, closeTo(screen.center.dx, 1));
   });
 
   testWidgets('editing pages changes the deck and saves the layout', (tester) async {
@@ -24,7 +46,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
-    expect(find.text('Windows'), findsOneWidget); // now the first page
+    expect(find.text('Taskbar'), findsOneWidget); // now the first page
     // Store.save writing the file is covered in layout_test; here, the store got the new layout.
     expect(session.store.layout!.pages.map((p) => p.kind), [PageKind.windows, PageKind.stats]);
   });
@@ -60,7 +82,7 @@ void main() {
       await tester.pumpAndSettle();
       session.game.value = const Game(state: 'ended', name: 'Doom', pid: 9);
       await tester.pumpAndSettle();
-      expect(find.text('Windows'), findsOneWidget);
+      expect(find.text('Taskbar'), findsOneWidget);
     });
 
     testWidgets('stats_sub follows the stats page', (tester) async {

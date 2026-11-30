@@ -7,8 +7,8 @@ import 'package:pocketdeck/session.dart';
 
 void main() {
   Layout everyKind() => Layout([
-        DeckPage(id: 'p1', kind: PageKind.pinned, title: 'Apps', tiles: [const AppTile('a1', 'Steam')]),
-        DeckPage(id: 'p2', kind: PageKind.windows, title: 'Windows'),
+        DeckPage(id: 'p1', kind: PageKind.pinned, title: 'Apps', tiles: [const AppTile('a1', 'Steam'), const EmptyTile(), const AppTile('a2', 'Discord')]),
+        DeckPage(id: 'p2', kind: PageKind.windows, title: 'Taskbar'),
         DeckPage(id: 'p3', kind: PageKind.stats, title: 'Game stats'),
         DeckPage(id: 'p4', kind: PageKind.custom, title: 'Stream', tiles: [
           const MediaTile('playpause'),
@@ -25,6 +25,17 @@ void main() {
   test('initial layout has pinned, windows, stats', () {
     expect(Layout.initial().pages.map((p) => p.kind), [PageKind.pinned, PageKind.windows, PageKind.stats]);
     expect(Layout.initial().statsIndex, 2);
+  });
+
+  test('a saved "Windows" page is now called "Taskbar"; a page renamed by the user keeps its name', () {
+    final layout = Layout.fromJson({
+      'pages': [
+        {'id': 'w', 'kind': 'windows', 'title': 'Windows', 'tiles': []},
+        {'id': 'x', 'kind': 'windows', 'title': 'Work', 'tiles': []},
+      ],
+    });
+    expect(layout.pages.map((p) => p.title), ['Taskbar', 'Work']);
+    expect(Layout.initial().pages[1].title, 'Taskbar');
   });
 
   test('statsIndex is -1 without a stats page', () {

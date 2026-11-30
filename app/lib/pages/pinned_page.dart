@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -8,72 +9,98 @@ import '../protocol/msg.dart';
 import '../session.dart';
 import 'tile.dart';
 
-/// Apps picked from the laptop's list. A tap opens one.
+/// Ten spots for apps picked from the laptop's list. A tap opens an app; an
+/// empty spot is a dotted placeholder that pins an app right there; a long
+/// press changes or removes an app, leaving the others where they are.
+/// While [editing] (the title bar's pencil), apps show a × to remove them and
+/// a tap swaps them.
 class PinnedPage extends StatefulWidget {
-  const PinnedPage({super.key, required this.session, required this.page, required this.onChanged});
+  const PinnedPage({super.key, required this.session, required this.page, required this.onChanged, this.editing});
   final Session session;
   final DeckPage page;
   final ValueChanged<DeckPage> onChanged;
+  final ValueListenable<bool>? editing;
 
   @override
   State<PinnedPage> createState() => _PinnedPageState();
 }
 
 class _PinnedPageState extends State<PinnedPage> {
+  static final _notEditing = ValueNotifier(false);
+
   @override
   void initState() {
     super.initState();
     if (widget.session.apps.value.isEmpty) widget.session.send(const AppsGet());
   }
 
-  Future<void> edit() async {
-    final pinned = [for (final t in widget.page.tiles) if (t is AppTile) t];
-    final ids = await pickApps(context, widget.session, [for (final t in pinned) t.appId]);
-    if (ids == null || !mounted) return;
-    final names = {for (final t in pinned) t.appId: t.name, for (final a in widget.session.apps.value) a.id: a.name};
-    setState(() => widget.page.tiles = [for (final id in ids) AppTile(id, names[id] ?? '')]);
+  /// The page's ten spots: its tiles, then empties.
+  List<Tile> get _spots => [
+        ...widget.page.tiles.take(DeckGrid.slots),
+        for (var i = widget.page.tiles.length; i < DeckGrid.slots; i++) const EmptyTile(),
+      ];
+
+  void _set(int spot, Tile tile) {
+    final spots = _spots..[spot] = tile;
+    // Saved without the empties at the end; the ones in between hold places.
+    while (spots.isNotEmpty && spots.last is EmptyTile) {
+      spots.removeLast();
+    }
+    setState(() => widget.page.tiles = spots);
     widget.onChanged(widget.page);
   }
 
+  Future<void> _pin(int spot) async {
+    final app = await pickApp(context, widget.session);
+    if (app != null && mounted) _set(spot, AppTile(app.id, app.name));
+  }
+
+  Future<void> _manage(int spot, String name) async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: C.surface,
+      builder: (context) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(title: Text(name, style: const TextStyle(color: C.muted))),
+          ListTile(leading: const Icon(LucideIcons.replace), title: const Text('Change app'), onTap: () => Navigator.pop(context, 'change')),
+          ListTile(leading: const Icon(LucideIcons.trash2, color: C.error), title: const Text('Remove'), onTap: () => Navigator.pop(context, 'remove')),
+        ]),
+      ),
+    );
+    if (!mounted) return;
+    if (action == 'change') await _pin(spot);
+    if (action == 'remove') _set(spot, const EmptyTile());
+  }
+
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-        valueListenable: widget.session.apps,
-        builder: (context, apps, _) {
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([widget.session.apps, widget.editing ?? _notEditing]),
+        builder: (context, _) {
+          final apps = widget.session.apps.value;
+          final editing = (widget.editing ?? _notEditing).value;
           final byId = {for (final a in apps) a.id: a};
+          Widget app(int spot, String appId, String label, Widget icon, {bool known = true, bool dim = false}) => DeckTile(
+                key: ValueKey('$spot:$appId'),
+                icon: icon,
+                label: label,
+                dim: dim,
+                // Editing: a tap swaps the app. Otherwise it opens (if the laptop has it).
+                onTap: editing ? () => _pin(spot) : (known ? () => widget.session.send(Launch(appId)) : null),
+                onLongPress: () => _manage(spot, label),
+                onClose: editing ? () => _set(spot, const EmptyTile()) : null,
+                closeTooltip: 'Remove $label',
+              );
           return DeckGrid(children: [
-            for (final t in widget.page.tiles)
-              if (t is AppTile)
-                switch (byId[t.appId]) {
-                  final app? => DeckTile(
-                      key: ValueKey(t.appId),
-                      icon: LaptopIcon(session: widget.session, iconKey: app.icon),
-                      label: app.name,
-                      onTap: () => widget.session.send(Launch(t.appId)),
-                      onLongPress: edit,
-                    ),
-                  // Not listed yet: show it as pinned; the laptop checks the id.
-                  null when apps.isEmpty => DeckTile(
-                      key: ValueKey(t.appId),
-                      icon: const Icon(LucideIcons.appWindow, size: 32, color: C.muted),
-                      label: t.name,
-                      onTap: () => widget.session.send(Launch(t.appId)),
-                      onLongPress: edit,
-                    ),
-                  null => DeckTile(
-                      key: ValueKey(t.appId),
-                      icon: const Icon(LucideIcons.circleSlash, size: 32, color: C.muted),
-                      label: '${t.name} · not on the laptop',
-                      dim: true,
-                      onLongPress: edit,
-                    ),
-                },
-            // Ten apps fill the page; then a long press on any of them edits.
-            if (widget.page.tiles.length < DeckGrid.slots)
-              DeckTile(
-                icon: const Icon(LucideIcons.pencil, size: 32, color: C.accent),
-                label: widget.page.tiles.isEmpty ? 'Pin apps' : 'Edit',
-                onTap: edit,
-              ),
+            for (final (spot, t) in _spots.indexed)
+              switch (t) {
+                AppTile(:final appId, :final name) => switch (byId[appId]) {
+                    final a? => app(spot, appId, a.name, LaptopIcon(session: widget.session, iconKey: a.icon)),
+                    // Not listed yet: show it as pinned; the laptop checks the id.
+                    null when apps.isEmpty => app(spot, appId, name, const Icon(LucideIcons.appWindow, size: 32, color: C.muted)),
+                    null => app(spot, appId, '$name · not on the laptop', const Icon(LucideIcons.circleSlash, size: 32, color: C.muted), known: false, dim: true),
+                  },
+                _ => EmptyCell(key: ValueKey('$spot:empty'), tooltip: 'Pin an app here', onTap: () => _pin(spot)),
+              },
           ]);
         },
       );

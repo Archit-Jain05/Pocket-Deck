@@ -13,6 +13,7 @@ sealed class Tile {
         'media' => MediaTile(j['op'] as String),
         'volume' => VolumeTile(j['op'] as String),
         'keys' => KeysTile(j['combo'] as String, j['label'] as String),
+        'empty' => const EmptyTile(),
         _ => null,
       };
 }
@@ -23,6 +24,13 @@ class AppTile extends Tile {
   final String appId, name;
   @override
   Map<String, Object?> toJson() => {'kind': 'app', 'appId': appId, 'name': name};
+}
+
+/// A kept-empty spot on a pinned page, so the apps after it stay where they are.
+class EmptyTile extends Tile {
+  const EmptyTile();
+  @override
+  Map<String, Object?> toJson() => {'kind': 'empty'};
 }
 
 /// playpause, next, prev or stop.
@@ -60,10 +68,12 @@ class DeckPage {
   static DeckPage? fromJson(Map<String, Object?> j) {
     final kind = PageKind.values.asNameMap()[j['kind']];
     if (kind == null) return null;
+    final title = j['title'] as String;
     return DeckPage(
       id: j['id'] as String,
       kind: kind,
-      title: j['title'] as String,
+      // The taskbar page was first called "Windows"; a name the user chose stays.
+      title: kind == PageKind.windows && title == 'Windows' ? 'Taskbar' : title,
       tiles: [for (final t in j['tiles'] as List? ?? const []) ?Tile.fromJson(t as Map<String, Object?>)],
     );
   }
@@ -79,7 +89,7 @@ class Layout {
 
   static Layout initial() => Layout([
         DeckPage(id: 'pinned', kind: PageKind.pinned, title: 'Pinned'),
-        DeckPage(id: 'windows', kind: PageKind.windows, title: 'Windows'),
+        DeckPage(id: 'windows', kind: PageKind.windows, title: 'Taskbar'),
         DeckPage(id: 'stats', kind: PageKind.stats, title: 'Game stats'),
       ]);
 

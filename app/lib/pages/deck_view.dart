@@ -31,6 +31,9 @@ class DeckViewState extends State<DeckView> {
   late Layout layout = widget.layout;
   final _switch = GameSwitch();
   var _subscribed = false; // what the laptop was last told
+
+  /// The pinned page's edit mode (the title bar's small pencil); off when you swipe away.
+  final pinnedEditing = ValueNotifier(false);
   int? _gamePid;
 
   Session get session => widget.session;
@@ -80,6 +83,7 @@ class DeckViewState extends State<DeckView> {
 
   void _onPage(int i) {
     page.value = i;
+    pinnedEditing.value = false;
     _switch.userMoved(i);
     _syncStats();
   }
@@ -100,7 +104,7 @@ class DeckViewState extends State<DeckView> {
   }
 
   Widget _page(DeckPage p) => switch (p.kind) {
-        PageKind.pinned => PinnedPage(key: ValueKey(p.id), session: widget.session, page: p, onChanged: (_) => _save()),
+        PageKind.pinned => PinnedPage(key: ValueKey(p.id), session: widget.session, page: p, onChanged: (_) => _save(), editing: pinnedEditing),
         PageKind.windows => WindowsPage(key: ValueKey(p.id), session: widget.session),
         PageKind.stats => StatsPage(key: ValueKey(p.id), session: widget.session),
         PageKind.custom => CustomPage(key: ValueKey(p.id), session: widget.session, page: p, onChanged: (_) => _save()),
@@ -112,6 +116,7 @@ class DeckViewState extends State<DeckView> {
     session.state.removeListener(_onState);
     _controller.dispose();
     page.dispose();
+    pinnedEditing.dispose();
     super.dispose();
   }
 
@@ -122,47 +127,59 @@ class DeckViewState extends State<DeckView> {
       // One slim bar on top (title · page dots · edit), so the tiles get the height.
       child: Column(children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
-          child: Row(children: [
-            Expanded(
-              child: ValueListenableBuilder(
-                valueListenable: page,
-                builder: (context, at, _) => Text(
-                  at < layout.pages.length ? layout.pages[at].title : '',
-                  style: t.titleLarge,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ),
-            Tooltip(
-              message: 'Pages',
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onLongPress: _editPages,
-                child: SizedBox(
-                  height: 40,
-                  child: ValueListenableBuilder(
-                    valueListenable: page,
-                    builder: (context, at, _) => Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
-                      for (var i = 0; i < layout.pages.length; i++)
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          width: i == at ? 16 : 8,
-                          height: 8,
-                          decoration: BoxDecoration(color: i == at ? C.text : C.muted.withValues(alpha: 0.4), borderRadius: BorderRadius.circular(4)),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: ValueListenableBuilder(
+            valueListenable: page,
+            builder: (context, at, _) {
+              final current = at < layout.pages.length ? layout.pages[at] : null;
+              return Row(children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Tooltip(
+                      message: 'Pages',
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onLongPress: _editPages,
+                        child: SizedBox(
+                          height: 40,
+                          child: Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
+                            for (var i = 0; i < layout.pages.length; i++)
+                              AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                width: i == at ? 16 : 8,
+                                height: 8,
+                                decoration: BoxDecoration(color: i == at ? C.text : C.muted.withValues(alpha: 0.4), borderRadius: BorderRadius.circular(4)),
+                              ),
+                          ]),
                         ),
-                    ]),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: IconButton(tooltip: 'Edit pages', style: roundButton(), icon: const Icon(LucideIcons.layoutGrid, size: 20), onPressed: _editPages),
-              ),
-            ),
-          ]),
+                Text(current?.title ?? '', style: t.titleLarge, overflow: TextOverflow.ellipsis),
+                Expanded(
+                  child: Row(mainAxisAlignment: MainAxisAlignment.end, spacing: 8, children: [
+                    if (current?.kind == PageKind.pinned)
+                      ValueListenableBuilder(
+                        valueListenable: pinnedEditing,
+                        builder: (context, editing, _) => IconButton(
+                          tooltip: editing ? 'Done editing' : 'Edit pinned apps',
+                          style: roundButton().copyWith(
+                            fixedSize: const WidgetStatePropertyAll(Size.square(32)),
+                            minimumSize: const WidgetStatePropertyAll(Size.square(32)),
+                          ),
+                          padding: EdgeInsets.zero,
+                          icon: Icon(editing ? LucideIcons.check : LucideIcons.pencil, size: 16, color: editing ? C.accent : C.text),
+                          onPressed: () => pinnedEditing.value = !editing,
+                        ),
+                      ),
+                    IconButton(tooltip: 'Edit pages', style: roundButton(), icon: const Icon(LucideIcons.layoutGrid, size: 20), onPressed: _editPages),
+                  ]),
+                ),
+              ]);
+            },
+          ),
         ),
         Expanded(
           child: PageView(

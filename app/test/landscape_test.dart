@@ -60,35 +60,24 @@ void main() {
       expect((session.sent.single as WindowCmd).hwnd, 12);
     });
 
-    testWidgets('a full pinned page has no Edit tile, and a long press edits', (tester) async {
+    testWidgets('a full pinned page has no placeholders', (tester) async {
       useLandscapePhone(tester);
       final apps = [for (var i = 1; i <= 10; i++) AppItem(id: 'a$i', name: 'App $i', icon: 'i$i')];
       session.apps.value = apps;
       final page = DeckPage(id: 'p', kind: PageKind.pinned, title: 'Pinned', tiles: [for (final a in apps) AppTile(a.id, a.name)]);
       await tester.pumpWidget(host(PinnedPage(session: session, page: page, onChanged: (_) {})));
-      expect(find.text('Edit'), findsNothing);
-      await tester.longPress(find.text('App 1'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('Pin apps ·'), findsOneWidget); // the picker
+      expect(find.byTooltip('Pin an app here'), findsNothing);
+      expect(find.byType(DeckTile), findsNWidgets(10));
     });
 
-    testWidgets('the app picker stops at ten', (tester) async {
+    testWidgets('an empty pinned page is ten placeholders the same size as tiles', (tester) async {
       useLandscapePhone(tester);
-      final apps = [for (var i = 1; i <= 11; i++) AppItem(id: 'a$i', name: 'App $i', icon: 'i$i')];
-      session.apps.value = apps;
-      final page = DeckPage(id: 'p', kind: PageKind.pinned, title: 'Pinned');
-      final changed = <DeckPage>[];
-      await tester.pumpWidget(host(PinnedPage(session: session, page: page, onChanged: changed.add)));
-      await tester.tap(find.text('Pin apps'));
-      await tester.pumpAndSettle();
-      for (var i = 1; i <= 11; i++) {
-        await tester.scrollUntilVisible(find.text('App $i'), 100, scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)));
-        await tester.tap(find.text('App $i'));
-        await tester.pump();
+      await tester.pumpWidget(host(PinnedPage(session: session, page: DeckPage(id: 'p', kind: PageKind.pinned, title: 'Pinned'), onChanged: (_) {})));
+      final cells = [for (final e in find.byTooltip('Pin an app here').evaluate()) tester.getRect(find.byWidget(e.widget))];
+      expect(cells, hasLength(10));
+      for (final r in cells) {
+        expect(r.width, closeTo(cells.first.width, 0.01));
       }
-      await tester.tap(find.text('Done'));
-      await tester.pumpAndSettle();
-      expect(changed.single.tiles, hasLength(10));
     });
 
     testWidgets('a full buttons page hides "Add a button" (the slider counts as two)', (tester) async {

@@ -6,22 +6,20 @@ import '../pages/tile.dart';
 import '../protocol/msg.dart';
 import '../session.dart';
 
-/// Picks apps from the laptop's list, in the order tapped. Null if cancelled.
-Future<List<String>?> pickApps(BuildContext context, Session session, List<String> chosen) => Navigator.of(context).push<List<String>>(
-      MaterialPageRoute(fullscreenDialog: true, builder: (_) => _PickApps(session: session, chosen: chosen)),
+/// Picks one app from the laptop's list. Null if cancelled.
+Future<AppItem?> pickApp(BuildContext context, Session session) => Navigator.of(context).push<AppItem>(
+      MaterialPageRoute(fullscreenDialog: true, builder: (_) => _PickApp(session: session)),
     );
 
-class _PickApps extends StatefulWidget {
-  const _PickApps({required this.session, required this.chosen});
+class _PickApp extends StatefulWidget {
+  const _PickApp({required this.session});
   final Session session;
-  final List<String> chosen;
 
   @override
-  State<_PickApps> createState() => _PickAppsState();
+  State<_PickApp> createState() => _PickAppState();
 }
 
-class _PickAppsState extends State<_PickApps> {
-  late final picked = [...widget.chosen];
+class _PickAppState extends State<_PickApp> {
   var query = '';
 
   @override
@@ -35,49 +33,35 @@ class _PickAppsState extends State<_PickApps> {
         backgroundColor: C.bg,
         appBar: AppBar(
           backgroundColor: C.bg,
-          title: Text('Pin apps · ${picked.length} of ${DeckGrid.slots}'),
-          actions: [TextButton(onPressed: () => Navigator.pop(context, picked), child: const Text('Done'))],
-        ),
-        body: Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: TextField(
-              decoration: const InputDecoration(prefixIcon: Icon(LucideIcons.search), hintText: 'Search the laptop’s apps'),
-              onChanged: (q) => setState(() => query = q.trim().toLowerCase()),
+          title: const Text('Pin an app'),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(56),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: TextField(
+                decoration: const InputDecoration(prefixIcon: Icon(LucideIcons.search), hintText: 'Search the laptop’s apps', isDense: true),
+                onChanged: (q) => setState(() => query = q.trim().toLowerCase()),
+              ),
             ),
           ),
-          Expanded(
-            child: ValueListenableBuilder(
-              valueListenable: widget.session.apps,
-              builder: (context, apps, _) {
-                if (apps.isEmpty) return const EmptyNote('Waiting for the laptop’s apps…');
-                final shown = [for (final a in apps) if (a.name.toLowerCase().contains(query)) a];
-                return ListView.builder(
-                  itemCount: shown.length,
-                  itemBuilder: (context, i) {
-                    final a = shown[i];
-                    final at = picked.indexOf(a.id);
-                    return ListTile(
-                      leading: SizedBox.square(dimension: 40, child: LaptopIcon(session: widget.session, iconKey: a.icon)),
-                      title: Text(a.name),
-                      trailing: at < 0
-                          ? const Icon(LucideIcons.circle, color: C.muted)
-                          : CircleAvatar(radius: 12, backgroundColor: C.accent, child: Text('${at + 1}', style: const TextStyle(color: C.onAccent, fontSize: 12))),
-                      onTap: () {
-                        if (at < 0 && picked.length >= DeckGrid.slots) {
-                          ScaffoldMessenger.of(context)
-                            ..clearSnackBars()
-                            ..showSnackBar(SnackBar(content: Text('A page holds ${DeckGrid.slots} apps. Untick one first.')));
-                          return;
-                        }
-                        setState(() => at < 0 ? picked.add(a.id) : picked.remove(a.id));
-                      },
-                    );
-                  },
+        ),
+        body: ValueListenableBuilder(
+          valueListenable: widget.session.apps,
+          builder: (context, apps, _) {
+            if (apps.isEmpty) return const EmptyNote('Waiting for the laptop’s apps…');
+            final shown = [for (final a in apps) if (a.name.toLowerCase().contains(query)) a];
+            return ListView.builder(
+              itemCount: shown.length,
+              itemBuilder: (context, i) {
+                final a = shown[i];
+                return ListTile(
+                  leading: SizedBox.square(dimension: 40, child: LaptopIcon(session: widget.session, iconKey: a.icon)),
+                  title: Text(a.name),
+                  onTap: () => Navigator.pop(context, a),
                 );
               },
-            ),
-          ),
-        ]),
+            );
+          },
+        ),
       );
 }
