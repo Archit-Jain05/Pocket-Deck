@@ -105,7 +105,7 @@ class _Sheet extends CustomPainter {
       ..lineTo(size.width, size.height * 0.34)
       ..quadraticBezierTo(size.width / 2, size.height * 0.56, 0, size.height * 0.44)
       ..close();
-    canvas.drawPath(gloss, Paint()..shader = down([white.withValues(alpha: 0.14), white.withValues(alpha: 0.03)], const [0, 1]).createShader(Rect.fromLTWH(0, 0, size.width, size.height * 0.5)));
+    canvas.drawPath(gloss, Paint()..shader = down([white.withValues(alpha: 0.08), white.withValues(alpha: 0.015)], const [0, 1]).createShader(Rect.fromLTWH(0, 0, size.width, size.height * 0.5)));
     canvas.restore();
     // The bevel: a bright lip at the top, shadow in the middle, a faint catch at the bottom.
     canvas.drawRRect(
@@ -113,7 +113,7 @@ class _Sheet extends CustomPainter {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.5
-          ..shader = down([white.withValues(alpha: 0.34), white.withValues(alpha: 0.04), white.withValues(alpha: 0), white.withValues(alpha: 0.12)], const [0, 0.3, 0.7, 1]).createShader(rect));
+          ..shader = down([white.withValues(alpha: 0.2), white.withValues(alpha: 0.025), white.withValues(alpha: 0), white.withValues(alpha: 0.07)], const [0, 0.3, 0.7, 1]).createShader(rect));
     // A dark blue border all the way round.
     canvas.drawRRect(
         shape.deflate(0.75),
