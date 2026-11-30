@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketdeck/edit/edit_pages.dart';
@@ -78,30 +79,25 @@ void main() {
     expect(find.text('Discord'), findsOneWidget); // back on the page, pinned
   });
 
-  testWidgets('removing a pinned app leaves its spot empty and the others in place', (tester) async {
+  testWidgets('removing an app (edit mode x) leaves its spot empty and the others in place', (tester) async {
     session.apps.value = [steam, chrome, discord];
     page.tiles = [const AppTile('a1', 'Steam'), const AppTile('a2', 'Google Chrome'), const AppTile('a3', 'Discord')];
-    await tester.pumpWidget(pinned());
-    await tester.longPress(find.text('Google Chrome'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Remove'));
-    await tester.pumpAndSettle();
+    await tester.pumpWidget(host(PinnedPage(session: session, page: page, onChanged: changed.add, editing: ValueNotifier(true))));
+    await tester.tap(find.byTooltip('Remove Google Chrome'));
+    await tester.pump();
     expect(idAt(0), 'a1');
     expect(changed.last.tiles[1], isA<EmptyTile>());
     expect(idAt(2), 'a3');
   });
 
-  testWidgets('changing a pinned app swaps it in the same spot', (tester) async {
-    session.apps.value = [steam, chrome, discord];
-    page.tiles = [const AppTile('a1', 'Steam'), const AppTile('a2', 'Google Chrome')];
+  testWidgets('a long press opens no menu', (tester) async {
+    session.apps.value = [steam];
+    page.tiles = [const AppTile('a1', 'Steam')];
     await tester.pumpWidget(pinned());
     await tester.longPress(find.text('Steam'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Change app'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Discord'));
-    await tester.pumpAndSettle();
-    expect([idAt(0), idAt(1)], ['a3', 'a2']);
+    expect(find.text('Change app'), findsNothing);
+    expect(find.text('Remove'), findsNothing);
   });
 
   testWidgets('in edit mode, an x removes an app and a tap swaps it', (tester) async {
@@ -126,7 +122,8 @@ void main() {
   group('reordering in edit mode', () {
     Future<void> dragOnto(WidgetTester tester, Finder from, Finder to) async {
       final g = await tester.startGesture(tester.getCenter(from));
-      await g.moveBy(const Offset(20, 0)); // past the drag slop
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 100)); // long press, then drag
+      await g.moveBy(const Offset(20, 0));
       await tester.pump();
       await g.moveTo(tester.getCenter(to));
       await tester.pump();

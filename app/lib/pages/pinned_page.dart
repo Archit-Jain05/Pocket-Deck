@@ -10,10 +10,10 @@ import '../session.dart';
 import 'tile.dart';
 
 /// Ten spots for apps picked from the laptop's list. A tap opens an app; an
-/// empty spot is a dotted placeholder that pins an app right there; a long
-/// press changes or removes an app, leaving the others where they are.
-/// While [editing] (the title bar's pencil), apps show a × to remove them and
-/// a tap swaps them.
+/// empty spot is a dotted placeholder that pins an app right there. While
+/// [editing] (the title bar's pencil): × removes an app (its spot stays
+/// empty), a tap changes it, and long-press + drag moves it (onto another
+/// app: they swap).
 class PinnedPage extends StatefulWidget {
   const PinnedPage({super.key, required this.session, required this.page, required this.onChanged, this.editing});
   final Session session;
@@ -65,23 +65,6 @@ class _PinnedPageState extends State<PinnedPage> {
     if (app != null && mounted) _set(spot, AppTile(app.id, app.name));
   }
 
-  Future<void> _manage(int spot, String name) async {
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: C.surface,
-      builder: (context) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(title: Text(name, style: const TextStyle(color: C.muted))),
-          ListTile(leading: const Icon(LucideIcons.replace), title: const Text('Change app'), onTap: () => Navigator.pop(context, 'change')),
-          ListTile(leading: const Icon(LucideIcons.trash2, color: C.error), title: const Text('Remove'), onTap: () => Navigator.pop(context, 'remove')),
-        ]),
-      ),
-    );
-    if (!mounted) return;
-    if (action == 'change') await _pin(spot);
-    if (action == 'remove') _set(spot, const EmptyTile());
-  }
-
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: Listenable.merge([widget.session.apps, widget.editing ?? _notEditing, widget.session.store.showAppLabels]),
@@ -97,7 +80,6 @@ class _PinnedPageState extends State<PinnedPage> {
                 dim: dim,
                 // Editing: a tap swaps the app. Otherwise it opens (if the laptop has it).
                 onTap: editing ? () => _pin(spot) : (known ? () => widget.session.send(Launch(appId)) : null),
-                onLongPress: () => _manage(spot, label),
                 onClose: editing ? () => _set(spot, const EmptyTile()) : null,
                 closeTooltip: 'Remove $label',
                 showLabel: showLabels,
@@ -117,7 +99,7 @@ class _PinnedPageState extends State<PinnedPage> {
                     ),
                     child: dragIcon == null
                         ? cell
-                        : Draggable<int>(
+                        : LongPressDraggable<int>(
                             data: spot,
                             childWhenDragging: Opacity(opacity: 0.3, child: cell),
                             feedback: Material(
