@@ -23,7 +23,7 @@ public sealed class WindowEnumerator(IconCache icons)
         {
             if (!TaskbarFilter.IsTaskbarWindow(Facts(h))) continue;
             var path = ExePath(h, seen);
-            items.Add(new WinItem(Handle(h), Title(h), Path.GetFileName(path), icons.KeyFor(path), h == fg, PInvoke.IsIconic(h)));
+            items.Add(new WinItem(Handle(h), Title(h), Path.GetFileName(path), icons.KeyForWindow(Handle(h), path), h == fg, PInvoke.IsIconic(h)));
         }
         _exeByPid = seen;
         return items;

@@ -12,12 +12,22 @@ public sealed class IconCache
     readonly ConcurrentDictionary<string, string> _paths = new();
     readonly ConcurrentDictionary<string, string> _pngs = new();
 
+    readonly ConcurrentDictionary<long, string?> _appIds = new();
+
     /// First 16 hex of the SHA-1 of the lowercased path. Remembers the path for Png.
     public string KeyFor(string path)
     {
         var key = Convert.ToHexStringLower(SHA1.HashData(Encoding.UTF8.GetBytes(path.ToLowerInvariant())))[..16];
         if (path.Length > 0) _paths.TryAdd(key, path);
         return key;
+    }
+
+    /// A window's icon as the taskbar shows it: its app's icon when it has an
+    /// app ID (Edge/Chrome apps like Pinterest, Store apps), else its exe's.
+    public string KeyForWindow(long hwnd, string exePath)
+    {
+        var appId = _appIds.GetOrAdd(hwnd, h => { try { return ShellIcons.AppId(h); } catch (Exception) { return null; } });
+        return KeyFor(appId is null ? exePath : ShellIcons.SourceFor(appId));
     }
 
     /// Base64 PNG, or null for a key this laptop never listed or a file with no icon.
@@ -30,11 +40,18 @@ public sealed class IconCache
         return png;
     }
 
-    // ponytail: one icon per exe, so every Store app shows ApplicationFrameHost's; per-window icons if that matters.
     static string? Render(string path)
     {
         try
         {
+            if (ShellIcons.IsShellSource(path))
+            {
+                using var shell = ShellIcons.Render(path, 64);
+                if (shell is null) return null;
+                using var ms0 = new MemoryStream();
+                shell.Save(ms0, ImageFormat.Png);
+                return Convert.ToBase64String(ms0.ToArray());
+            }
             var (file, index) = (path, 0);
             try { (file, index) = IconSource(path); }
             catch (Exception) { } // an unreadable shortcut still has its own icon
