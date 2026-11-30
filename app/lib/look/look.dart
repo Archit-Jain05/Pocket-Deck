@@ -27,6 +27,11 @@ class C {
   static const dot = Color(0x1AFFFFFF); // the ground's dot grid
 }
 
+/// A short, crisp vibration for a pressed button, straight from Android's
+/// vibrator (MainActivity.kt), so it's felt even with the phone's system
+/// touch vibration turned off.
+void buzz() => const MethodChannel('deck/buzz').invokeMethod<void>('click').ignore();
+
 /// Tabular figures so numbers line up.
 const tnum = [FontFeature.tabularFigures()];
 
@@ -164,13 +169,13 @@ class KeyPad extends StatelessWidget {
                       child: InkWell(
                         borderRadius: BorderRadius.circular(16),
                         onTap: () {
-                          HapticFeedback.selectionClick();
+                          buzz();
                           onKey(k);
                         },
                         onLongPress: k != '<'
                             ? null
                             : () {
-                                HapticFeedback.mediumImpact();
+                                buzz();
                                 for (var i = 0; i < 6; i++) {
                                   onKey(k);
                                 }

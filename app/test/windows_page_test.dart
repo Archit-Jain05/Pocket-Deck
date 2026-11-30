@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketdeck/pages/windows_page.dart';
 import 'package:pocketdeck/protocol/msg.dart';
@@ -24,6 +25,20 @@ void main() {
     await tester.tap(find.byTooltip('Close Spotify'));
     final cmd = session.sent.single as WindowCmd;
     expect((cmd.hwnd, cmd.op), (42, 'close'));
+  });
+
+  testWidgets('pressing a tile or its x vibrates', (tester) async {
+    final buzzes = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('deck/buzz'), (call) async {
+      buzzes.add(call.method);
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('deck/buzz'), null));
+    session.windows.value = [win(1, 'Chrome')];
+    await tester.pumpWidget(host(WindowsPage(session: session)));
+    await tester.tap(find.text('Chrome'));
+    await tester.tap(find.byTooltip('Close Chrome'));
+    expect(buzzes, ['click', 'click']);
   });
 
   testWidgets('tapping a tile sends toggle for its handle', (tester) async {

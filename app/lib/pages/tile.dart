@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../look/look.dart';
@@ -93,7 +92,7 @@ class DeckTile extends StatelessWidget {
                     onTap: onTap == null
                         ? null
                         : () {
-                            HapticFeedback.selectionClick();
+                            buzz();
                             onTap!();
                           },
                     onLongPress: onLongPress,
@@ -128,7 +127,7 @@ class DeckTile extends StatelessWidget {
                             tooltip: closeTooltip ?? 'Close $label',
                             icon: const Icon(LucideIcons.x, size: 18, color: C.muted),
                             onPressed: () {
-                              HapticFeedback.mediumImpact();
+                              buzz();
                               onClose!();
                             },
                           ),
@@ -184,7 +183,7 @@ class EmptyCell extends StatelessWidget {
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
             onTap: () {
-              HapticFeedback.selectionClick();
+              buzz();
               onTap();
             },
             child: CustomPaint(

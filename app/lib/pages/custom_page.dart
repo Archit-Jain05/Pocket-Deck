@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../edit/add_tile.dart';
@@ -37,7 +36,7 @@ class _CustomPageState extends State<CustomPage> {
   }
 
   Future<void> manage(int i) async {
-    HapticFeedback.mediumImpact();
+    buzz();
     final action = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: C.surface,

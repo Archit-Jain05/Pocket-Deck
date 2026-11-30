@@ -101,6 +101,7 @@ class _PinnedPageState extends State<PinnedPage> {
                         ? cell
                         : LongPressDraggable<int>(
                             data: spot,
+                            onDragStarted: buzz,
                             childWhenDragging: Opacity(opacity: 0.3, child: cell),
                             feedback: Material(
                               type: MaterialType.transparency,

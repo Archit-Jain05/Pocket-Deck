@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../look/look.dart';
@@ -43,7 +42,7 @@ class _WindowsPageState extends State<WindowsPage> {
       key: ValueKey(w.hwnd),
       data: w,
       onDragStarted: () {
-        HapticFeedback.mediumImpact();
+        buzz();
         setState(() => _dragging = w);
       },
       onDragEnd: (_) => _drop(),

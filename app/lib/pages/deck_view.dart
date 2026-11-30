@@ -171,10 +171,16 @@ class DeckViewState extends State<DeckView> {
                           ),
                           padding: EdgeInsets.zero,
                           icon: Icon(editing ? LucideIcons.check : LucideIcons.pencil, size: 16, color: editing ? C.accent : C.text),
-                          onPressed: () => pinnedEditing.value = !editing,
+                          onPressed: () {
+                            buzz();
+                            pinnedEditing.value = !editing;
+                          },
                         ),
                       ),
-                    IconButton(tooltip: 'Edit pages', style: roundButton(), icon: const Icon(LucideIcons.layoutGrid, size: 20), onPressed: _editPages),
+                    IconButton(tooltip: 'Edit pages', style: roundButton(), icon: const Icon(LucideIcons.layoutGrid, size: 20), onPressed: () {
+                      buzz();
+                      _editPages();
+                    }),
                   ]),
                 ),
               ]);
