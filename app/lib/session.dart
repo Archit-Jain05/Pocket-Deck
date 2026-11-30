@@ -94,6 +94,7 @@ class Session {
   final windows = ValueNotifier<List<WinItem>>(const []);
   final apps = ValueNotifier<List<AppItem>>(const []);
   final stats = ValueNotifier<Stats?>(null);
+  final system = ValueNotifier<SystemStats?>(null);
   final game = ValueNotifier<Game?>(null);
   final volume = ValueNotifier<VolumeState?>(null);
 
@@ -172,6 +173,8 @@ class Session {
         game.value = m;
       case Stats():
         stats.value = m;
+      case SystemStats():
+        system.value = m;
       default:
         break;
     }

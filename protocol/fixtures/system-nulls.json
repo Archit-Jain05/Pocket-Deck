@@ -1,0 +1,1 @@
+{"t":"system","cores":[],"cpuClock":null,"commitUsed":null,"commitLimit":null,"pageFile":null,"gpuAsleep":true,"gpuClock":null,"gpuMemClock":null,"gpuMemUsed":null,"gpuMemTotal":null,"gpuPower":null,"gpuPowerLimit":null,"disks":[{"name":"D:","used":1,"total":2,"read":null,"write":null}],"nets":[],"temps":[],"fans":[],"battery":null,"frameMsMax":null}

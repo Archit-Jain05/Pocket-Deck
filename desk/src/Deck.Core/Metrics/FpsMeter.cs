@@ -29,4 +29,10 @@ public sealed class FpsMeter(TimeProvider clock)
             return _frames.Count / (_sum / 1000);
         }
     }
+
+    /// The slowest frame of that second in ms, null whenever FPS is.
+    public double? WorstMs()
+    {
+        lock (_gate) return Fps() is null ? null : _frames.Max();
+    }
 }
