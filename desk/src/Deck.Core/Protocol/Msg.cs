@@ -22,6 +22,8 @@ namespace Deck.Core;
 [JsonDerivedType(typeof(Game), "game")]
 [JsonDerivedType(typeof(Stats), "stats")]
 [JsonDerivedType(typeof(Error), "error")]
+[JsonDerivedType(typeof(MediaState), "media_state")]
+[JsonDerivedType(typeof(MediaSeek), "media_seek")]
 public abstract record Msg;
 
 // Phone → laptop
@@ -35,6 +37,7 @@ public sealed record VolumeCmd(string Op, double? Level = null) : Msg; // up | d
 public sealed record IconGet(string Key) : Msg;
 public sealed record AppsGet : Msg;
 public sealed record StatsSub(bool On) : Msg;
+public sealed record MediaSeek(double Position) : Msg;              // seconds
 
 // Laptop → phone
 public sealed record Welcome(int V, string Laptop, string Token) : Msg;
@@ -46,6 +49,7 @@ public sealed record VolumeState(double Level, bool Muted) : Msg;
 public sealed record Game(string State, string Name, int Pid) : Msg;  // started | ended
 public sealed record Stats(double Cpu, double? Gpu, double? CpuTemp, double? GpuTemp, long RamUsed, long RamTotal, double Down, double Up, double? Fps) : Msg;
 public sealed record Error(string Message) : Msg;
+public sealed record MediaState(string State, string Title, string Artist, string App, double Position, double Duration, bool CanSeek, string? Art = null) : Msg; // playing | paused | stopped
 
 public sealed record WinItem(long Hwnd, string Title, string Exe, string Icon, bool Active, bool Minimised);
 public sealed record AppItem(string Id, string Name, string Icon);

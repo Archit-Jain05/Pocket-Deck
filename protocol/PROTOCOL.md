@@ -22,6 +22,7 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 | `icon_get` | `key` string | Ask for an icon by key. |
 | `apps_get` | — | Ask for the app list. |
 | `stats_sub` | `on` bool | Start or stop `stats` messages. |
+| `media_seek` | `position` seconds | Move the current media session to that point, if its app allows it. |
 
 ## Laptop → phone
 
@@ -36,6 +37,7 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 | `game` | `state` `started` \| `ended`, `name` string, `pid` int | A game started or ended. |
 | `stats` | `cpu` %, `gpu` %?, `cpuTemp` °C?, `gpuTemp` °C?, `ramUsed` bytes, `ramTotal` bytes, `down` B/s, `up` B/s, `fps`? | Every second while subscribed. |
 | `error` | `message` string | Something the phone asked for failed. Shown to the user. |
+| `media_state` | `state` `playing` / `paused` / `stopped`, `title`, `artist`, `app` strings, `position` s, `duration` s (0: unknown), `canSeek` bool, `art` string? | Windows' current media session. Sent on pairing and whenever it changes. `art` is a key for `icon_get`; the picture is at most 384 px a side, so the reply fits in a line. |
 
 **WinItem:** `hwnd` int, `title` string, `exe` string (file name), `icon` string (icon key), `active` bool, `minimised` bool.
 
