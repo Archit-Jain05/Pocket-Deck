@@ -157,7 +157,7 @@ class StatsSub extends Msg {
   Map<String, Object?> get fields => {'on': on};
 }
 
-/// The trackpad. [op] is move, scroll, left, right, down or up.
+/// The trackpad. [op] is move, scroll, zoom, left, right, down or up.
 class MouseCmd extends Msg {
   const MouseCmd({required this.op, this.dx = 0, this.dy = 0});
   final String op;
