@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Drawing.Drawing2D;
 using System.Reflection;
 using Deck.Core;
 using Icon = System.Drawing.Icon;
@@ -62,25 +61,16 @@ public sealed class TrayContext : ApplicationContext
         _openedAgainWait = ThreadPool.RegisterWaitForSingleObject(openedAgain, (_, _) => ui.Post(_ =>
         {
             using var owner = new Form { TopMost = true, ShowInTaskbar = false };
-            MessageBox.Show(owner, "PocketDeck is already running. It has no window: it's the blue four-tile icon in the tray (maybe behind the ^ arrow). Click it to pair a device or quit.",
+            MessageBox.Show(owner, "PocketDeck is already running. It has no window: it's the four-key PocketDeck icon in the tray (maybe behind the ^ arrow). Click it to pair a device or quit.",
                 "PocketDeck", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }, null), null, Timeout.Infinite, executeOnlyOnce: false);
     }
 
-    /// A blue rounded square with four white tiles: a deck.
+    /// The PocketDeck mark (desk.ico, the phone app's icon too), at the tray's size for this screen.
     static Icon DeckIcon()
     {
-        using var bmp = new Bitmap(32, 32);
-        using (var g = Graphics.FromImage(bmp))
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            using var blue = new SolidBrush(Color.FromArgb(0x2F, 0x95, 0xFF));
-            g.FillRoundedRectangle(blue, new Rectangle(1, 1, 30, 30), new Size(10, 10));
-            for (var x = 0; x < 2; x++)
-                for (var y = 0; y < 2; y++)
-                    g.FillRoundedRectangle(Brushes.White, new Rectangle(7 + x * 10, 7 + y * 10, 8, 8), new Size(3, 3));
-        }
-        return Icon.FromHandle(bmp.GetHicon());
+        using var ico = typeof(TrayContext).Assembly.GetManifestResourceStream("Desk.desk.ico")!;
+        return new Icon(ico, SystemInformation.SmallIconSize);
     }
 
     protected override void ExitThreadCore()

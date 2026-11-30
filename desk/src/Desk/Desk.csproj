@@ -7,6 +7,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Desk</RootNamespace>
+    <ApplicationIcon>desk.ico</ApplicationIcon>
     <!-- Real pixel coordinates on every screen, so snapping lands right at 125%/150% scaling. -->
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <!-- A background tray app: no background GC thread, no ICU culture data (all text handling is ordinal/invariant). -->
@@ -15,6 +16,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="desk.ico" />
     <ProjectReference Include="..\Deck.Core\Deck.Core.csproj" />
     <ProjectReference Include="..\Deck.Windows\Deck.Windows.csproj" />
   </ItemGroup>
