@@ -31,6 +31,7 @@ sealed class Msg {
         'volume' => VolumeCmd(op: j['op'] as String, level: _dn(j['level'])),
         'icon_get' => IconGet(j['key'] as String),
         'apps_get' => const AppsGet(),
+        'mouse' => MouseCmd(op: j['op'] as String, dx: j['dx'] as int? ?? 0, dy: j['dy'] as int? ?? 0),
         'stats_sub' => StatsSub(j['on'] as bool),
         'welcome' => Welcome(v: j['v'] as int, laptop: j['laptop'] as String, token: j['token'] as String),
         'denied' => Denied(j['reason'] as String),
@@ -154,6 +155,17 @@ class StatsSub extends Msg {
   String get t => 'stats_sub';
   @override
   Map<String, Object?> get fields => {'on': on};
+}
+
+/// The trackpad. [op] is move, scroll, left, right, down or up.
+class MouseCmd extends Msg {
+  const MouseCmd({required this.op, this.dx = 0, this.dy = 0});
+  final String op;
+  final int dx, dy;
+  @override
+  String get t => 'mouse';
+  @override
+  Map<String, Object?> get fields => {'op': op, 'dx': dx, 'dy': dy};
 }
 
 // Laptop → phone

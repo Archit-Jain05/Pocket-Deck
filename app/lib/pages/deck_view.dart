@@ -12,6 +12,7 @@ import '../session.dart';
 import 'custom_page.dart';
 import 'pinned_page.dart';
 import 'stats_page.dart';
+import 'trackpad.dart';
 import 'windows_page.dart';
 
 /// The deck: the layout's pages to swipe between, a title bar, and dots
@@ -177,6 +178,15 @@ class DeckViewState extends State<DeckView> {
                           },
                         ),
                       ),
+                    IconButton(
+                      tooltip: 'Trackpad',
+                      style: roundButton(),
+                      icon: const Icon(LucideIcons.mouse, size: 20),
+                      onPressed: () {
+                        buzz();
+                        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TrackpadScreen(session: session)));
+                      },
+                    ),
                     IconButton(tooltip: 'Edit pages', style: roundButton(), icon: const Icon(LucideIcons.layoutGrid, size: 20), onPressed: () {
                       buzz();
                       _editPages();
