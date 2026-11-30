@@ -65,7 +65,7 @@ public sealed class MetricsSampler : IDisposable
         long rx = 0, tx = 0;
         foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
         {
-            if (nic.OperationalStatus != OperationalStatus.Up || nic.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) continue;
+            if (nic.OperationalStatus != OperationalStatus.Up || nic.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel || !AdapterRules.IsAdapter(nic.Name)) continue;
             var s = nic.GetIPStatistics();
             rx += s.BytesReceived;
             tx += s.BytesSent;
