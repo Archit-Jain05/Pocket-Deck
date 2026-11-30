@@ -22,3 +22,5 @@ MonitorFromWindow
 GetMonitorInfo
 PostMessage
 WM_CLOSE
+IsZoomed
+SetWindowPos
