@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 /// OLED burn-in care for a screen that stays on: everything shifts by up to
 /// 2 px in a slow circle once a minute, and after two minutes without a
-/// touch a dark veil comes down. The touch that lifts the veil does nothing
+/// touch a 50% dark veil comes down. The touch that lifts it does nothing
 /// else. While [keepBright] is true (a game is on) it never dims.
 class BurnInGuard extends StatefulWidget {
   const BurnInGuard({
@@ -85,7 +85,7 @@ class _BurnInGuardState extends State<BurnInGuard> {
               behavior: HitTestBehavior.opaque,
               onTapDown: (_) => _wake(),
               onPanDown: (_) => _wake(),
-              child: const ColoredBox(color: Color(0xD9000000)), // 85% black: OLED pixels nearly off
+              child: const ColoredBox(color: Color(0x80000000)), // 50% black: dimmer pixels wear slower, the deck stays visible
             ),
         ]),
       );
