@@ -32,8 +32,11 @@ public sealed class Handler(WindowEnumerator windows, WindowCommands windowComma
                     await from.SendAsync(new Error("That app isn't on the laptop's list any more."));
                     break;
                 }
-                try { Launcher.Start(app); }
-                catch (Exception) { await from.SendAsync(new Error($"Couldn't start {app.Name}.")); }
+                var maximise = LaunchMatch.ShouldMaximise(app.Path);
+                var before = windows.List().Select(w => w.Hwnd).ToHashSet();
+                try { Launcher.Start(app, maximise); }
+                catch (Exception) { await from.SendAsync(new Error($"Couldn't start {app.Name}.")); break; }
+                if (maximise) _ = MaximiseWhenItOpensAsync(app, before);
                 break;
 
             case WindowCmd w:
@@ -68,6 +71,32 @@ public sealed class Handler(WindowEnumerator windows, WindowCommands windowComma
                 try { volume.Apply(v.Op, v.Level); } // the Changed event tells every phone
                 catch (ArgumentException) { await from.SendAsync(new Error("That volume action isn't supported.")); }
                 break;
+        }
+    }
+
+    /// Pinned apps open maximised. Many do on their own (they were asked);
+    /// for those that restore their own size, or Store apps, this watches for
+    /// the app's new window for up to 10 s and maximises it.
+    async Task MaximiseWhenItOpensAsync(AppEntry app, HashSet<long> before)
+    {
+        try
+        {
+            var (exe, appId) = Launcher.Identity(app);
+            for (var tick = 1; tick <= 40; tick++)
+            {
+                await Task.Delay(250);
+                var list = windows.List();
+                var fresh = list.Where(w => !before.Contains(w.Hwnd)).ToList();
+                // Guessing waits out splash screens (3 s), or just 1 s when there's nothing to wait for.
+                var guessAfter = exe is null && appId is null ? 4 : 12;
+                if (LaunchMatch.Pick(exe, appId, fresh, icons.AppIdOf, mayGuess: tick >= guessAfter) is not { } window) continue;
+                windowCommands.Apply(window.Hwnd, "maximise", list);
+                return;
+            }
+        }
+        catch (Exception)
+        {
+            // the app or its window went away: nothing to maximise
         }
     }
 
