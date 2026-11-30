@@ -7,7 +7,7 @@ using WindowsMsg = Deck.Core.Windows;
 namespace Desk;
 
 /// Commands from paired devices.
-public sealed class Handler(WindowEnumerator windows, WindowCommands windowCommands, IconCache icons, StartMenuScanner startMenu, Volume? volume) : ICommandHandler
+public sealed class Handler(WindowEnumerator windows, WindowCommands windowCommands, IconCache icons, StartMenuScanner startMenu, Volume? volume, Mouse mouse) : ICommandHandler
 {
     /// The window list as last sent to the phones. Commands may only name these.
     public volatile IReadOnlyList<WinItem> LastWindows = [];
@@ -49,6 +49,10 @@ public sealed class Handler(WindowEnumerator windows, WindowCommands windowComma
 
             case IconGet g when icons.Png(g.Key) is { } png:
                 await from.SendAsync(new IconMsg(g.Key, png));
+                break;
+
+            case MouseCmd mc:
+                if (MouseRule.Check(mc) is { } move) mouse.Apply(move);
                 break;
 
             case KeysMsg k:
