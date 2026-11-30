@@ -22,6 +22,8 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 | `icon_get` | `key` string | Ask for an icon by key. |
 | `apps_get` | — | Ask for the app list. |
 | `stats_sub` | `on` bool | Start or stop `stats` messages. |
+| `commands_get` | — | Ask for the laptop's commands. |
+| `workflow` | `steps` Step[] (1 to 16) | Run the steps in order. If any step isn't allowed, none run. One workflow runs at a time. |
 
 ## Laptop → phone
 
@@ -36,10 +38,15 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 | `game` | `state` `started` \| `ended`, `name` string, `pid` int | A game started or ended. |
 | `stats` | `cpu` %, `gpu` %?, `cpuTemp` °C?, `gpuTemp` °C?, `ramUsed` bytes, `ramTotal` bytes, `down` B/s, `up` B/s, `fps`? | Every second while subscribed. |
 | `error` | `message` string | Something the phone asked for failed. Shown to the user. |
+| `commands` | `items` CommandItem[] | Reply to `commands_get`. |
 
 **WinItem:** `hwnd` int, `title` string, `exe` string (file name), `icon` string (icon key), `active` bool, `minimised` bool.
 
 **AppItem:** `id` string, `name` string, `icon` string (icon key).
+
+**CommandItem:** `id` string, `name` string. A command's path and arguments are defined in Desk's `settings.json` and never cross the link.
+
+**Step:** `kind` string, `value` string, `snap` string? (left out when unused). By `kind`: `app` (`value`: an id from `apps`; `snap`: `left` `right` `top` `bottom` `top-left` `top-right` `bottom-left` `bottom-right` `left-third` `center-third` `right-third` `left-two-thirds` `right-two-thirds` `centre` `maximise`, otherwise it opens like a `launch`), `keys` (`value`: a combo, as in `keys`), `media` (an op, as in `media`), `command` (an id from `commands`). The phone never sends a path or a command line.
 
 ## Fixtures
 
