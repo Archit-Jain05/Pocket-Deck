@@ -35,3 +35,11 @@ The Windows quick settings from the phone: Wi-Fi on/off (and networks), Bluetoot
 When media plays on the laptop, the phone switches to a now-playing page: artwork, title and artist, progress, play/pause, next/previous, seek and volume. When playback stops, it goes back, like the game switch.
 
 **Notes:** Windows' Global System Media Transport Controls (`GlobalSystemMediaTransportControlsSessionManager`) give the current session, its metadata, its thumbnail and its controls, for Spotify, browsers, VLC and so on. A new `media_state` message would carry it. The switch logic can reuse `GameSwitch` (game first, if both are on).
+
+## 5. Claude Code screen
+
+Its own page for:
+- **Quick launch:** start a Claude Code session on the laptop with one tap (for example one tile per project folder).
+- **cswap switching:** see the Claude accounts and switch the active one.
+
+**Notes:** the same rule as workflows applies: the phone sends no path or command. Project folders are listed on the laptop (Desk's settings) and the phone picks one by id. Switching names an account from `cswap list`. Sessions start unelevated. The AI usage screen already reads `cswap list --json`.
