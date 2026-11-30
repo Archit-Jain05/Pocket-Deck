@@ -4,6 +4,8 @@
     <!-- Bluetooth to a laptop already paired in Android settings. -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- A short buzz when a button is pressed, even with system touch vibration off. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <application
         android:label="PocketDeck"
         android:name="${applicationName}"
