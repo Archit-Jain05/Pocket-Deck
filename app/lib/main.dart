@@ -47,23 +47,30 @@ class PocketDeckState extends State<PocketDeck> {
   final deck = GlobalKey<DeckViewState>();
   Session get session => widget.session;
 
-  /// The screen must stay as it is: a game is on, or it's locked bright.
+  /// The screen must stay as it is: a game is on, it's locked bright, or the
+  /// full screen lyrics are following a song.
   final keepBright = ValueNotifier(false);
 
-  void _onKeepBright() => keepBright.value = session.game.value?.state == 'started' || session.store.stayBright.value;
+  void _onKeepBright() => keepBright.value = session.game.value?.state == 'started' ||
+      session.store.stayBright.value ||
+      (session.lyricsOnScreen.value && session.media.value?.state == 'playing');
+
+  List<Listenable> get _brightReasons => [session.game, session.store.stayBright, session.lyricsOnScreen, session.media];
 
   @override
   void initState() {
     super.initState();
-    session.game.addListener(_onKeepBright);
-    session.store.stayBright.addListener(_onKeepBright);
+    for (final reason in _brightReasons) {
+      reason.addListener(_onKeepBright);
+    }
     _onKeepBright();
   }
 
   @override
   void dispose() {
-    session.game.removeListener(_onKeepBright);
-    session.store.stayBright.removeListener(_onKeepBright);
+    for (final reason in _brightReasons) {
+      reason.removeListener(_onKeepBright);
+    }
     keepBright.dispose();
     super.dispose();
   }

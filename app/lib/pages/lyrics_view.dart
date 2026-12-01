@@ -120,7 +120,7 @@ class _LyricsViewState extends State<LyricsView> {
     final still = MediaQuery.disableAnimationsOf(context);
     final over = still ? Duration.zero : const Duration(milliseconds: 550);
     // Three rows of the sung line always fit.
-    final size = (height / 5.5).clamp(20.0, 52.0);
+    final size = (height / 5.5).clamp(20.0, 72.0);
     if (_keys.length != words.lines.length) _keys = [for (final _ in words.lines) GlobalKey()];
     final at = _line;
     final half = height / 2;
@@ -175,4 +175,59 @@ class _LyricsViewState extends State<LyricsView> {
       ),
     );
   }
+}
+
+/// The cover, hugely enlarged and darkened, as the light behind the lyrics.
+class LyricsBackdrop extends StatefulWidget {
+  const LyricsBackdrop({super.key, required this.session, required this.art});
+  final Session session;
+  final String art;
+
+  @override
+  State<LyricsBackdrop> createState() => _LyricsBackdropState();
+}
+
+class _LyricsBackdropState extends State<LyricsBackdrop> {
+  late final _bytes = widget.session.icon(widget.art);
+
+  /// [child], clear at the first and last [stops] between [from] and [to].
+  Widget _fade(Alignment from, Alignment to, List<double> stops, Widget child) => ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (r) => LinearGradient(
+          begin: from,
+          end: to,
+          // the last stop pair is opaque when it sits at the very end
+          colors: [const Color(0x00000000), const Color(0xFF000000), const Color(0xFF000000), Color(stops[2] == 1 ? 0xFF000000 : 0x00000000)],
+          stops: stops,
+        ).createShader(r),
+        child: child,
+      );
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        key: const ValueKey('backdrop'),
+        child: RepaintBoundary(
+          child: FutureBuilder(
+            future: _bytes,
+            builder: (context, snap) => snap.data == null
+                ? const SizedBox.shrink()
+                // fading to nothing at the sides and the top, so it has no edges
+                : _fade(
+                    Alignment.centerLeft,
+                    Alignment.centerRight,
+                    const [0, 0.16, 0.84, 1],
+                    _fade(
+                      Alignment.topCenter,
+                      Alignment.bottomCenter,
+                      const [0, 0.35, 1, 1],
+                      Stack(fit: StackFit.expand, children: [
+                        // A dozen pixels stretched over the screen is a soft blur, at no cost.
+                        Image.memory(snap.data!, cacheWidth: 12, fit: BoxFit.cover, filterQuality: FilterQuality.medium, gaplessPlayback: true),
+                        const ColoredBox(color: Color(0xBF000000)), // dark enough to read on
+                      ]),
+                    ),
+                  ),
+          ),
+        ),
+      );
 }

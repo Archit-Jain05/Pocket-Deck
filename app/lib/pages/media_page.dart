@@ -11,6 +11,7 @@ import '../session.dart';
 import '../weather.dart' show Fetch, httpFetch;
 import 'cdj_button.dart';
 import 'custom_page.dart';
+import 'lyrics_screen.dart';
 import 'lyrics_view.dart';
 import 'tile.dart';
 import 'turntable.dart';
@@ -23,6 +24,12 @@ class MediaPage extends StatelessWidget {
   const MediaPage({super.key, required this.session, this.fetch = httpFetch});
   final Session session;
   final Fetch fetch; // for the lyrics
+
+  /// A small round button beside the transport.
+  Widget _small(String tooltip, IconData icon, Color colour, VoidCallback onPressed) => SizedBox.square(
+        dimension: 40,
+        child: IconButton(tooltip: tooltip, style: roundButton(), padding: EdgeInsets.zero, icon: Icon(icon, size: 18, color: colour), onPressed: onPressed),
+      );
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -38,7 +45,7 @@ class MediaPage extends StatelessWidget {
           return ValueListenableBuilder(
             valueListenable: session.store.showLyrics,
             builder: (context, words, _) => Stack(fit: StackFit.expand, children: [
-              if (words && m.art != null) _Backdrop(key: ValueKey(m.art), session: session, art: m.art!),
+              if (words && m.art != null) LyricsBackdrop(key: ValueKey(m.art), session: session, art: m.art!),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                 child: LayoutBuilder(builder: (context, box) {
@@ -49,59 +56,53 @@ class MediaPage extends StatelessWidget {
                     SizedBox.square(dimension: side, child: Turntable(session: session, media: m)),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        // The track, or its words, with the small button that swaps them.
+                        // The track, or its words.
                         Expanded(
-                          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            const SizedBox(width: 40), // balances the button, so the words stay centred
-                            Expanded(
-                              child: SizedBox.expand(
-                                child: words
-                                    ? LyricsView(session: session, media: m, fetch: fetch)
-                                    : Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                                        // The title gives way first on a short screen.
-                                        Flexible(child: Text(m.title, style: t.headlineSmall, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis)),
-                                        Text(m.artist, style: t.titleMedium!.copyWith(color: C.muted), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
-                                      ]),
-                              ),
-                            ),
-                            SizedBox.square(
-                              dimension: 40,
-                              child: IconButton(
-                                tooltip: words ? 'Hide lyrics' : 'Show lyrics',
-                                style: roundButton(),
-                                padding: EdgeInsets.zero,
-                                icon: Icon(LucideIcons.micVocal, size: 18, color: words ? C.accent : C.muted),
-                                onPressed: () {
-                                  session.store.showLyrics.value = !words;
-                                  session.store.save();
-                                },
-                              ),
-                            ),
-                          ]),
+                          child: words
+                              ? LyricsView(session: session, media: m, fetch: fetch)
+                              : Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                                  // The title gives way first on a short screen.
+                                  Flexible(child: Text(m.title, style: t.headlineSmall, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis)),
+                                  Text(m.artist, style: t.titleMedium!.copyWith(color: C.muted), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                ]),
                         ),
                         const SizedBox(height: 8),
                         MediaProgress(session: session),
                         SizedBox(height: words ? 8 : 24),
                         SizedBox(
                           height: play,
-                          child: Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 16, children: [
-                            skip('Previous', LucideIcons.skipBack, 'prev', play * 0.72),
-                            SizedBox.square(
-                              dimension: play,
-                              child: CdjButton(
-                                label: playing ? 'Pause' : 'Play',
-                                colour: CdjButton.green,
-                                blink: !playing,
-                                onTap: () => session.send(const Media('playpause')),
-                                // both symbols, as printed on the deck
-                                child: const FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(LucideIcons.play), Icon(LucideIcons.pause)]),
+                          // scaled down together where the column is narrow
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: SizedBox(
+                              height: play,
+                              child: Row(mainAxisSize: MainAxisSize.min, spacing: 16, children: [
+                                skip('Previous', LucideIcons.skipBack, 'prev', play * 0.72),
+                                SizedBox.square(
+                                  dimension: play,
+                                  child: CdjButton(
+                                    label: playing ? 'Pause' : 'Play',
+                                    colour: CdjButton.green,
+                                    blink: !playing,
+                                    onTap: () => session.send(const Media('playpause')),
+                                    // both symbols, as printed on the deck
+                                    child: const FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(LucideIcons.play), Icon(LucideIcons.pause)]),
+                                    ),
+                                  ),
                                 ),
-                              ),
+                                skip('Next', LucideIcons.skipForward, 'next', play * 0.72),
+                                _small(words ? 'Hide lyrics' : 'Show lyrics', LucideIcons.micVocal, words ? C.accent : C.muted, () {
+                                  session.store.showLyrics.value = !words;
+                                  session.store.save();
+                                }),
+                                _small('Full screen lyrics', LucideIcons.maximize2, C.muted, () {
+                                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LyricsScreen(session: session, fetch: fetch)));
+                                }),
+                              ]),
                             ),
-                            skip('Next', LucideIcons.skipForward, 'next', play * 0.72),
-                          ]),
+                          ),
                         ),
                       ]),
                     ),
@@ -112,61 +113,6 @@ class MediaPage extends StatelessWidget {
             ]),
           );
         },
-      );
-}
-
-/// The cover, hugely enlarged and darkened, as the light behind the lyrics.
-class _Backdrop extends StatefulWidget {
-  const _Backdrop({super.key, required this.session, required this.art});
-  final Session session;
-  final String art;
-
-  @override
-  State<_Backdrop> createState() => _BackdropState();
-}
-
-class _BackdropState extends State<_Backdrop> {
-  late final _bytes = widget.session.icon(widget.art);
-
-  /// [child], clear at the first and last [stops] between [from] and [to].
-  Widget _fade(Alignment from, Alignment to, List<double> stops, Widget child) => ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: (r) => LinearGradient(
-          begin: from,
-          end: to,
-          // the last stop pair is opaque when it sits at the very end
-          colors: [const Color(0x00000000), const Color(0xFF000000), const Color(0xFF000000), Color(stops[2] == 1 ? 0xFF000000 : 0x00000000)],
-          stops: stops,
-        ).createShader(r),
-        child: child,
-      );
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-        key: const ValueKey('backdrop'),
-        child: RepaintBoundary(
-          child: FutureBuilder(
-            future: _bytes,
-            builder: (context, snap) => snap.data == null
-                ? const SizedBox.shrink()
-                // fading to nothing at the sides and the top, so it has no edges
-                : _fade(
-                    Alignment.centerLeft,
-                    Alignment.centerRight,
-                    const [0, 0.16, 0.84, 1],
-                    _fade(
-                      Alignment.topCenter,
-                      Alignment.bottomCenter,
-                      const [0, 0.35, 1, 1],
-                      Stack(fit: StackFit.expand, children: [
-                        // A dozen pixels stretched over the screen is a soft blur, at no cost.
-                        Image.memory(snap.data!, cacheWidth: 12, fit: BoxFit.cover, filterQuality: FilterQuality.medium, gaplessPlayback: true),
-                        const ColoredBox(color: Color(0xBF000000)), // dark enough to read on
-                      ]),
-                    ),
-                  ),
-          ),
-        ),
       );
 }
 

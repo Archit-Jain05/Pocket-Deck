@@ -128,6 +128,9 @@ class Session {
   /// Lyrics found this run, by "title\nartist".
   final lyrics = <String, Lyrics>{};
 
+  /// The full screen lyrics are up.
+  final lyricsOnScreen = ValueNotifier(false);
+
   /// How long ago [media] arrived, to move its position on.
   final mediaAge = Stopwatch()..start();
 
