@@ -20,7 +20,7 @@ void main() {
     useLandscapePhone(tester);
     session = FakeSession()
       ..state.value = LinkState.connected
-      ..store.sidebarOpen.value = true;
+      ..store.pagesOpen.value = true;
     await tester.pumpWidget(PocketDeck(session: session));
   }
 

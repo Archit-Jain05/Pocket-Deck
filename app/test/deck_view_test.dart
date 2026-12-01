@@ -115,26 +115,27 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the side bar of page icons is hidden until asked for, and the choice is kept', (tester) async {
+  testWidgets('the page icons are folded away until asked for, and the choice is kept', (tester) async {
     useLandscapePhone(tester);
     final session = FakeSession();
     await tester.pumpWidget(host(DeckView(session: session, layout: Layout.initial())));
     expect(find.byTooltip('Go to Taskbar'), findsNothing);
-    final wide = tester.getRect(find.byType(PageView));
+    final pages = tester.getRect(find.byType(PageView));
     await showPages(tester);
-    expect(session.store.sidebarOpen.value, isTrue);
-    // Beside the pages, not over them; the title stays put in the middle.
-    expect(tester.getRect(find.byTooltip('Go to Taskbar')).right, lessThanOrEqualTo(tester.getRect(find.byType(PageView)).left));
-    expect(tester.getRect(find.byType(PageView)).width, lessThan(wide.width));
+    expect(session.store.pagesOpen.value, isTrue);
+    // In the title bar, left of the title: the pages keep their room.
+    final icon = tester.getRect(find.byTooltip('Go to Taskbar'));
+    expect(icon.bottom, lessThanOrEqualTo(pages.top));
+    expect(icon.right, lessThanOrEqualTo(tester.getRect(find.text('Pinned')).left));
+    expect(tester.getRect(find.byType(PageView)), pages);
     expect(tester.getCenter(find.text('Pinned')).dx, closeTo(tester.getRect(find.byType(DeckView)).center.dx, 1));
     await tester.tap(find.byTooltip('Hide pages'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Go to Taskbar'), findsNothing);
-    expect(session.store.sidebarOpen.value, isFalse);
-    expect(tester.getRect(find.byType(PageView)), wide);
+    expect(session.store.pagesOpen.value, isFalse);
   });
 
-  testWidgets('an icon per page in the side bar jumps straight to it', (tester) async {
+  testWidgets('an icon per page jumps straight to it', (tester) async {
     useLandscapePhone(tester);
     await tester.pumpWidget(host(DeckView(session: FakeSession(), layout: Layout.initial())));
     await showPages(tester);
@@ -150,7 +151,7 @@ void main() {
 
   testWidgets('picking a page by its icon counts as moving: a game ending leaves you there', (tester) async {
     useLandscapePhone(tester);
-    final session = FakeSession()..store.sidebarOpen.value = true;
+    final session = FakeSession()..store.pagesOpen.value = true;
     await tester.pumpWidget(host(DeckView(session: session, layout: Layout.initial())));
     session.game.value = const Game(state: 'started', name: 'Doom', pid: 9);
     await tester.pumpAndSettle();
@@ -161,18 +162,19 @@ void main() {
     expect(find.text('Taskbar'), findsOneWidget);
   });
 
-  testWidgets('every page icon fits down the side of a phone', (tester) async {
+  testWidgets('every page icon fits beside the title on a phone', (tester) async {
     useLandscapePhone(tester);
-    final layout = Layout([for (final k in PageKind.values) DeckPage(id: k.name, kind: k, title: k.name)]);
+    final layout = Layout([for (final k in PageKind.values) DeckPage(id: k.name, kind: k, title: k == PageKind.pinned ? 'Claude Code and more' : k.name)]);
     final session = FakeSession()
       ..state.value = LinkState.connected
-      ..store.sidebarOpen.value = true;
+      ..store.pagesOpen.value = true;
     await tester.pumpWidget(host(DeckView(session: session, layout: layout)));
     await tester.pumpAndSettle();
+    final title = tester.getRect(find.text('Claude Code and more'));
     for (final p in layout.pages.where((p) => p.kind != PageKind.media)) {
       final icon = find.byTooltip('Go to ${p.title}');
       expect(icon.hitTestable(), findsOneWidget);
-      expect(tester.getRect(icon).bottom, lessThanOrEqualTo(phoneLandscape.height));
+      expect(tester.getRect(icon).right, lessThanOrEqualTo(title.left));
     }
     expect(tester.takeException(), isNull);
   });
