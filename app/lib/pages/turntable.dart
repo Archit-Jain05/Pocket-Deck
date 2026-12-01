@@ -19,8 +19,8 @@ class Turntable extends StatefulWidget {
   final Session session;
   final MediaState media;
 
-  static const side = 232.0, armStart = 33.0, armEnd = 44.0;
-  static const origin = Offset(14, 8); // the square holding platter and arm
+  static const side = 244.0, armStart = 33.0, armEnd = 44.0;
+  static const origin = Offset(6, 2); // the card holding platter and arm
   static const centre = Offset(107, 122);
 
   @override
@@ -146,7 +146,7 @@ class TurntableState extends State<Turntable> {
 
   @override
   Widget build(BuildContext context) {
-    const whole = Rect.fromLTWH(14, 8, Turntable.side, Turntable.side);
+    final whole = Turntable.origin & const Size.square(Turntable.side);
     return FittedBox(
       child: SizedBox.square(
         key: const ValueKey('turntable'),
@@ -190,15 +190,18 @@ Paint _line(Color c, double width) => Paint()
 
 RRect _box(double x, double y, double w, double h, double r) => RRect.fromRectAndRadius(Rect.fromLTWH(x, y, w, h), Radius.circular(r));
 
-/// What never moves under the disc: the platter.
+/// What never moves under the disc: the widget's black glass card and the platter.
 class _Base extends CustomPainter {
   const _Base();
 
   @override
   void paint(Canvas canvas, Size size) {
+    final card = _box(0.6, 0.6, size.width - 1.2, size.height - 1.2, 17);
+    canvas.drawRRect(card, _fill(const Color(0xD0000000)));
+    canvas.drawRRect(card, _line(const Color(0xFF46484E), 1.2));
     canvas.translate(-Turntable.origin.dx, -Turntable.origin.dy);
     canvas.drawCircle(Turntable.centre, 92, _fill(const Color(0xFF0E0E10)));
-    canvas.drawCircle(Turntable.centre, 92, _line(const Color(0xFF1E3A8A), 1.5));
+    canvas.drawCircle(Turntable.centre, 92, _line(const Color(0x1AFFFFFF), 1.2));
   }
 
   @override
