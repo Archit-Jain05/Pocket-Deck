@@ -8,6 +8,7 @@ import '../layout.dart';
 import '../look/look.dart';
 import '../protocol/msg.dart';
 import '../session.dart';
+import 'cdj_fader.dart';
 import 'tile.dart';
 
 /// A page of the user's own buttons: media, volume and shortcuts.
@@ -86,9 +87,13 @@ class _CustomPageState extends State<CustomPage> {
 /// The laptop's master volume. Follows the laptop, and while dragging
 /// sends the level at most every 100 ms, ending on the exact last value.
 class VolumeSlider extends StatefulWidget {
-  const VolumeSlider({super.key, required this.session, this.onLongPress});
+  const VolumeSlider({super.key, required this.session, this.onLongPress, this.vertical = false});
   final Session session;
   final VoidCallback? onLongPress;
+
+  /// A tall deck panel: the figure on top, an upright CDJ-style fader, mute at
+  /// the bottom.
+  final bool vertical;
 
   @override
   State<VolumeSlider> createState() => _VolumeSliderState();
@@ -152,6 +157,36 @@ class _VolumeSliderState extends State<VolumeSlider> {
   @override
   Widget build(BuildContext context) {
     final muted = widget.session.volume.value?.muted ?? false;
+    final text = Theme.of(context).textTheme.bodyMedium!;
+    final mute = IconButton(
+      tooltip: muted ? 'Unmute' : 'Mute',
+      icon: Icon(muted ? LucideIcons.volumeX : LucideIcons.volume2, color: muted ? C.error : C.accent),
+      onPressed: () {
+        widget.session.send(const VolumeCmd(op: 'mute'));
+      },
+    );
+    final figure = Text('${(shown * 100).round()}%', maxLines: 1, style: mono(text));
+    final slider = Slider(value: shown.clamp(0, 1), onChangeStart: (_) => buzz(), onChanged: _changed, onChangeEnd: _ended);
+    if (widget.vertical) {
+      return DecoratedBox(
+        // matte, like the deck's face plate
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1B1D21), Color(0xFF0C0D0F)]),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFF2C2F35)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(children: [
+            Text('VOLUME', maxLines: 1, textScaler: TextScaler.noScaling, style: mono(text).copyWith(fontSize: 11, letterSpacing: 1.5, color: C.muted)),
+            figure,
+            const SizedBox(height: 8),
+            Expanded(child: CdjFader(centred: (shown * 100).round() == 50, slider: slider)),
+            mute,
+          ]),
+        ),
+      );
+    }
     return GestureDetector(
       onLongPress: widget.onLongPress == null
           ? null
@@ -164,22 +199,11 @@ class _VolumeSliderState extends State<VolumeSlider> {
           padding: const EdgeInsets.fromLTRB(8, 16, 16, 16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              IconButton(
-                tooltip: muted ? 'Unmute' : 'Mute',
-                icon: Icon(muted ? LucideIcons.volumeX : LucideIcons.volume2, color: muted ? C.error : C.accent),
-                onPressed: () {
-                  widget.session.send(const VolumeCmd(op: 'mute'));
-                },
-              ),
-              Expanded(
-                // The icon and figure say enough where the word would be cut off.
-                child: LayoutBuilder(
-                  builder: (context, box) => box.maxWidth < 64 ? const SizedBox.shrink() : Text('Volume', maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodyMedium),
-                ),
-              ),
-              Text('${(shown * 100).round()}%', style: mono(Theme.of(context).textTheme.bodyMedium!)),
+              mute,
+              Expanded(child: Text('Volume', maxLines: 1, overflow: TextOverflow.ellipsis, style: text)),
+              figure,
             ]),
-            Expanded(child: Slider(value: shown.clamp(0, 1), onChangeStart: (_) => buzz(), onChanged: _changed, onChangeEnd: _ended)),
+            Expanded(child: slider),
           ]),
         ),
       ),

@@ -216,6 +216,20 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('the volume stands upright down the right side; up is louder', (tester) async {
+    session.volume.value = const VolumeState(level: 0.5, muted: false);
+    session.media.value = media(state: 'paused');
+    await open(tester);
+    final slider = tester.getRect(find.byType(Slider).last);
+    expect(slider.height, greaterThan(slider.width * 2));
+    expect(slider.left, greaterThan(tester.getRect(find.byKey(const ValueKey('seek'))).right));
+    expect(slider.right, greaterThan(phoneLandscape.width - 96));
+    await tester.drag(find.byType(Slider).last, const Offset(0, -80));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(session.sent.whereType<VolumeCmd>().last.level, greaterThan(0.6));
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('the volume slider works the laptop volume, and mute buzzes', (tester) async {
     session.volume.value = const VolumeState(level: 0.5, muted: false);
     session.media.value = media(state: 'paused');

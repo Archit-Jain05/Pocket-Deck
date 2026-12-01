@@ -14,8 +14,8 @@ import 'tile.dart';
 import 'turntable.dart';
 
 /// What's playing on the laptop: the cover on a turntable, the track, a
-/// progress bar to seek with, DJ-deck transport buttons and the volume. Fits
-/// one screen.
+/// progress bar to seek with and DJ-deck transport buttons, with the volume
+/// upright down the right side. Fits one screen.
 class MediaPage extends StatelessWidget {
   const MediaPage({super.key, required this.session});
   final Session session;
@@ -53,7 +53,7 @@ class MediaPage extends StatelessWidget {
                     const SizedBox(height: 8),
                     SizedBox(
                       height: play,
-                      child: Row(spacing: 16, children: [
+                      child: Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 16, children: [
                         skip('Previous', LucideIcons.skipBack, 'prev', play * 0.72),
                         SizedBox.square(
                           dimension: play,
@@ -70,11 +70,11 @@ class MediaPage extends StatelessWidget {
                           ),
                         ),
                         skip('Next', LucideIcons.skipForward, 'next', play * 0.72),
-                        Expanded(child: VolumeSlider(session: session)),
                       ]),
                     ),
                   ]),
                 ),
+                SizedBox(width: 80, child: VolumeSlider(session: session, vertical: true)),
               ]);
             }),
           );
