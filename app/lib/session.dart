@@ -29,6 +29,9 @@ class Store {
   /// Names under the icons on pinned tiles (off: bigger icons, no names).
   final showAppLabels = ValueNotifier(false);
 
+  /// The title bar's lock: never dim or cover the screen with the clock.
+  final stayBright = ValueNotifier(false);
+
   static Future<Store> load(File file) async {
     final s = Store(file);
     try {
@@ -38,6 +41,7 @@ class Store {
       s.btAddress = j['btAddress'] as String?;
       s.btName = j['btName'] as String?;
       s.showAppLabels.value = j['showAppLabels'] as bool? ?? false;
+      s.stayBright.value = j['stayBright'] as bool? ?? false;
       s.place = Place.fromJson(j['place']);
       try {
         final layout = j['layout'];
@@ -59,7 +63,7 @@ class Store {
   /// Saves what's here now. Saves run one after another in the order asked
   /// (callers often don't wait), so the last one asked for is what's kept.
   Future<void> save() {
-    final json = jsonEncode({'token': token, 'device': device, 'btAddress': btAddress, 'btName': btName, 'showAppLabels': showAppLabels.value, 'layout': layout?.toJson(), 'place': place?.toJson()});
+    final json = jsonEncode({'token': token, 'device': device, 'btAddress': btAddress, 'btName': btName, 'showAppLabels': showAppLabels.value, 'stayBright': stayBright.value, 'layout': layout?.toJson(), 'place': place?.toJson()});
     return _saving = _saving.catchError((Object _) {}).then((_) => _write(json));
   }
 

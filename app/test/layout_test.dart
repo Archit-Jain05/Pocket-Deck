@@ -85,4 +85,14 @@ void main() {
     expect((await Store.load(f)).layout, isNull);
     await dir.delete(recursive: true);
   });
+
+  test('the screen lock is off unless chosen, and kept', () async {
+    final dir = await Directory.systemTemp.createTemp('deck');
+    final store = Store(File('${dir.path}/s.json'));
+    expect(store.stayBright.value, isFalse);
+    store.stayBright.value = true;
+    await store.save();
+    expect((await Store.load(store.file)).stayBright.value, isTrue);
+    await dir.delete(recursive: true);
+  });
 }
