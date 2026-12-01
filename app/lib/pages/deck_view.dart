@@ -254,10 +254,7 @@ class DeckViewState extends State<DeckView> {
                       message: 'Pages',
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onLongPress: () {
-                          buzz();
-                          _editPages();
-                        },
+                        onLongPress: _editPages, // pressing an icon has clicked already
                         child: SizedBox(
                           height: 40,
                           child: Row(mainAxisSize: MainAxisSize.min, children: [

@@ -31,9 +31,14 @@ class MainActivity : FlutterActivity() {
             getSystemService(Vibrator::class.java)
         } ?: return
         if (!vibrator.hasVibrator()) return
+        // The click primitive is the shortest, sharpest one (20 ms): it's felt with the touch.
         vibrator.vibrate(
-            if (Build.VERSION.SDK_INT >= 29) VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK)
-            else VibrationEffect.createOneShot(30, VibrationEffect.DEFAULT_AMPLITUDE),
+            when {
+                Build.VERSION.SDK_INT >= 31 && vibrator.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_CLICK) ->
+                    VibrationEffect.startComposition().addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1f).compose()
+                Build.VERSION.SDK_INT >= 29 -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)
+                else -> VibrationEffect.createOneShot(20, VibrationEffect.DEFAULT_AMPLITUDE)
+            },
         )
     }
 

@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:ui' show FontVariation, PointMode;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -31,61 +33,69 @@ class C {
 /// touch vibration turned off.
 void buzz() => const MethodChannel('deck/buzz').invokeMethod<void>('click').ignore();
 
-/// Every button, row and tile clicks: Material confirms its ink splash exactly
-/// when a tap or long press counts, so this is the one place for them. Things
-/// without a splash (the trackpad, switches, sliders, drags) call [buzz] themselves.
-class BuzzSplash extends InteractiveInkFeatureFactory {
-  const BuzzSplash();
+/// A click the moment something pressable is touched, for the whole app. It
+/// waits an instant first, so a swipe that starts on a tile stays silent (a
+/// quicker tap clicks as the finger lifts). What isn't a plain press (the
+/// trackpad, sliders, drags, long presses of their own) calls [buzz] itself.
+class PressBuzz extends StatefulWidget {
+  const PressBuzz({super.key, required this.child});
+  final Widget child;
 
   @override
-  InteractiveInkFeature create({
-    required MaterialInkController controller,
-    required RenderBox referenceBox,
-    required Offset position,
-    required Color color,
-    required TextDirection textDirection,
-    bool containedInkWell = false,
-    RectCallback? rectCallback,
-    BorderRadius? borderRadius,
-    ShapeBorder? customBorder,
-    double? radius,
-    VoidCallback? onRemoved,
-  }) =>
-      _BuzzRipple(
-        controller: controller,
-        referenceBox: referenceBox,
-        position: position,
-        color: color,
-        textDirection: textDirection,
-        containedInkWell: containedInkWell,
-        rectCallback: rectCallback,
-        borderRadius: borderRadius,
-        customBorder: customBorder,
-        radius: radius,
-        onRemoved: onRemoved,
-      );
+  State<PressBuzz> createState() => _PressBuzzState();
 }
 
-class _BuzzRipple extends InkRipple {
-  _BuzzRipple({
-    required super.controller,
-    required super.referenceBox,
-    required super.position,
-    required super.color,
-    required super.textDirection,
-    super.containedInkWell,
-    super.rectCallback,
-    super.borderRadius,
-    super.customBorder,
-    super.radius,
-    super.onRemoved,
-  });
+class _PressBuzzState extends State<PressBuzz> {
+  static const _settle = Duration(milliseconds: 40); // too short to feel as lag
+  static const _slop = 6.0;
+  Timer? _wait;
+  int? _pointer;
+  var _from = Offset.zero;
+
+  /// Is there something under this touch that a tap would work?
+  bool _pressable(PointerDownEvent e) {
+    final hit = HitTestResult();
+    WidgetsBinding.instance.hitTestInView(hit, e.position, e.viewId);
+    return hit.path.any((h) => switch (h.target) {
+          final RenderSemanticsAnnotations r => r.properties.onTap != null,
+          final RenderSemanticsGestureHandler r => r.onTap != null,
+          _ => false,
+        });
+  }
+
+  void _down(PointerDownEvent e) {
+    _wait?.cancel();
+    _pointer = null;
+    if (!_pressable(e)) return;
+    _pointer = e.pointer;
+    _from = e.position;
+    _wait = Timer(_settle, buzz);
+  }
+
+  void _move(PointerMoveEvent e) {
+    if (e.pointer == _pointer && (e.position - _from).distance > _slop) _wait?.cancel();
+  }
+
+  void _up(PointerUpEvent e) {
+    if (e.pointer != _pointer || !(_wait?.isActive ?? false)) return;
+    _wait!.cancel();
+    buzz();
+  }
 
   @override
-  void confirm() {
-    buzz();
-    super.confirm();
+  void dispose() {
+    _wait?.cancel();
+    super.dispose();
   }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        onPointerDown: _down,
+        onPointerMove: _move,
+        onPointerUp: _up,
+        onPointerCancel: (_) => _wait?.cancel(),
+        child: widget.child,
+      );
 }
 
 /// Tabular figures so numbers line up.

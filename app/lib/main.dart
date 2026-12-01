@@ -74,17 +74,18 @@ class PocketDeckState extends State<PocketDeck> {
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           brightness: Brightness.dark,
-          splashFactory: const BuzzSplash(),
           fontFamily: 'Rubik',
           scaffoldBackgroundColor: C.bg,
           colorScheme: const ColorScheme.dark(primary: C.accent, onPrimary: C.onAccent, surface: C.surface, error: C.error),
         ),
         // Over every screen (deck, trackpad, editors): the OLED is guarded, and
         // left alone it becomes a dimmed clock.
-        builder: (context, child) => BurnInGuard(
-          keepBright: keepBright,
-          idleScreen: Material(type: MaterialType.transparency, child: ClockPage(session: session)),
-          child: child!,
+        builder: (context, child) => PressBuzz(
+          child: BurnInGuard(
+            keepBright: keepBright,
+            idleScreen: Material(type: MaterialType.transparency, child: ClockPage(session: session)),
+            child: child!,
+          ),
         ),
         home: Scaffold(
           body: DotGround(

@@ -26,7 +26,7 @@ class FakeSession extends Session {
 }
 
 /// Pumps [child] on the dotted ground at a phone's size.
-Widget host(Widget child) => MaterialApp(theme: ThemeData(splashFactory: const BuzzSplash()), home: Scaffold(body: DotGround(child: child)));
+Widget host(Widget child) => MaterialApp(builder: (_, app) => PressBuzz(child: app!), home: Scaffold(body: DotGround(child: child)));
 
 /// The S25 Ultra on its side: 891 × 411 logical pixels.
 const phoneLandscape = Size(891, 411);

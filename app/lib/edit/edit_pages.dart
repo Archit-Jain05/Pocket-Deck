@@ -109,19 +109,14 @@ class _EditPagesState extends State<_EditPages> {
               ? null
               : ValueListenableBuilder(
                   valueListenable: widget.appLabels!,
-                  // The switch has no splash of its own, so the change clicks, for the row too.
-                  builder: (context, on, _) => Theme(
-                    data: Theme.of(context).copyWith(splashFactory: NoSplash.splashFactory),
-                    child: SwitchListTile(
-                      title: const Text('Show app names on pinned tiles'),
-                      subtitle: const Text('Off: bigger icons, no names', style: TextStyle(color: C.muted)),
-                      value: on,
-                      onChanged: (v) {
-                        buzz();
-                        widget.appLabels!.value = v;
-                        widget.onSettingChanged?.call();
-                      },
-                    ),
+                  builder: (context, on, _) => SwitchListTile(
+                    title: const Text('Show app names on pinned tiles'),
+                    subtitle: const Text('Off: bigger icons, no names', style: TextStyle(color: C.muted)),
+                    value: on,
+                    onChanged: (v) {
+                      widget.appLabels!.value = v;
+                      widget.onSettingChanged?.call();
+                    },
                   ),
                 ),
           onReorderItem: (from, to) => setState(() => pages.insert(to, pages.removeAt(from))),

@@ -218,10 +218,7 @@ class _WeatherBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) => GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () {
-          buzz();
-          onTap();
-        },
+        onTap: onTap,
         child: SizedBox(
           width: 400, // scaled as a whole to the room there is
           child: Column(mainAxisSize: MainAxisSize.min, children: [

@@ -30,6 +30,16 @@ void main() {
     return clicks - before;
   }
 
+  testWidgets('the click comes while the finger is still down, and only once', (tester) async {
+    await open(tester);
+    final g = await tester.startGesture(tester.getCenter(find.byTooltip('Go to Taskbar')));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(clicks, 1);
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(clicks, 1);
+  });
+
   testWidgets('every kind of button clicks once', (tester) async {
     await open(tester);
     expect(await tap(tester, find.byTooltip('Pin an app here').first), 1); // an empty tile
@@ -50,15 +60,20 @@ void main() {
 
   testWidgets('a long press clicks once', (tester) async {
     await open(tester);
-    await tester.longPress(find.byTooltip('Pages'));
+    await tester.longPress(find.byTooltip('Go to Taskbar'));
     await tester.pumpAndSettle();
     expect(clicks, 1);
   });
 
-  testWidgets('swiping between pages does not click', (tester) async {
+  testWidgets('a swipe starting on a tile does not click', (tester) async {
     await open(tester);
-    await tester.fling(find.byType(PageView), const Offset(-600, 0), 2000);
+    await tester.fling(find.byTooltip('Pin an app here').at(2), const Offset(-600, 0), 2000);
     await tester.pumpAndSettle();
     expect(clicks, 0);
+  });
+
+  testWidgets('touching where there is nothing to press is silent', (tester) async {
+    await open(tester);
+    expect(await tap(tester, find.text('Pinned')), 0); // the title
   });
 }
