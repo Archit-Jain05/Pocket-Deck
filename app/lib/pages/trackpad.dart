@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -11,7 +12,8 @@ import '../session.dart';
 /// one finger moves, taps click (1 left, 2 right, 3 search, 4 notifications),
 /// two fingers scroll or pinch to zoom, tap-then-drag drags, three fingers
 /// slide through the window switcher (lifting picks) and four swipe between
-/// desktops (up: Task View, down: desktop).
+/// desktops (up: Task View, down: desktop). The pointer speeds up with the
+/// finger, and a flicked scroll glides on.
 class TrackpadScreen extends StatefulWidget {
   const TrackpadScreen({super.key, required this.session});
   final Session session;
@@ -21,16 +23,22 @@ class TrackpadScreen extends StatefulWidget {
 }
 
 class _Finger {
-  _Finger(this.start) : at = start;
+  _Finger(this.start, this.moved) : at = start;
   final Offset start;
   Offset at;
+  Duration moved; // when it last counted as moving
 }
 
 enum _Two { undecided, scroll, zoom }
 
 class _TrackpadScreenState extends State<TrackpadScreen> {
-  static const _speed = 1.6, _wheelPerPixel = 3.0, _zoomPerPixel = 2.0;
-  static const _slop = 8.0; // further than this is a drag, not a tap
+  static const _wheelPerPixel = 4.0, _zoomPerPixel = 2.0; // wheel units; 120 is a notch
+  static const _friction = 0.94; // of a glide's speed kept each frame
+  static const _flick = 1.0, _still = 0.1; // wheel units per ms: to start gliding, to stop
+  static const _slop = 6.0; // further than this is a drag, not a tap
+
+  /// Pixels per finger pixel at the usual speed: slow is precise, quick crosses the screen.
+  static double _gain(double perMs) => 1.5 + math.min(perMs, 2.0) * 1.75;
   static const _swipe = 60.0; // how far three or four fingers travel to count
   static const _nextWindow = 80.0; // further slide per window in the switcher
   static const _tapTime = Duration(milliseconds: 250);
@@ -44,6 +52,13 @@ class _TrackpadScreenState extends State<TrackpadScreen> {
   Timer? _tapTimer; // running while the touch could still be a tap
   Timer? _afterTap; // running while a new touch means "drag"
   Timer? _flush;
+  Timer? _coast; // running while a flicked scroll glides
+  var _glide = Offset.zero; // the scroll's speed, wheel units per ms
+  var _scrolled = Duration.zero; // when it last moved
+  var _rails = const Offset(1, 1); // a straight scroll stays on its axis
+  var _caught = false; // this touch stopped a glide: not a tap
+
+  double get _speed => widget.session.store.trackpadSpeed.value;
   var _move = Offset.zero, _wheel = Offset.zero; // not yet sent
   var _zoom = 0.0;
 
@@ -82,9 +97,12 @@ class _TrackpadScreenState extends State<TrackpadScreen> {
       _moved = _swiped = false;
       _swipeBy = Offset.zero;
       _two = _Two.undecided;
+      _glide = Offset.zero;
+      _caught = _coast != null;
+      _stopCoast();
       _tapTimer = Timer(_tapTime, () {});
     }
-    _fingers[e.pointer] = _Finger(e.position);
+    _fingers[e.pointer] = _Finger(e.position, e.timeStamp);
     if (_fingers.length > _most) {
       _most = _fingers.length;
       _swipeBy = Offset.zero; // a late finger: it's a different gesture, measure afresh
@@ -101,13 +119,16 @@ class _TrackpadScreenState extends State<TrackpadScreen> {
     final first = !_moved;
     _moved = true;
     final delta = first ? e.position - finger.start : e.delta;
+    var ms = (e.timeStamp - finger.moved).inMicroseconds / 1000;
+    if (ms <= 0) ms = 8;
+    finger.moved = e.timeStamp;
     if (_most == 1) {
       if (first && (_afterTap?.isActive ?? false)) {
         _holding = true;
         buzz();
         _send('down');
       }
-      _move += delta * _speed;
+      _move += delta * (_gain(delta.distance / ms) * _speed);
     } else if (_most == 2) {
       if (_fingers.length < 2) return;
       if (_two == _Two.undecided) {
@@ -118,6 +139,12 @@ class _TrackpadScreenState extends State<TrackpadScreen> {
           _two = _Two.zoom;
         } else if (travelling > 12) {
           _two = _Two.scroll;
+          final t = _travel;
+          _rails = t.dy.abs() > t.dx.abs() * 2
+              ? const Offset(0, 1)
+              : t.dx.abs() > t.dy.abs() * 2
+                  ? const Offset(1, 0)
+                  : const Offset(1, 1);
         } else {
           return;
         }
@@ -125,9 +152,11 @@ class _TrackpadScreenState extends State<TrackpadScreen> {
       if (_two == _Two.zoom) {
         _zoom += (_spread((f) => f.at) - spreadBefore) * _zoomPerPixel;
       } else {
-        // Each finger reports its own movement: share it out. Content follows the fingers.
-        final d = delta * (_wheelPerPixel / 2);
-        _wheel += Offset(-d.dx, d.dy);
+        // Content follows the fingers.
+        final units = Offset(-delta.dx * _rails.dx, delta.dy * _rails.dy) * (_wheelPerPixel * _speed);
+        _wheel += units / 2; // each finger reports its own movement: share it out
+        _glide = (_glide + units / ms) / 2;
+        _scrolled = e.timeStamp;
       }
     } else {
       if (_fingers.length == _most) _swipeBy = _travel;
@@ -135,6 +164,22 @@ class _TrackpadScreenState extends State<TrackpadScreen> {
       return;
     }
     _queue();
+  }
+
+  /// Fingers lifted while still moving: the scroll carries on, slowing down.
+  void _startCoast(Duration lifted) {
+    if (lifted - _scrolled > const Duration(milliseconds: 60) || _glide.distance < _flick) return;
+    _coast = Timer.periodic(const Duration(milliseconds: 16), (_) {
+      _glide *= _friction;
+      if (_glide.distance < _still) return _stopCoast();
+      _wheel += _glide * 16;
+      _queue();
+    });
+  }
+
+  void _stopCoast() {
+    _coast?.cancel();
+    _coast = null;
   }
 
   /// Three fingers sideways: the laptop's window switcher stays open while they
@@ -190,13 +235,14 @@ class _TrackpadScreenState extends State<TrackpadScreen> {
     } else {
       _swipeFingers();
     }
+    if (e is PointerUpEvent && _two == _Two.scroll && _most == 2 && _fingers.length == 2) _startCoast(e.timeStamp);
     _fingers.remove(e.pointer);
     if (_fingers.isNotEmpty) return;
     _sendQueued();
     if (_holding) {
       _holding = false;
       _send('up');
-    } else if (e is PointerUpEvent && !_moved && (_tapTimer?.isActive ?? false)) {
+    } else if (e is PointerUpEvent && !_moved && !_caught && (_tapTimer?.isActive ?? false)) {
       _afterTap?.cancel();
       switch (_most) {
         case 1:
@@ -222,6 +268,7 @@ class _TrackpadScreenState extends State<TrackpadScreen> {
     _tapTimer?.cancel();
     _afterTap?.cancel();
     _flush?.cancel();
+    _stopCoast();
     super.dispose();
   }
 
@@ -253,6 +300,28 @@ class _TrackpadScreenState extends State<TrackpadScreen> {
                     ),
                   ),
                 ),
+              ),
+              Positioned(
+                top: 8,
+                left: 8,
+                width: 240,
+                child: Row(children: [
+                  const Padding(padding: EdgeInsets.only(left: 8), child: Icon(LucideIcons.gauge, size: 20, color: C.muted)),
+                  Expanded(
+                    child: ValueListenableBuilder(
+                      valueListenable: widget.session.store.trackpadSpeed,
+                      builder: (context, speed, _) => Slider(
+                        value: speed,
+                        min: 0.5,
+                        max: 2.5,
+                        divisions: 8,
+                        label: 'Speed ${speed}x',
+                        onChanged: (v) => widget.session.store.trackpadSpeed.value = v,
+                        onChangeEnd: (_) => widget.session.store.save(),
+                      ),
+                    ),
+                  ),
+                ]),
               ),
               Positioned(
                 top: 8,

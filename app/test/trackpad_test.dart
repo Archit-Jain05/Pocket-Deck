@@ -245,4 +245,94 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(TrackpadScreen), findsNothing);
   });
+
+  Duration ms(int n) => Duration(milliseconds: n);
+
+  /// One finger, 80 to the right in four steps, [step] ms apart.
+  Future<int> drag(WidgetTester tester, int step) async {
+    session.sent.clear();
+    final g = await tester.startGesture(await open(tester));
+    for (var i = 1; i <= 4; i++) {
+      await g.moveBy(const Offset(20, 0), timeStamp: ms(i * step));
+    }
+    await tester.pump(ms(20));
+    await g.up(timeStamp: ms(4 * step));
+    await tester.pump(wait);
+    return sent().fold<int>(0, (n, m) => n + m.dx);
+  }
+
+  testWidgets('a quick finger carries the pointer much further than a slow one', (tester) async {
+    final slow = await drag(tester, 200);
+    await tester.pumpWidget(const SizedBox());
+    final quick = await drag(tester, 8);
+    expect(slow, greaterThanOrEqualTo(100)); // even slowly, well past one for one
+    expect(quick, greaterThan(slow * 2));
+  });
+
+  testWidgets('the speed setting scales the pointer', (tester) async {
+    final normal = await drag(tester, 20);
+    await tester.pumpWidget(const SizedBox());
+    session.store.trackpadSpeed.value = 2;
+    expect(await drag(tester, 20), closeTo(normal * 2, 4));
+  });
+
+  testWidgets('the speed slider sets and keeps the speed', (tester) async {
+    await open(tester);
+    await tester.drag(find.byType(Slider), const Offset(200, 0));
+    await tester.pump();
+    expect(session.store.trackpadSpeed.value, 2.5);
+    expect(sent(), isEmpty); // the slider isn't the pad
+  });
+
+  /// Two fingers sliding up, lifted [rest] ms after the last movement.
+  Future<void> flick(WidgetTester tester, Offset c, {int rest = 0, Offset step = const Offset(0, -20)}) async {
+    final a = await tester.startGesture(c, pointer: 1);
+    final b = await tester.startGesture(c + const Offset(60, 0), pointer: 2);
+    for (var i = 1; i <= 5; i++) {
+      await a.moveBy(step, timeStamp: ms(i * 10));
+      await b.moveBy(step, timeStamp: ms(i * 10));
+    }
+    await tester.pump(ms(20));
+    session.sent.clear();
+    await a.up(timeStamp: ms(50 + rest));
+    await b.up(timeStamp: ms(50 + rest));
+  }
+
+  testWidgets('a flicked scroll glides on, slows and stops', (tester) async {
+    final c = await open(tester);
+    await flick(tester, c);
+    await tester.pump(ms(200));
+    final early = sent().fold<int>(0, (n, m) => n + m.dy);
+    expect(early, lessThan(-200));
+    await tester.pump(const Duration(seconds: 3));
+    session.sent.clear();
+    await tester.pump(const Duration(seconds: 1));
+    expect(sent(), isEmpty);
+    expect(ops(), isNot(contains('right')));
+  });
+
+  testWidgets('fingers that stop before lifting do not glide', (tester) async {
+    final c = await open(tester);
+    await flick(tester, c, rest: 200);
+    await tester.pump(const Duration(seconds: 1));
+    expect(sent(), isEmpty);
+  });
+
+  testWidgets('touching a gliding page stops it, without clicking', (tester) async {
+    final c = await open(tester);
+    await flick(tester, c);
+    await tester.pump(ms(100));
+    await tester.tapAt(c);
+    session.sent.clear();
+    await tester.pump(const Duration(seconds: 1));
+    expect(sent(), isEmpty);
+  });
+
+  testWidgets('a mostly vertical scroll does not drift sideways', (tester) async {
+    final c = await open(tester);
+    await flick(tester, c, step: const Offset(4, -20));
+    await tester.pump(const Duration(seconds: 1));
+    expect(sent(), isNotEmpty);
+    expect(sent().every((m) => m.dx == 0), isTrue);
+  });
 }
