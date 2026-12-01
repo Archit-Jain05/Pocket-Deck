@@ -119,6 +119,35 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('the line being sung is big and stays in the middle as the song goes on', (tester) async {
+    session.store.showLyrics.value = true;
+    session.media.value = media(state: 'paused', position: 42);
+    await open(tester);
+    await tester.pumpAndSettle();
+    double middle() => tester.getCenter(find.byKey(const ValueKey('lyrics'))).dy;
+    expect(tester.widget<Text>(find.text('Weightless line two')).style!.fontSize, greaterThanOrEqualTo(28));
+    expect(tester.getCenter(find.text('Weightless line two')).dy, closeTo(middle(), 2));
+    // the others are drawn smaller
+    expect(tester.getRect(find.text('Weightless line one')).height, lessThan(tester.getRect(find.text('Weightless line two')).height));
+    session.media.value = media(state: 'paused', position: 55);
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(find.text('Weightless line three')).dy, closeTo(middle(), 2));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a dim copy of the cover sits behind the words, only while they show', (tester) async {
+    session.iconBytes['art:x'] = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+    session.media.value = media(state: 'paused', art: 'art:x');
+    await open(tester);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('backdrop')), findsNothing);
+    await tapLyrics(tester, 'Show lyrics');
+    expect(find.descendant(of: find.byKey(const ValueKey('backdrop')), matching: find.byType(Image)), findsOneWidget);
+    await tapLyrics(tester, 'Hide lyrics');
+    expect(find.byKey(const ValueKey('backdrop')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   for (final size in [const Size(832, 384), const Size(740, 360), const Size(1280, 800)]) {
     testWidgets('long lines fit above the progress bar on $size', (tester) async {
       session.store.showLyrics.value = true;

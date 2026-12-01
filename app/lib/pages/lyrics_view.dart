@@ -9,8 +9,9 @@ import '../protocol/msg.dart';
 import '../session.dart';
 import '../weather.dart' show Fetch;
 
-/// The words of what's playing: timed lyrics follow the song, the line being
-/// sung large and bright; untimed ones scroll by hand.
+/// The words of what's playing. Timed lyrics roll like film credits: the line
+/// being sung large, glowing and centred, the rest smaller and fading away
+/// above and below. Untimed ones scroll by hand.
 class LyricsView extends StatefulWidget {
   const LyricsView({super.key, required this.session, required this.media, required this.fetch});
   final Session session;
@@ -28,6 +29,8 @@ class _LyricsViewState extends State<LyricsView> {
   var _looking = true;
   var _line = -1;
   var _ask = 0; // only the latest song's answer counts
+  var _keys = <GlobalKey>[]; // one per line, to bring it to the middle
+  Object? _placed; // the line and height last centred
 
   MediaState get m => widget.media;
   String get _key => '${m.title}\n${m.artist}';
@@ -61,6 +64,7 @@ class _LyricsViewState extends State<LyricsView> {
     _words = widget.session.lyrics[key];
     _looking = _words == null;
     _line = _now();
+    _placed = null;
     if (!_looking) return;
     final found = await fetchLyrics(m.title, m.artist, m.duration, widget.fetch);
     if (found != null) widget.session.lyrics[key] = found; // a miss is asked again next time
@@ -91,44 +95,80 @@ class _LyricsViewState extends State<LyricsView> {
       return ListView(
         key: ValueKey(_key),
         padding: EdgeInsets.zero,
-        children: [for (final l in words.lines) Text(l.text, textAlign: TextAlign.center, style: t.bodyLarge)],
+        children: [for (final l in words.lines) Text(l.text, textAlign: TextAlign.center, style: t.titleLarge)],
       );
     }
-    // The line being sung, with its neighbours above and below.
-    Widget line(int i, {bool now = false}) {
-      final text = i >= 0 && i < words.lines.length ? words.lines[i].text : '';
-      return Text(
-        text,
-        textAlign: TextAlign.center,
-        maxLines: now ? 2 : 1,
-        overflow: TextOverflow.ellipsis,
-        style: now ? t.titleLarge!.copyWith(color: C.text, fontWeight: FontWeight.w600) : t.bodyMedium!.copyWith(color: C.muted),
-      );
-    }
+    return LayoutBuilder(builder: (context, box) => _roll(context, words, box.maxHeight));
+  }
 
+  /// Brings the line being sung to the middle, after this frame has laid it out.
+  void _centre(int line, double height, Duration over) {
+    final place = (_key, line, height);
+    if (place == _placed) return;
+    final first = _placed == null;
+    _placed = place;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || line >= _keys.length) return;
+      if (_keys[line].currentContext case final c?) {
+        Scrollable.ensureVisible(c, alignment: 0.5, duration: first ? Duration.zero : over, curve: Curves.easeInOutCubic);
+      }
+    });
+  }
+
+  Widget _roll(BuildContext context, Lyrics words, double height) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    final over = still ? Duration.zero : const Duration(milliseconds: 550);
+    // Three rows of the sung line always fit.
+    final size = (height / 5.5).clamp(20.0, 52.0);
+    if (_keys.length != words.lines.length) _keys = [for (final _ in words.lines) GlobalKey()];
     final at = _line;
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 250),
-      transitionBuilder: (child, a) => FadeTransition(
-        opacity: a,
-        child: SlideTransition(position: Tween(begin: const Offset(0, 0.15), end: Offset.zero).animate(a), child: child),
-      ),
-      // Scaled down, whole, where there isn't height for all of it.
-      child: LayoutBuilder(
-        key: ValueKey(at),
-        builder: (context, box) => Center(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: SizedBox(
-              width: box.maxWidth,
-              child: Column(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
-                line(at - 1),
-                at < 0 ? Text('♪', style: t.titleLarge!.copyWith(color: C.text)) : line(at, now: true),
-                line(at + 1),
-              ]),
+    final half = height / 2;
+    _centre(at < 0 ? 0 : at, height, over);
+    final style = Theme.of(context).textTheme.headlineSmall!.copyWith(fontSize: size, height: 1.15, fontWeight: FontWeight.w700, letterSpacing: -0.3);
+    Widget line(int i) {
+      final now = i == at;
+      final away = at < 0 ? i + 1 : (i - at).abs();
+      return Padding(
+        key: _keys[i],
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: AnimatedOpacity(
+          opacity: now ? 1 : (away == 1 ? 0.45 : 0.2),
+          duration: over,
+          child: AnimatedScale(
+            scale: now ? 1 : 0.68, // laid out full size, so nothing reflows as it grows
+            duration: over,
+            curve: Curves.easeOutCubic,
+            child: Text(
+              words.lines[i].text,
+              textAlign: TextAlign.center,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: style.copyWith(
+                color: now ? const Color(0xFFFFFFFF) : const Color(0xFFC9D4EA),
+                shadows: now ? [Shadow(color: C.accent.withValues(alpha: 0.65), blurRadius: 24), const Shadow(color: Color(0xCC000000), blurRadius: 6, offset: Offset(0, 2))] : null,
+              ),
             ),
           ),
         ),
+      );
+    }
+
+    return ShaderMask(
+      key: const ValueKey('lyrics'),
+      // fading out of the dark at the top and back into it at the bottom
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (r) => const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0x00000000), Color(0xFF000000), Color(0xFF000000), Color(0x00000000)],
+        stops: [0, 0.24, 0.76, 1],
+      ).createShader(r),
+      child: SingleChildScrollView(
+        key: ValueKey(_key),
+        physics: const NeverScrollableScrollPhysics(),
+        // room for the first and last lines to reach the middle
+        padding: EdgeInsets.symmetric(vertical: half),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (var i = 0; i < words.lines.length; i++) line(i)]),
       ),
     );
   }

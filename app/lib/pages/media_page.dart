@@ -17,7 +17,8 @@ import 'turntable.dart';
 
 /// What's playing on the laptop: the turntable card (cover and track), a
 /// progress bar to seek with and DJ-deck transport buttons, with the volume
-/// upright down the right side. Fits one screen.
+/// upright down the right side. With lyrics on, the words take the room and a
+/// blurred copy of the cover fills the dark behind them. Fits one screen.
 class MediaPage extends StatelessWidget {
   const MediaPage({super.key, required this.session, this.fetch = httpFetch});
   final Session session;
@@ -34,79 +35,120 @@ class MediaPage extends StatelessWidget {
                 dimension: size,
                 child: CdjButton(label: label, colour: C.watch, onTap: () => session.send(Media(op)), child: Icon(icon)),
               );
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-            child: LayoutBuilder(builder: (context, box) {
-              final side = math.min(box.maxHeight, box.maxWidth * 0.42);
-              final play = [76.0, box.maxHeight * 0.28, (box.maxWidth - side) * 0.18].reduce(math.min);
-              return Row(spacing: 24, children: [
-                SizedBox.square(dimension: side, child: Turntable(session: session, media: m)),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    // The track, or its words, with the small button that swaps them.
+          return ValueListenableBuilder(
+            valueListenable: session.store.showLyrics,
+            builder: (context, words, _) => Stack(fit: StackFit.expand, children: [
+              if (words && m.art != null) _Backdrop(key: ValueKey(m.art), session: session, art: m.art!),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: LayoutBuilder(builder: (context, box) {
+                  final side = math.min(box.maxHeight, box.maxWidth * 0.42);
+                  // Smaller while the words are up, to give them the height.
+                  final play = [words ? 64.0 : 76.0, box.maxHeight * 0.28, (box.maxWidth - side) * 0.18].reduce(math.min);
+                  return Row(spacing: 24, children: [
+                    SizedBox.square(dimension: side, child: Turntable(session: session, media: m)),
                     Expanded(
-                      child: ValueListenableBuilder(
-                        valueListenable: session.store.showLyrics,
-                        builder: (context, words, _) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          const SizedBox(width: 40), // balances the button, so the words stay centred
-                          Expanded(
-                            child: SizedBox.expand(
-                              child: words
-                                  ? LyricsView(session: session, media: m, fetch: fetch)
-                                  : Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                                      // The title gives way first on a short screen.
-                                      Flexible(child: Text(m.title, style: t.headlineSmall, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis)),
-                                      Text(m.artist, style: t.titleMedium!.copyWith(color: C.muted), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
-                                    ]),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        // The track, or its words, with the small button that swaps them.
+                        Expanded(
+                          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            const SizedBox(width: 40), // balances the button, so the words stay centred
+                            Expanded(
+                              child: SizedBox.expand(
+                                child: words
+                                    ? LyricsView(session: session, media: m, fetch: fetch)
+                                    : Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                                        // The title gives way first on a short screen.
+                                        Flexible(child: Text(m.title, style: t.headlineSmall, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis)),
+                                        Text(m.artist, style: t.titleMedium!.copyWith(color: C.muted), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                      ]),
+                              ),
                             ),
-                          ),
-                          SizedBox.square(
-                            dimension: 40,
-                            child: IconButton(
-                              tooltip: words ? 'Hide lyrics' : 'Show lyrics',
-                              style: roundButton(),
-                              padding: EdgeInsets.zero,
-                              icon: Icon(LucideIcons.micVocal, size: 18, color: words ? C.accent : C.muted),
-                              onPressed: () {
-                                session.store.showLyrics.value = !words;
-                                session.store.save();
-                              },
+                            SizedBox.square(
+                              dimension: 40,
+                              child: IconButton(
+                                tooltip: words ? 'Hide lyrics' : 'Show lyrics',
+                                style: roundButton(),
+                                padding: EdgeInsets.zero,
+                                icon: Icon(LucideIcons.micVocal, size: 18, color: words ? C.accent : C.muted),
+                                onPressed: () {
+                                  session.store.showLyrics.value = !words;
+                                  session.store.save();
+                                },
+                              ),
                             ),
-                          ),
-                        ]),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    MediaProgress(session: session),
-                    const SizedBox(height: 24),
-                    SizedBox(
-                      height: play,
-                      child: Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 16, children: [
-                        skip('Previous', LucideIcons.skipBack, 'prev', play * 0.72),
-                        SizedBox.square(
-                          dimension: play,
-                          child: CdjButton(
-                            label: playing ? 'Pause' : 'Play',
-                            colour: CdjButton.green,
-                            blink: !playing,
-                            onTap: () => session.send(const Media('playpause')),
-                            // both symbols, as printed on the deck
-                            child: const FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(LucideIcons.play), Icon(LucideIcons.pause)]),
-                            ),
-                          ),
+                          ]),
                         ),
-                        skip('Next', LucideIcons.skipForward, 'next', play * 0.72),
+                        const SizedBox(height: 8),
+                        MediaProgress(session: session),
+                        SizedBox(height: words ? 8 : 24),
+                        SizedBox(
+                          height: play,
+                          child: Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 16, children: [
+                            skip('Previous', LucideIcons.skipBack, 'prev', play * 0.72),
+                            SizedBox.square(
+                              dimension: play,
+                              child: CdjButton(
+                                label: playing ? 'Pause' : 'Play',
+                                colour: CdjButton.green,
+                                blink: !playing,
+                                onTap: () => session.send(const Media('playpause')),
+                                // both symbols, as printed on the deck
+                                child: const FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(LucideIcons.play), Icon(LucideIcons.pause)]),
+                                ),
+                              ),
+                            ),
+                            skip('Next', LucideIcons.skipForward, 'next', play * 0.72),
+                          ]),
+                        ),
                       ]),
                     ),
-                  ]),
-                ),
-                SizedBox(width: 80, child: VolumeSlider(session: session, vertical: true)),
-              ]);
-            }),
+                    SizedBox(width: 80, child: VolumeSlider(session: session, vertical: true)),
+                  ]);
+                }),
+              ),
+            ]),
           );
         },
+      );
+}
+
+/// The cover, hugely enlarged and darkened, as the light behind the lyrics.
+class _Backdrop extends StatefulWidget {
+  const _Backdrop({super.key, required this.session, required this.art});
+  final Session session;
+  final String art;
+
+  @override
+  State<_Backdrop> createState() => _BackdropState();
+}
+
+class _BackdropState extends State<_Backdrop> {
+  late final _bytes = widget.session.icon(widget.art);
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        key: const ValueKey('backdrop'),
+        child: RepaintBoundary(
+          child: FutureBuilder(
+            future: _bytes,
+            builder: (context, snap) => snap.data == null
+                ? const SizedBox.shrink()
+                : Stack(fit: StackFit.expand, children: [
+                    // A dozen pixels stretched over the screen is a soft blur, at no cost.
+                    Image.memory(snap.data!, cacheWidth: 12, fit: BoxFit.cover, filterQuality: FilterQuality.medium, gaplessPlayback: true),
+                    // dark enough to read on, black at the edges
+                    const DecoratedBox(decoration: BoxDecoration(gradient: RadialGradient(radius: 1.1, colors: [Color(0xA6000000), Color(0xF2000000)]))),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF000000), Color(0x00000000)], stops: [0, 0.3]),
+                      ),
+                    ),
+                  ]),
+          ),
+        ),
       );
 }
 
