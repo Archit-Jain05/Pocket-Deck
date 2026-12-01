@@ -162,6 +162,6 @@ void main() {
     await tap(tester, 'System controls');
     await tap(tester, 'Done');
     final saved = Layout.fromJson(session.store.layout!.toJson());
-    expect(saved.pages.last.kind, PageKind.system);
+    expect(saved.pages[saved.pages.length - 2].kind, PageKind.system);
   });
 }

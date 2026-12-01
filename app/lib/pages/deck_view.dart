@@ -43,6 +43,7 @@ class DeckViewState extends State<DeckView> {
   final _mediaSwitch = GameSwitch(); // the same idea; a running game comes first
   late final _playback = Playback(onStart: _mediaStarted, onStop: _mediaStopped);
   var _jumping = false; // a page change of ours, not the user's
+  var _mediaShown = false;
   var _movedInGame = false;
   var _mediaOwed = false; // media should have the screen once the game ends
   var _subscribed = false; // what the laptop was last told
@@ -50,6 +51,9 @@ class DeckViewState extends State<DeckView> {
   /// The pinned page's edit mode (the title bar's small pencil); off when you swipe away.
   final pinnedEditing = ValueNotifier(false);
   int? _gamePid;
+
+  /// The pages to swipe between: Now playing (the last) only while something plays.
+  List<DeckPage> get _shown => _mediaShown ? layout.pages : layout.pages.sublist(0, layout.pages.length - 1);
 
   Session get session => widget.session;
   bool get _gameOn => session.game.value?.state == 'started';
@@ -68,9 +72,10 @@ class DeckViewState extends State<DeckView> {
 
   /// Moves to a page without the user swiping (the game and media switches use this).
   void jumpTo(int index) {
-    if (index < 0 || index >= layout.pages.length || !_controller.hasClients) return;
+    final last = _shown.length - 1;
+    if (index < 0 || last < 0 || !_controller.hasClients) return;
     _jumping = true;
-    _controller.jumpToPage(index);
+    _controller.jumpToPage(math.min(index, last)); // past the end: that page has gone
     _jumping = false;
   }
 
@@ -79,6 +84,24 @@ class DeckViewState extends State<DeckView> {
   }
 
   void _mediaStarted() {
+    setState(() => _mediaShown = true);
+    // The new page can only be jumped to once it's built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_playback.on) return;
+      _measure();
+      _goToMedia();
+    });
+  }
+
+  /// A PageView doesn't measure itself again when a page away from the one on
+  /// screen comes or goes, so the scroll position is told how long it is now.
+  void _measure() {
+    if (!_controller.hasClients) return;
+    final position = _controller.position;
+    position.applyContentDimensions(0, math.max(0, _shown.length - 1) * position.viewportDimension);
+  }
+
+  void _goToMedia() {
     if (_gamePid != null) {
       _mediaOwed = true;
       return;
@@ -87,7 +110,18 @@ class DeckViewState extends State<DeckView> {
   }
 
   void _mediaStopped() {
-    if (_mediaSwitch.ended(current: page.value) case final to?) jumpTo(to);
+    final back = _mediaSwitch.ended(current: page.value);
+    final media = _shown.length - 1;
+    // Leave the page before it goes.
+    if (back != null) {
+      jumpTo(back);
+    } else if (page.value == media) {
+      jumpTo(media - 1);
+    }
+    setState(() => _mediaShown = false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _measure();
+    });
   }
 
   void _onGame() {
@@ -103,7 +137,7 @@ class DeckViewState extends State<DeckView> {
     } else if (g.state == 'ended' && _gamePid != null) {
       _gamePid = null;
       if (_switch.ended(current: page.value) case final to?) jumpTo(to);
-      if (_mediaOwed && _playback.on && !_movedInGame) _mediaStarted();
+      if (_mediaOwed && _playback.on && !_movedInGame) _goToMedia();
     }
     _syncStats();
   }
@@ -142,8 +176,8 @@ class DeckViewState extends State<DeckView> {
   Future<void> _editPages() async {
     final edited = await editPages(context, layout, appLabels: session.store.showAppLabels, onSettingChanged: () => session.store.save());
     if (edited == null || !mounted) return;
-    setState(() => layout = edited);
-    final last = math.max(0, layout.pages.length - 1);
+    setState(() => layout = edited..addMediaPage());
+    final last = math.max(0, _shown.length - 1);
     if (page.value > last) _controller.jumpToPage(last);
     page.value = math.min(page.value, last);
     _save();
@@ -187,7 +221,8 @@ class DeckViewState extends State<DeckView> {
           child: ValueListenableBuilder(
             valueListenable: page,
             builder: (context, at, _) {
-              final current = at < layout.pages.length ? layout.pages[at] : null;
+              final shown = _shown;
+              final current = at < shown.length ? shown[at] : null;
               return Row(children: [
                 Expanded(
                   child: Align(
@@ -200,7 +235,7 @@ class DeckViewState extends State<DeckView> {
                         child: SizedBox(
                           height: 40,
                           child: Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
-                            for (var i = 0; i < layout.pages.length; i++)
+                            for (var i = 0; i < shown.length; i++)
                               AnimatedContainer(
                                 duration: const Duration(milliseconds: 200),
                                 width: i == at ? 16 : 8,
@@ -269,7 +304,7 @@ class DeckViewState extends State<DeckView> {
           child: PageView(
             controller: _controller,
             onPageChanged: _onPage,
-            children: [for (final p in layout.pages) _page(p)],
+            children: [for (final p in _shown) _page(p)],
           ),
         ),
       ]),

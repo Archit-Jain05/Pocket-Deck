@@ -153,7 +153,7 @@ void main() {
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     final saved = Layout.fromJson(session.store.layout!.toJson());
-    expect(saved.pages.last.kind, PageKind.clock);
+    expect(saved.pages[saved.pages.length - 2].kind, PageKind.clock); // before Now playing, always last
   });
 
   testWidgets('left alone the clock dims; a game still switches to stats and back', (tester) async {

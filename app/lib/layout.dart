@@ -94,9 +94,11 @@ class Layout {
 
   int get mediaIndex => pages.indexWhere((p) => p.kind == PageKind.media);
 
-  /// Layouts saved before the media page existed get one at the end.
+  /// The media page is always there, and always last: it comes and goes on the
+  /// deck, and mustn't move the other pages. Older layouts get one.
   void addMediaPage() {
-    if (mediaIndex < 0) pages.add(_mediaPage());
+    final i = mediaIndex;
+    pages.add(i < 0 ? _mediaPage() : pages.removeAt(i));
   }
 
   static DeckPage _mediaPage() => DeckPage(id: 'media', kind: PageKind.media, title: 'Now playing');

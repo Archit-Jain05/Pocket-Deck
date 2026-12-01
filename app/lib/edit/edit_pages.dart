@@ -130,7 +130,7 @@ class _EditPagesState extends State<_EditPages> {
                 key: ValueKey(p.id),
                 leading: Icon(kindIcon(p.kind), color: C.accent),
                 title: Text(p.title),
-                subtitle: Text(kindName(p.kind), style: const TextStyle(color: C.muted)),
+                subtitle: Text(p.kind == PageKind.media ? 'Shown last, while something is playing' : kindName(p.kind), style: const TextStyle(color: C.muted)),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   IconButton(tooltip: 'Rename ${p.title}', icon: const Icon(LucideIcons.pencil), onPressed: () => rename(p)),
                   if (p.kind != PageKind.stats && p.kind != PageKind.media)

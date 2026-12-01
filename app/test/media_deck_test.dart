@@ -48,6 +48,11 @@ void main() {
     expect(Layout.fromJson(old.toJson()).mediaIndex, 1);
   });
 
+  test('the media page is kept last, with its name', () {
+    final layout = Layout([DeckPage(id: 'm', kind: PageKind.media, title: 'Music'), DeckPage(id: 'p', kind: PageKind.pinned, title: 'Pinned')])..addMediaPage();
+    expect(layout.pages.map((p) => p.title), ['Pinned', 'Music']);
+  });
+
   testWidgets('a deck with an old layout shows the media page when something plays', (tester) async {
     await open(tester, Layout([DeckPage(id: 'p', kind: PageKind.pinned, title: 'Pinned')]));
     await play(tester);
@@ -175,7 +180,46 @@ void main() {
     on('Game stats');
   });
 
-  testWidgets('the media page can be moved but not removed or added again', (tester) async {
+  Future<void> swipeOn(WidgetTester tester) async {
+    await tester.fling(find.byType(PageView), const Offset(-600, 0), 2000);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('with nothing playing there is no media page', (tester) async {
+    await open(tester);
+    for (var i = 0; i < 4; i++) {
+      await swipeOn(tester);
+    }
+    on('Game stats'); // the last page
+    expect(find.text('Now playing'), findsNothing);
+  });
+
+  testWidgets('it can be swiped to only while something plays', (tester) async {
+    await open(tester);
+    await play(tester);
+    await swipeBack(tester);
+    on('Game stats');
+    await swipeOn(tester);
+    on('Now playing');
+    await swipeBack(tester);
+    await play(tester, 'stopped');
+    await wait(tester, 6);
+    on('Game stats');
+    await swipeOn(tester);
+    on('Game stats');
+  });
+
+  testWidgets('stopping while you came back to it yourself leaves the page before it', (tester) async {
+    await open(tester);
+    await play(tester);
+    await swipeBack(tester);
+    await swipeOn(tester); // back on Now playing by hand
+    await play(tester, 'stopped');
+    await wait(tester, 6);
+    on('Game stats');
+  });
+
+  testWidgets('the media page cannot be removed or added again', (tester) async {
     await open(tester);
     await tester.tap(find.byTooltip('Edit pages'));
     await tester.pumpAndSettle();
