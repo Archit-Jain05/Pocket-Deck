@@ -1,9 +1,9 @@
 import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocketdeck/pages/cdj_button.dart';
 import 'package:pocketdeck/pages/media_page.dart';
 import 'package:pocketdeck/pages/turntable.dart';
 import 'package:pocketdeck/protocol/msg.dart';
@@ -33,17 +33,8 @@ void main() {
 
   TurntableState deck(WidgetTester tester) => tester.state<TurntableState>(find.byType(Turntable));
 
-  /// A point on the card, given in the widget's own units.
-  Offset on(WidgetTester tester, Offset units) {
-    final card = tester.getRect(find.byKey(const ValueKey('card')));
-    return card.topLeft + units * (card.width / Turntable.side);
-  }
-
-  /// A point on the progress ring, [turn] of the way round from the top.
-  Offset ring(WidgetTester tester, double turn) {
-    final a = turn * 2 * math.pi;
-    return on(tester, Turntable.centre + Offset(math.sin(a), -math.cos(a)) * Turntable.ring);
-  }
+  Slider seekBar(WidgetTester tester) => tester.widget<Slider>(find.byKey(const ValueKey('seek')));
+  CdjButtonState button(WidgetTester tester, String label) => tester.state<CdjButtonState>(find.byWidgetPredicate((w) => w is CdjButton && w.label == label));
 
   Future<void> seconds(WidgetTester tester, double n) async {
     for (var i = 0; i < n * 10; i++) {
@@ -60,23 +51,46 @@ void main() {
   });
 
   for (final size in [phoneLandscape, const Size(832, 384), const Size(1280, 800), const Size(740, 360)]) {
-    testWidgets('a square turntable card with the track fits $size', (tester) async {
+    testWidgets('the turntable holds only the cover; the track and controls sit beside it on $size', (tester) async {
       session.volume.value = const VolumeState(level: 1, muted: false);
-      session.media.value = media(title: 'A very long title that goes on and on ' * 8);
+      session.media.value = media(state: 'paused', title: 'A very long title that goes on and on ' * 8, position: 3600, duration: 36000);
       await open(tester, size: size);
-      final card = tester.getRect(find.byKey(const ValueKey('card')));
-      expect(card.width, closeTo(card.height, 0.5));
-      expect(card.center.dx, closeTo(size.width / 2, 1));
-      expect(card.height, closeTo(math.min(size.height - 56 - 24, (size.width - 32) * 0.6), 1));
-      expect(find.textContaining('A very long title'), findsOneWidget);
-      expect(find.text('Marconi Union'), findsOneWidget);
-      expect(find.text('Spotify'), findsOneWidget);
-      expect(tester.getRect(find.text('100%')).left, greaterThan(card.right));
+      final disc = tester.getRect(find.byKey(const ValueKey('turntable')));
+      expect(disc.width, closeTo(disc.height, 0.5));
+      expect(find.descendant(of: find.byType(Turntable), matching: find.byType(Text)), findsNothing);
+      for (final f in [find.textContaining('A very long title'), find.text('Marconi Union'), find.text('Spotify'), find.text('1:00:00'), find.text('-9:00:00'), find.text('100%'),
+        find.bySemanticsLabel('Play'), find.bySemanticsLabel('Pause'), find.bySemanticsLabel('Next')]) {
+        if (f.evaluate().isEmpty) continue;
+        expect(tester.getRect(f).left, greaterThan(disc.right));
+        expect(tester.getRect(f).right, lessThanOrEqualTo(size.width));
+        expect(tester.getRect(f).bottom, lessThanOrEqualTo(size.height));
+      }
+      expect(find.text('1:00:00'), findsOneWidget);
+      expect(find.text('-9:00:00'), findsOneWidget);
+      // play is the big one
+      expect(tester.getSize(find.bySemanticsLabel('Play')).width, greaterThan(tester.getSize(find.bySemanticsLabel('Next')).width));
       expect(find.byType(Scrollable), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });
   }
+
+  testWidgets('the deck button glows while playing and blinks while paused', (tester) async {
+    session.media.value = media();
+    await open(tester);
+    expect(button(tester, 'Pause').glowing, isTrue);
+    await seconds(tester, 1);
+    expect(button(tester, 'Pause').glowing, isTrue);
+    session.media.value = media(state: 'paused');
+    await tester.pump();
+    final seen = <bool>{};
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 500));
+      seen.add(button(tester, 'Play').glowing);
+    }
+    expect(seen, {true, false});
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('the record spins while playing and coasts to a stop on pause', (tester) async {
     session.media.value = media();
@@ -115,12 +129,12 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('shows the artwork on the record and its small copy', (tester) async {
+  testWidgets('shows the artwork on the record', (tester) async {
     session.iconBytes['art:x'] = png;
     session.media.value = media(state: 'paused', art: 'art:x');
     await open(tester);
     await tester.pump();
-    expect(find.byType(Image), findsNWidgets(2));
+    expect(find.byType(Image), findsOneWidget);
     session.media.value = media(state: 'paused', art: null);
     await tester.pump();
     expect(find.byType(Image), findsNothing);
@@ -133,7 +147,7 @@ void main() {
     await tester.pump();
     session.media.value = media(state: 'paused', title: 'Next', art: 'art:y');
     await tester.pump();
-    expect(find.byType(Image), findsNWidgets(2)); // still the old one
+    expect(find.byType(Image), findsOneWidget); // still the old one
     expect(deck(tester).artShown, 'art:x');
     session.iconBytes['art:y'] = png; // the laptop has it now
     await seconds(tester, 2);
@@ -147,7 +161,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel(label));
       await tester.pump(const Duration(milliseconds: 100));
     }
-    await tester.tapAt(on(tester, Turntable.centre));
+    await tester.tapAt(tester.getCenter(find.bySemanticsLabel(RegExp('Record'))));
     await tester.pump(const Duration(milliseconds: 100));
     expect(session.sent.whereType<Media>().map((m) => m.op), ['prev', 'playpause', 'next', 'playpause']);
     expect(buzzes, hasLength(4));
@@ -158,60 +172,48 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('dragging round the ring seeks once, on release, and holds there', (tester) async {
+  testWidgets('dragging the progress bar seeks once, on release, and holds there', (tester) async {
     session.media.value = media(state: 'paused', position: 0, duration: 100);
     await open(tester);
-    final drag = await tester.startGesture(ring(tester, 0.25));
-    await drag.moveTo(ring(tester, 0.4));
-    await drag.moveTo(ring(tester, 0.5));
+    final bar = tester.getRect(find.byKey(const ValueKey('seek')));
+    final drag = await tester.startGesture(bar.centerLeft + const Offset(16, 0));
+    await drag.moveTo(bar.center);
     await tester.pump();
     expect(session.sent, isEmpty);
-    expect(find.text('0:50 / 1:40'), findsOneWidget); // where you'd land
     await drag.up();
     await tester.pump();
     final seek = session.sent.single as MediaSeek;
-    expect(seek.position, closeTo(50, 2));
-    expect(deck(tester).progress, closeTo(0.5, 0.02));
-    expect(find.textContaining('/ 1:40'), findsNothing);
+    expect(seek.position, closeTo(50, 3));
+    expect(seekBar(tester).value, seek.position);
+    expect(buzzes, hasLength(1));
     // The laptop's next word wins.
     session.media.value = media(state: 'paused', position: 60, duration: 100);
     await tester.pump();
-    expect(deck(tester).progress, closeTo(0.6, 0.001));
-  });
-
-  testWidgets('dragging past the top stops at the end instead of jumping across', (tester) async {
-    session.media.value = media(state: 'paused', position: 0, duration: 100);
-    await open(tester);
-    final drag = await tester.startGesture(ring(tester, 0.9));
-    await drag.moveTo(ring(tester, 0.97));
-    await drag.moveTo(ring(tester, 0.08));
-    await drag.up();
-    expect((session.sent.single as MediaSeek).position, 100);
-    await tester.pump(const Duration(seconds: 4));
+    expect(seekBar(tester).value, 60);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('a seek the app ignores lets go after a few seconds', (tester) async {
     session.media.value = media(state: 'paused', position: 0, duration: 100);
     await open(tester);
-    await tester.tapAt(ring(tester, 0.5));
+    await tester.tapAt(tester.getCenter(find.byKey(const ValueKey('seek'))));
     await tester.pump();
-    expect(deck(tester).progress, greaterThan(0.4));
+    expect(seekBar(tester).value, greaterThan(40));
     await seconds(tester, 4);
-    expect(deck(tester).progress, 0);
+    expect(seekBar(tester).value, 0);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('no seeking when the app cannot, or the length is unknown', (tester) async {
     session.media.value = media(state: 'paused', canSeek: false);
     await open(tester);
-    await tester.tapAt(ring(tester, 0.5));
-    await tester.pump(const Duration(milliseconds: 100));
+    expect(seekBar(tester).onChanged, isNull);
     session.media.value = media(state: 'paused', duration: 0, canSeek: false, position: 5);
     await tester.pump();
-    await tester.tapAt(ring(tester, 0.5));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(session.sent, isEmpty);
-    expect(deck(tester).progress, 0);
+    expect(seekBar(tester).onChanged, isNull);
+    expect(find.text('--:--'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('the volume slider works the laptop volume, and mute buzzes', (tester) async {
