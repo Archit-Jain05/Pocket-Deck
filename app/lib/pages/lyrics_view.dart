@@ -24,6 +24,7 @@ class LyricsView extends StatefulWidget {
 
 class _LyricsViewState extends State<LyricsView> {
   static const _lead = 0.3; // seconds: show a line just as it starts to be sung
+  static const _long = 34; // characters: more than about two rows' worth
   late final Timer _tick;
   Lyrics? _words;
   var _looking = true;
@@ -144,6 +145,8 @@ class _LyricsViewState extends State<LyricsView> {
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: style.copyWith(
+                // a long line is set a little smaller, so its neighbours still show
+                fontSize: words.lines[i].text.length > _long ? size * 0.8 : size,
                 color: now ? const Color(0xFFFFFFFF) : const Color(0xFFC9D4EA),
                 shadows: now ? [Shadow(color: C.accent.withValues(alpha: 0.65), blurRadius: 24), const Shadow(color: Color(0xCC000000), blurRadius: 6, offset: Offset(0, 2))] : null,
               ),

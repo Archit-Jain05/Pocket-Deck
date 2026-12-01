@@ -128,6 +128,19 @@ class _Backdrop extends StatefulWidget {
 class _BackdropState extends State<_Backdrop> {
   late final _bytes = widget.session.icon(widget.art);
 
+  /// [child], clear at the first and last [stops] between [from] and [to].
+  Widget _fade(Alignment from, Alignment to, List<double> stops, Widget child) => ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (r) => LinearGradient(
+          begin: from,
+          end: to,
+          // the last stop pair is opaque when it sits at the very end
+          colors: [const Color(0x00000000), const Color(0xFF000000), const Color(0xFF000000), Color(stops[2] == 1 ? 0xFF000000 : 0x00000000)],
+          stops: stops,
+        ).createShader(r),
+        child: child,
+      );
+
   @override
   Widget build(BuildContext context) => IgnorePointer(
         key: const ValueKey('backdrop'),
@@ -136,17 +149,22 @@ class _BackdropState extends State<_Backdrop> {
             future: _bytes,
             builder: (context, snap) => snap.data == null
                 ? const SizedBox.shrink()
-                : Stack(fit: StackFit.expand, children: [
-                    // A dozen pixels stretched over the screen is a soft blur, at no cost.
-                    Image.memory(snap.data!, cacheWidth: 12, fit: BoxFit.cover, filterQuality: FilterQuality.medium, gaplessPlayback: true),
-                    // dark enough to read on, black at the edges
-                    const DecoratedBox(decoration: BoxDecoration(gradient: RadialGradient(radius: 1.1, colors: [Color(0xA6000000), Color(0xF2000000)]))),
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF000000), Color(0x00000000)], stops: [0, 0.3]),
-                      ),
+                // fading to nothing at the sides and the top, so it has no edges
+                : _fade(
+                    Alignment.centerLeft,
+                    Alignment.centerRight,
+                    const [0, 0.16, 0.84, 1],
+                    _fade(
+                      Alignment.topCenter,
+                      Alignment.bottomCenter,
+                      const [0, 0.35, 1, 1],
+                      Stack(fit: StackFit.expand, children: [
+                        // A dozen pixels stretched over the screen is a soft blur, at no cost.
+                        Image.memory(snap.data!, cacheWidth: 12, fit: BoxFit.cover, filterQuality: FilterQuality.medium, gaplessPlayback: true),
+                        const ColoredBox(color: Color(0xBF000000)), // dark enough to read on
+                      ]),
                     ),
-                  ]),
+                  ),
           ),
         ),
       );
