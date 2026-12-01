@@ -100,13 +100,17 @@ public static class ClaudeSessions
         return line.Length == 0 ? null : line.Length > NameLength ? line[..NameLength] : line;
     }
 
-    /// Windows Terminal arguments: open [folder] and run Claude Code in it,
-    /// reopening the session [resume] if given.
-    public static string TerminalArgs(string folder, string claude, string? resume)
+    /// Windows Terminal arguments: open [folder] with Claude Code running in
+    /// PowerShell ([shell]), reopening the session [resume] if given. The shell
+    /// stays open when Claude exits.
+    public static string TerminalArgs(string folder, string shell, string claude, string? resume)
     {
         if (resume is not null && !Guid.TryParseExact(resume, "D", out _)) throw new ArgumentException("Not a session id.", nameof(resume));
+        // Encoded, so nothing in a path is read as more command, by wt or PowerShell.
+        var command = $"& '{claude.Replace("'", "''")}'" + (resume is null ? "" : $" --resume {resume}");
+        var encoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(command));
         // wt splits commands at ';' unless escaped; a trailing '\' would swallow the closing quote.
         var dir = folder.EndsWith('\\') ? folder + "." : folder;
-        return $"-d \"{dir.Replace(";", "\\;")}\" \"{claude.Replace(";", "\\;")}\"" + (resume is null ? "" : $" --resume {resume}");
+        return $"-d \"{dir.Replace(";", "\\;")}\" \"{shell.Replace(";", "\\;")}\" -NoLogo -NoExit -EncodedCommand {encoded}";
     }
 }

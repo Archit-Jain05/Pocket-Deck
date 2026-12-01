@@ -57,7 +57,11 @@ public sealed class PulseSources : IWidgetSources
 
     public IReadOnlyList<ClaudeSession> ClaudeSessions() => ClaudeSource.Sessions();
 
-    public string? StartClaude(string folder, string? resume) => ClaudeSource.Start(folder, resume, Find("claude.exe"));
+    public string? StartClaude(string folder, string? resume) => ClaudeSource.Start(folder, resume, Find("claude.exe"),
+        Find("pwsh.exe") ?? Installed(@"PowerShell\7\pwsh.exe"));
+
+    static string? Installed(string under) =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), under) is var p && File.Exists(p) ? p : null;
 
     public async Task<int> ActAsync(params string[] args) =>
         CanAct && await UserProcess.RunAsync(PulseAct, args, TimeSpan.FromSeconds(20)) is { } result ? result.Exit : -1;

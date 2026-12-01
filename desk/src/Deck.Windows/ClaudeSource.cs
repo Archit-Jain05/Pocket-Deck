@@ -74,16 +74,17 @@ static class ClaudeSource
 
     /// Opens a Windows Terminal in [folder] running Claude Code, as the user
     /// (never elevated). Null on success, else what's wrong.
-    public static string? Start(string folder, string? resume, string? claude)
+    public static string? Start(string folder, string? resume, string? claude, string? shell)
     {
         var terminal = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WindowsApps\wt.exe");
         Log($"open {(resume is null ? "new session" : "resume " + resume)} in {folder}");
         if (claude is null) return "Claude Code isn't installed on the laptop.";
         if (!File.Exists(terminal)) return "Windows Terminal isn't installed on the laptop.";
+        if (shell is null) return "PowerShell 7 isn't installed on the laptop.";
         if (!Directory.Exists(folder)) return "That folder isn't there any more.";
         try
         {
-            Launcher.Run(terminal, ClaudeSessions.TerminalArgs(folder, claude, resume));
+            Launcher.Run(terminal, ClaudeSessions.TerminalArgs(folder, shell, claude, resume));
             return null;
         }
         catch (Exception e)

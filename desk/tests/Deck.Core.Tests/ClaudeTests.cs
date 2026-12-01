@@ -49,14 +49,29 @@ public class ClaudeSessionsTests
         Assert.Equal(["new", "orphan"], list.Select(c => c.Id)); // its continuation is missing: keep it
     }
 
-    [Fact] public void Terminal_arguments_quote_the_folder_and_keep_wt_from_splitting_it() {
-        Assert.Equal(@"-d ""D:\My Work"" ""C:\bin\claude.exe""", ClaudeSessions.TerminalArgs(@"D:\My Work", @"C:\bin\claude.exe", resume: null));
-        Assert.Equal(@"-d ""D:\a\;b"" ""c.exe"" --resume 0f8fad5b-d9cb-469f-a165-70867728950e", ClaudeSessions.TerminalArgs(@"D:\a;b", "c.exe", "0f8fad5b-d9cb-469f-a165-70867728950e"));
-        Assert.Equal(@"-d ""D:\."" ""c.exe""", ClaudeSessions.TerminalArgs(@"D:\", "c.exe", null)); // a trailing \ would eat the quote
+    const string Id = "0f8fad5b-d9cb-469f-a165-70867728950e";
+
+    static (string Before, string Command) Split(string args) {
+        var parts = args.Split(" -EncodedCommand ");
+        return (parts[0], System.Text.Encoding.Unicode.GetString(Convert.FromBase64String(parts[1])));
+    }
+
+    [Fact] public void Claude_runs_in_PowerShell_which_stays_open() {
+        var (before, command) = Split(ClaudeSessions.TerminalArgs(@"D:\My Work", @"C:\PS 7\pwsh.exe", @"C:\bin\claude.exe", resume: null));
+        Assert.Equal(@"-d ""D:\My Work"" ""C:\PS 7\pwsh.exe"" -NoLogo -NoExit", before);
+        Assert.Equal(@"& 'C:\bin\claude.exe'", command);
+        Assert.Equal($@"& 'C:\bin\claude.exe' --resume {Id}", Split(ClaudeSessions.TerminalArgs(@"D:\a", "pwsh.exe", @"C:\bin\claude.exe", Id)).Command);
+    }
+
+    [Fact] public void Odd_paths_cannot_break_out() {
+        var (before, command) = Split(ClaudeSessions.TerminalArgs(@"D:\a;b", "pwsh.exe", @"C:\it's; here\claude.exe", null));
+        Assert.StartsWith(@"-d ""D:\a\;b""", before); // wt splits at an unescaped ';'
+        Assert.Equal(@"& 'C:\it''s; here\claude.exe'", command);
+        Assert.StartsWith(@"-d ""D:\.""", ClaudeSessions.TerminalArgs(@"D:\", "pwsh.exe", "c.exe", null)); // a trailing \ would eat the quote
     }
 
     [Fact] public void Only_a_session_id_goes_on_the_command_line() =>
-        Assert.Throws<ArgumentException>(() => ClaudeSessions.TerminalArgs(@"D:\a", "c.exe", "x; calc"));
+        Assert.Throws<ArgumentException>(() => ClaudeSessions.TerminalArgs(@"D:\a", "pwsh.exe", "c.exe", "x; calc"));
 }
 
 public class ClaudeServiceTests
