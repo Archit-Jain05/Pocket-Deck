@@ -5,18 +5,21 @@ import 'package:flutter/material.dart';
 
 /// OLED burn-in care for a screen that stays on: everything shifts by up to
 /// 2 px in a slow circle once a minute, and after two minutes without a
-/// touch a 50% dark veil comes down, lifted by the next touch (which also
-/// does what it normally would). While [keepBright] is true (a game is on) it never dims.
+/// touch [idleScreen] covers it under a 50% dark veil. The next touch only
+/// brings the screen back (it never presses something that was hidden).
+/// While [keepBright] is true (a game is on, or the screen is locked bright)
+/// it never idles.
 class BurnInGuard extends StatefulWidget {
   const BurnInGuard({
     super.key,
     required this.child,
+    required this.idleScreen,
     this.keepBright,
     this.idle = const Duration(minutes: 2),
     this.shiftEvery = const Duration(minutes: 1),
   });
 
-  final Widget child;
+  final Widget child, idleScreen;
   final ValueListenable<bool>? keepBright;
   final Duration idle, shiftEvery;
 
@@ -78,10 +81,19 @@ class _BurnInGuardState extends State<BurnInGuard> {
         child: Stack(fit: StackFit.expand, children: [
           Transform.translate(key: const Key('burn-in-shift'), offset: _path[_step % _path.length], child: widget.child),
           if (_dim)
-            // Only a tint: the touch goes straight through to what's under it.
-            const IgnorePointer(
-              key: Key('burn-in-veil'),
-              child: ColoredBox(color: Color(0x80000000)), // 50% black: dimmer pixels wear slower, the deck stays visible
+            // Opaque to touches, so the one that wakes it reaches nothing underneath.
+            MetaData(
+              behavior: HitTestBehavior.opaque,
+              child: IgnorePointer(
+                child: Stack(fit: StackFit.expand, children: [
+                  ColoredBox(
+                    color: const Color(0xFF000000),
+                    child: Transform.translate(offset: _path[_step % _path.length], child: widget.idleScreen),
+                  ),
+                  // 50% black: dimmer pixels wear slower, the clock stays readable.
+                  const ColoredBox(key: Key('burn-in-veil'), color: Color(0x80000000)),
+                ]),
+              ),
             ),
         ]),
       );

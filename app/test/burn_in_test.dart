@@ -14,6 +14,7 @@ void main() {
   Widget guarded() => MaterialApp(
         home: BurnInGuard(
           keepBright: gameOn,
+          idleScreen: const Center(child: Text('Idle clock')),
           child: Center(child: TextButton(key: const Key('tile'), onPressed: () => taps++, child: const Text('Tile'))),
         ),
       );
@@ -32,13 +33,23 @@ void main() {
     expect(dimmed(tester), isTrue);
   });
 
-  testWidgets('a touch on the dimmed screen wakes it and presses what was touched', (tester) async {
+  testWidgets('the idle screen covers everything; a touch only brings the deck back', (tester) async {
     await tester.pumpWidget(guarded());
     await tester.pump(const Duration(minutes: 3));
     await tester.tap(find.byKey(const Key('tile')), warnIfMissed: false);
     await tester.pump();
     expect(dimmed(tester), isFalse);
+    expect(find.text('Idle clock'), findsNothing);
+    expect(taps, 0); // it was hidden under the clock
+    await tester.tap(find.byKey(const Key('tile')));
     expect(taps, 1);
+  });
+
+  testWidgets('after idling it shows the idle screen', (tester) async {
+    await tester.pumpWidget(guarded());
+    expect(find.text('Idle clock'), findsNothing);
+    await tester.pump(const Duration(minutes: 3));
+    expect(find.text('Idle clock'), findsOneWidget);
   });
 
   testWidgets('touching keeps it bright', (tester) async {

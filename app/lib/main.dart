@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -12,6 +13,7 @@ import 'link/open_link.dart';
 import 'link/tcp_link.dart';
 import 'look/burn_in.dart';
 import 'look/look.dart';
+import 'pages/clock_page.dart';
 import 'pages/deck_view.dart';
 import 'session.dart';
 
@@ -26,8 +28,8 @@ Future<void> main() async {
   store.device = view.physicalSize.shortestSide / view.devicePixelRatio >= 600 ? 'Tablet' : 'Phone';
 
   final session = Session(open: () => openLink(store, usb: TcpLink.connect, bluetooth: BtLink.connect), store: store);
-  // The screen stays on while connected, and nowhere else.
-  session.state.addListener(() => WakelockPlus.toggle(enable: session.state.value == LinkState.connected));
+  // While the app is on screen the device doesn't sleep or lock itself.
+  unawaited(WakelockPlus.enable());
   session.start();
   runApp(PocketDeck(session: session));
 }
@@ -45,22 +47,24 @@ class PocketDeckState extends State<PocketDeck> {
   final deck = GlobalKey<DeckViewState>();
   Session get session => widget.session;
 
-  /// A game is on: the burn-in guard keeps the stats bright.
-  final gameOn = ValueNotifier(false);
+  /// The screen must stay as it is: a game is on, or it's locked bright.
+  final keepBright = ValueNotifier(false);
 
-  void _onGame() => gameOn.value = session.game.value?.state == 'started';
+  void _onKeepBright() => keepBright.value = session.game.value?.state == 'started' || session.store.stayBright.value;
 
   @override
   void initState() {
     super.initState();
-    session.game.addListener(_onGame);
-    _onGame();
+    session.game.addListener(_onKeepBright);
+    session.store.stayBright.addListener(_onKeepBright);
+    _onKeepBright();
   }
 
   @override
   void dispose() {
-    session.game.removeListener(_onGame);
-    gameOn.dispose();
+    session.game.removeListener(_onKeepBright);
+    session.store.stayBright.removeListener(_onKeepBright);
+    keepBright.dispose();
     super.dispose();
   }
 
@@ -74,13 +78,19 @@ class PocketDeckState extends State<PocketDeck> {
           scaffoldBackgroundColor: C.bg,
           colorScheme: const ColorScheme.dark(primary: C.accent, onPrimary: C.onAccent, surface: C.surface, error: C.error),
         ),
+        // Over every screen (deck, trackpad, editors): the OLED is guarded, and
+        // left alone it becomes a dimmed clock.
+        builder: (context, child) => BurnInGuard(
+          keepBright: keepBright,
+          idleScreen: Material(type: MaterialType.transparency, child: ClockPage(session: session)),
+          child: child!,
+        ),
         home: Scaffold(
           body: DotGround(
             child: ValueListenableBuilder(
               valueListenable: session.state,
               builder: (context, state, _) => switch (state) {
-                // The screen stays on while connected: guard the OLED against burn-in.
-                LinkState.connected || LinkState.reconnecting => BurnInGuard(keepBright: gameOn, child: Stack(children: [
+                LinkState.connected || LinkState.reconnecting => Stack(children: [
                     AbsorbPointer(
                       absorbing: state == LinkState.reconnecting,
                       child: AnimatedOpacity(
@@ -90,7 +100,7 @@ class PocketDeckState extends State<PocketDeck> {
                       ),
                     ),
                     if (state == LinkState.reconnecting) const _Reconnecting(),
-                  ])),
+                  ]),
                 _ => ConnectScreen(session: session),
               },
             ),

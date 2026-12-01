@@ -246,6 +246,19 @@ class DeckViewState extends State<DeckView> {
                       buzz();
                       _editPages();
                     }),
+                    ValueListenableBuilder(
+                      valueListenable: session.store.stayBright,
+                      builder: (context, locked, _) => IconButton(
+                        tooltip: locked ? 'Let the screen dim' : 'Keep the screen bright',
+                        style: roundButton(),
+                        icon: Icon(locked ? LucideIcons.lock : LucideIcons.lockOpen, size: 20, color: locked ? C.accent : C.text),
+                        onPressed: () {
+                          buzz();
+                          session.store.stayBright.value = !locked;
+                          session.store.save();
+                        },
+                      ),
+                    ),
                   ]))),
                 ),
               ]);

@@ -166,7 +166,7 @@ void main() {
     await tester.pumpWidget(PocketDeck(session: session));
     await tester.pump(const Duration(minutes: 3));
     expect(find.byKey(const Key('burn-in-veil')), findsOneWidget);
-    expect(find.byType(ClockPage), findsOneWidget); // still there under the veil
+    expect(find.byType(ClockPage), findsNWidgets(2)); // the idle clock, over the clock page
     session.game.value = const Game(state: 'started', name: 'Doom', pid: 9);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('burn-in-veil')), findsNothing);
