@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import 'layout.dart';
 import 'link/link.dart';
+import 'lyrics.dart';
 import 'protocol/msg.dart';
 import 'weather.dart';
 import 'widget_state.dart';
@@ -38,6 +39,9 @@ class Store {
   /// The title bar's row of page icons, folded away or out.
   final pagesOpen = ValueNotifier(false);
 
+  /// Now playing shows the song's words in place of its title.
+  final showLyrics = ValueNotifier(false);
+
   static Future<Store> load(File file) async {
     final s = Store(file);
     try {
@@ -49,6 +53,7 @@ class Store {
       s.showAppLabels.value = j['showAppLabels'] as bool? ?? false;
       s.stayBright.value = j['stayBright'] as bool? ?? false;
       s.pagesOpen.value = j['pagesOpen'] as bool? ?? false;
+      s.showLyrics.value = j['showLyrics'] as bool? ?? false;
       s.trackpadSpeed.value = ((j['trackpadSpeed'] as num?)?.toDouble() ?? 1).clamp(0.5, 2.5);
       s.place = Place.fromJson(j['place']);
       try {
@@ -71,7 +76,7 @@ class Store {
   /// Saves what's here now. Saves run one after another in the order asked
   /// (callers often don't wait), so the last one asked for is what's kept.
   Future<void> save() {
-    final json = jsonEncode({'token': token, 'device': device, 'btAddress': btAddress, 'btName': btName, 'showAppLabels': showAppLabels.value, 'stayBright': stayBright.value, 'trackpadSpeed': trackpadSpeed.value, 'pagesOpen': pagesOpen.value, 'layout': layout?.toJson(), 'place': place?.toJson()});
+    final json = jsonEncode({'token': token, 'device': device, 'btAddress': btAddress, 'btName': btName, 'showAppLabels': showAppLabels.value, 'stayBright': stayBright.value, 'trackpadSpeed': trackpadSpeed.value, 'pagesOpen': pagesOpen.value, 'showLyrics': showLyrics.value, 'layout': layout?.toJson(), 'place': place?.toJson()});
     return _saving = _saving.catchError((Object _) {}).then((_) => _write(json));
   }
 
@@ -119,6 +124,9 @@ class Session {
   final controls = ValueNotifier<SystemState?>(null);
 
   final media = ValueNotifier<MediaState?>(null);
+
+  /// Lyrics found this run, by "title\nartist".
+  final lyrics = <String, Lyrics>{};
 
   /// How long ago [media] arrived, to move its position on.
   final mediaAge = Stopwatch()..start();

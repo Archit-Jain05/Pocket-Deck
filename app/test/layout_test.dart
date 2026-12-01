@@ -93,11 +93,13 @@ void main() {
     store.stayBright.value = true;
     store.trackpadSpeed.value = 1.75;
     store.pagesOpen.value = true;
+    store.showLyrics.value = true;
     await store.save();
     final loaded = await Store.load(store.file);
     expect(loaded.stayBright.value, isTrue);
     expect(loaded.trackpadSpeed.value, 1.75);
     expect(loaded.pagesOpen.value, isTrue);
+    expect(loaded.showLyrics.value, isTrue);
     await dir.delete(recursive: true);
   });
 }
