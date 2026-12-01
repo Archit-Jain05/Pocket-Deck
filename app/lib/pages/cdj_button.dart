@@ -67,8 +67,8 @@ class CdjButtonState extends State<CdjButton> {
           aspectRatio: 1,
           child: LayoutBuilder(builder: (context, box) {
             final size = box.biggest.shortestSide;
-            final bezel = size * 0.04, ring = size * 0.07;
-            final colour = glowing ? widget.colour : Color.lerp(widget.colour, Colors.black, 0.68)!;
+            final bezel = size * 0.045, ring = size * 0.025; // a thin lit line
+            final colour = Color.lerp(widget.colour, Colors.black, glowing ? 0.2 : 0.72)!;
             return AnimatedScale(
               scale: _down ? 0.95 : 1,
               duration: const Duration(milliseconds: 80),
@@ -86,7 +86,7 @@ class CdjButtonState extends State<CdjButton> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: colour,
-                      boxShadow: [if (glowing) BoxShadow(color: widget.colour.withValues(alpha: 0.55), blurRadius: size * 0.16)],
+                      boxShadow: [if (glowing) BoxShadow(color: widget.colour.withValues(alpha: 0.18), blurRadius: size * 0.06)],
                     ),
                     child: Padding(
                       padding: EdgeInsets.all(ring),
