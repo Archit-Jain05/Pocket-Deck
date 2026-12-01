@@ -49,7 +49,7 @@ public sealed record Media(string Op) : Msg;                         // playpaus
 public sealed record VolumeCmd(string Op, double? Level = null) : Msg; // up | down | mute | set; Level 0..1
 public sealed record IconGet(string Key) : Msg;
 public sealed record AppsGet : Msg;
-public sealed record MouseCmd(string Op, int Dx = 0, int Dy = 0) : Msg; // move | scroll | zoom | left | right | down | up
+public sealed record MouseCmd(string Op, int Dx = 0, int Dy = 0) : Msg; // move | scroll | zoom | left | right | down | up | switch | switch_end | switch_cancel
 public sealed record StatsSub(bool On) : Msg;
 public sealed record MediaSeek(double Position) : Msg;              // seconds
 

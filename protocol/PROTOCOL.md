@@ -20,7 +20,7 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 | `media` | `op` `playpause` \| `next` \| `prev` \| `stop` | Media keys. |
 | `volume` | `op` `up` \| `down` \| `mute` \| `set`, `level` 0..1? | Master volume. `level` only with `set`. |
 | `icon_get` | `key` string | Ask for an icon by key. |
-| `mouse` | `op` `move` \| `scroll` \| `zoom` \| `left` \| `right` \| `down` \| `up`, `dx` int, `dy` int | The trackpad. `move`: pixels. `scroll`: wheel units (120 a notch). `zoom`: `dy` wheel units with Ctrl held. Distances are clamped to 2000; a held button is released after 10 s of silence. |
+| `mouse` | `op` `move` \| `scroll` \| `zoom` \| `left` \| `right` \| `down` \| `up` \| `switch` \| `switch_end` \| `switch_cancel`, `dx` int, `dy` int | The trackpad. `move`: pixels. `scroll`: wheel units (120 a notch). `zoom`: `dy` wheel units with Ctrl held. `switch`: open the window switcher (Alt held) and move one window, back if `dx` < 0; `switch_end` picks it, `switch_cancel` closes it. Distances are clamped to 2000; a held button is released after 10 s of silence. |
 | `apps_get` | — | Ask for the app list. |
 | `stats_sub` | `on` bool | Start or stop `stats` messages. |
 | `commands_get` | — | Ask for the laptop's commands. |

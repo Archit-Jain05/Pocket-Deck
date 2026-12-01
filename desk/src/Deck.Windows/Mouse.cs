@@ -11,8 +11,19 @@ public sealed class Mouse : IDisposable
     readonly Lock _gate = new();
     readonly System.Threading.Timer _release;
     bool _held;
+    bool _switching; // Alt is down: the window switcher is open
 
-    public Mouse() => _release = new System.Threading.Timer(_ => Release());
+    public Mouse() => _release = new System.Threading.Timer(_ => LetGo());
+
+    /// The phone went quiet or Desk is closing: nothing stays pressed.
+    void LetGo()
+    {
+        lock (_gate)
+        {
+            EndSwitch(cancel: false);
+            Release();
+        }
+    }
 
     /// [m] must have passed MouseRule.Check. Scroll: Dx/Dy are wheel units (120 a notch).
     public void Apply(MouseCmd m)
@@ -35,9 +46,25 @@ public sealed class Mouse : IDisposable
                 case "right": Send(MOUSE_EVENT_FLAGS.MOUSEEVENTF_RIGHTDOWN); Send(MOUSE_EVENT_FLAGS.MOUSEEVENTF_RIGHTUP); break;
                 case "down": Send(MOUSE_EVENT_FLAGS.MOUSEEVENTF_LEFTDOWN); _held = true; break;
                 case "up": Release(); break;
+                case "switch": // Alt held, Tab per step (Shift+Tab backwards)
+                    if (m.Dx == 0) break;
+                    if (!_switching) { WindowCommands.Send([WindowCommands.Key(VIRTUAL_KEY.VK_MENU, up: false)]); _switching = true; }
+                    if (m.Dx < 0) Input.Press([0x10 /* Shift */, 0x09 /* Tab */]);
+                    else Input.Press([0x09]);
+                    break;
+                case "switch_end": EndSwitch(cancel: false); break;
+                case "switch_cancel": EndSwitch(cancel: true); break;
             }
-            if (_held) _release.Change(HoldLimit, Timeout.InfiniteTimeSpan);
+            if (_held || _switching) _release.Change(HoldLimit, Timeout.InfiniteTimeSpan);
         }
+    }
+
+    void EndSwitch(bool cancel)
+    {
+        if (!_switching) return;
+        _switching = false;
+        if (cancel) Input.Press([0x1B /* Esc */]);
+        WindowCommands.Send([WindowCommands.Key(VIRTUAL_KEY.VK_MENU, up: true)]);
     }
 
     void Release()
@@ -61,7 +88,7 @@ public sealed class Mouse : IDisposable
 
     public void Dispose()
     {
-        Release();
+        LetGo();
         _release.Dispose();
     }
 }
