@@ -91,8 +91,11 @@ void main() {
     final store = Store(File('${dir.path}/s.json'));
     expect(store.stayBright.value, isFalse);
     store.stayBright.value = true;
+    store.trackpadSpeed.value = 1.75;
     await store.save();
-    expect((await Store.load(store.file)).stayBright.value, isTrue);
+    final loaded = await Store.load(store.file);
+    expect(loaded.stayBright.value, isTrue);
+    expect(loaded.trackpadSpeed.value, 1.75);
     await dir.delete(recursive: true);
   });
 }
