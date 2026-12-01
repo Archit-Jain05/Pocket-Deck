@@ -51,10 +51,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let hint = handler.mediaHint {
             menu.addItem(withTitle: hint, action: nil, keyEquivalent: "")
         }
+        if let due = iphoneDue() {
+            menu.addItem(withTitle: due, action: nil, keyEquivalent: "")
+        }
         menu.addItem(.separator())
         menu.addItem(withTitle: "Pair a device…", action: #selector(pair), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit PocketDeck", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    }
+
+    /// Two days before the iPhone app stops opening (a free Apple account
+    /// signs it for 7 days), a reminder; app/install-iphone.sh leaves the date.
+    private func iphoneDue() -> String? {
+        let file = Self.folder.appendingPathComponent("iphone-expires")
+        guard let text = try? String(contentsOf: file, encoding: .utf8),
+              let until = ISO8601DateFormatter().date(from: text.trimmingCharacters(in: .whitespacesAndNewlines)) else { return nil }
+        if until < Date() { return "The iPhone app has expired: run app/install-iphone.sh" }
+        guard until.timeIntervalSinceNow < 2 * 86_400 else { return nil }
+        let f = DateFormatter()
+        f.dateFormat = "EEE h:mm a"
+        return "The iPhone app stops opening \(f.string(from: until)): run app/install-iphone.sh"
     }
 
     @objc private func pair() {

@@ -202,3 +202,55 @@ extension PairingStore {
         #expect(!YouTubeTab.isYouTube("https://www.youtube.com/"))
     }
 }
+
+@Suite struct ClaudeTests {
+    @Test func yourNameBeatsClaudesTitle() {
+        let lines = [
+            #"{"type":"ai-title","aiTitle":"Fix   the\nbuild"}"#,
+            #"{"type":"custom-title","customTitle":"api"}"#,
+            #"{"type":"ai-title","aiTitle":"Later title"}"#,
+        ]
+        #expect(ClaudeSessions.name(in: lines) == "api")
+        #expect(ClaudeSessions.name(in: [lines[0]]) == "Fix the build")
+        #expect(ClaudeSessions.name(in: [#"{"type":"user"}"#, "{cut off"]) == nil)
+    }
+
+    @Test func theFolderItIsKeptUnderWins() {
+        let lines = [#"{"cwd":"/Users/sam/other"}"#, #"{"cwd":"/Users/sam/Pocket-Deck"}"#]
+        #expect(ClaudeSessions.project(of: "/Users/sam/Pocket-Deck") == "-Users-sam-Pocket-Deck")
+        #expect(ClaudeSessions.folder(in: lines, project: "-Users-sam-Pocket-Deck") == "/Users/sam/Pocket-Deck")
+        #expect(ClaudeSessions.folder(in: lines, project: "-elsewhere") == "/Users/sam/other")
+    }
+
+    @Test func aCarriedOnChatShowsOnce() {
+        let old = ClaudeSession(id: "a", name: "old", folder: "/x"), new = ClaudeSession(id: "b", name: "new", folder: "/x")
+        let into = ClaudeSessions.continuedIn([#"{"type":"continued-in","continuedInSessionId":"b"}"#])
+        #expect(into == "b")
+        #expect(ClaudeSessions.current([(new, nil), (old, into)]) == [new])
+        #expect(ClaudeSessions.continuedIn([#"{"type":"continued-in","continuedInSessionId":"b"}"#, #"{"type":"user"}"#]) == nil)
+        #expect(ClaudeSessions.isSessionId("0f8fad5b-d9cb-469f-a165-70867728950e"))
+        #expect(!ClaudeSessions.isSessionId("0f8fad5b; rm -rf ~"))
+    }
+}
+
+@Suite struct GitHubTests {
+    @Test func contributionsAndRepositories() {
+        let reply = """
+        {"data":{"viewer":{"login":"sam","followers":{"totalCount":3},
+          "contributionsCollection":{"contributionCalendar":{"totalContributions":12,"weeks":[
+            {"contributionDays":[{"date":"2026-11-22","weekday":0,"contributionLevel":"NONE"},{"date":"2026-11-23","weekday":1,"contributionLevel":"FOURTH_QUARTILE"}]}]}},
+          "repositories":{"totalCount":2,"nodes":[
+            {"name":"deck","url":"https://github.com/sam/deck","isPrivate":false,"stargazerCount":5,"pushedAt":"2026-12-01T10:00:00Z","primaryLanguage":{"name":"Dart","color":"#00B4AB"}},
+            {"name":"elsewhere","url":"https://evil.example/x","isPrivate":true,"stargazerCount":0,"pushedAt":null,"primaryLanguage":null}]}}}}
+        """
+        let (m, urls) = GitHub.parse(Data(reply.utf8))
+        #expect(m["available"] as? Bool == true)
+        #expect(m["weeks"] as? [String] == ["04....."])
+        #expect(m["from"] as? String == "2026-11-22")
+        let repos = m["repos"] as! [Msg]
+        #expect(repos.count == 1) // only github.com addresses
+        #expect(urls[repos[0]["id"] as! String] == "https://github.com/sam/deck")
+        #expect(repos[0]["pushedAt"] as? Int == 1_796_119_200)
+        #expect(GitHub.parse(Data("gh: not logged in".utf8)).message["available"] as? Bool == false)
+    }
+}

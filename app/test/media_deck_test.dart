@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketdeck/layout.dart';
+import 'package:pocketdeck/pages/cdj_button.dart';
 import 'package:pocketdeck/pages/deck_view.dart';
 import 'package:pocketdeck/protocol/msg.dart';
 
@@ -185,16 +186,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('with nothing playing there is no media page', (tester) async {
+  testWidgets('with nothing playing the media page is still there, last, to start the music from', (tester) async {
     await open(tester);
     for (var i = 0; i < 4; i++) {
       await swipeOn(tester);
     }
-    on('Game stats'); // the last page
-    expect(find.text('Now playing'), findsNothing);
+    on('Now playing');
+    await tester.tap(find.byWidgetPredicate((w) => w is CdjButton && w.label == 'Play'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(session.sent.whereType<Media>().map((m) => m.op), ['playpause']);
   });
 
-  testWidgets('it can be swiped to only while something plays', (tester) async {
+  testWidgets('it can be swiped to whether or not something plays', (tester) async {
     await open(tester);
     await play(tester);
     await swipeBack(tester);
@@ -206,17 +209,17 @@ void main() {
     await wait(tester, 6);
     on('Game stats');
     await swipeOn(tester);
-    on('Game stats');
+    on('Now playing');
   });
 
-  testWidgets('stopping while you came back to it yourself leaves the page before it', (tester) async {
+  testWidgets('stopping while you came back to it yourself stays on it', (tester) async {
     await open(tester);
     await play(tester);
     await swipeBack(tester);
     await swipeOn(tester); // back on Now playing by hand
     await play(tester, 'stopped');
     await wait(tester, 6);
-    on('Game stats');
+    on('Now playing');
   });
 
   testWidgets('the media page cannot be removed or added again', (tester) async {

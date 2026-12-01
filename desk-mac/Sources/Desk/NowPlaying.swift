@@ -44,6 +44,47 @@ final class NowPlaying {
     /// For the menu: a setting that keeps YouTube from showing, if any.
     var hint: String? { blocked.values.sorted().first }
 
+    /// The music app last seen playing, to start again from the phone.
+    private var lastPlayer = UserDefaults.standard.string(forKey: "lastPlayer") ?? NowPlaying.spotify {
+        didSet { if lastPlayer != oldValue { UserDefaults.standard.set(lastPlayer, forKey: "lastPlayer") } }
+    }
+
+    var stopped: Bool { current["state"] as? String == "stopped" }
+
+    /// Play pressed on the phone with nothing playing: the music app last
+    /// used (Spotify, unless it was Music) resumes, opened in the background
+    /// if it isn't running. Nil on success, else what's wrong.
+    func startMusic() -> String? {
+        let ws = NSWorkspace.shared
+        guard let bundle = [lastPlayer, Self.spotify, Self.music].first(where: { ws.urlForApplication(withBundleIdentifier: $0) != nil }),
+              let app = ws.urlForApplication(withBundleIdentifier: bundle) else { return "Neither Spotify nor Music is on the Mac." }
+        if running(bundle) {
+            play(bundle, tries: 4)
+        } else {
+            let config = NSWorkspace.OpenConfiguration()
+            config.activates = false
+            config.hides = true
+            ws.openApplication(at: app, configuration: config) { _, error in
+                DispatchQueue.main.async { if error == nil { self.play(bundle, tries: 30) } }
+            }
+        }
+        return nil
+    }
+
+    /// Asks it to play until it says it is (a freshly opened app takes a few seconds to be ready).
+    private func play(_ bundle: String, tries: Int) {
+        let state = run("""
+            with timeout of 2 seconds
+            tell application id "\(bundle)"
+                play
+                return player state as string
+            end tell
+            end timeout
+            """)?.stringValue
+        if state == "playing" { return poll() }
+        if tries > 1 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.play(bundle, tries: tries - 1) } }
+    }
+
     func start() {
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.poll() }
     }
@@ -104,6 +145,7 @@ final class NowPlaying {
             return publish(Self.stopped)
         }
         shown = t
+        if t.playing, t.bundle == Self.spotify || t.bundle == Self.music { lastPlayer = t.bundle }
         let key = "art:" + SHA256.hash(data: Data((t.bundle + t.id).utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
         publish([
             "t": "media_state", "state": t.playing ? "playing" : "paused",

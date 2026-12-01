@@ -139,7 +139,9 @@ void main() {
     useLandscapePhone(tester);
     await tester.pumpWidget(host(DeckView(session: FakeSession(), layout: Layout.initial())));
     await showPages(tester);
-    expect(find.byTooltip('Go to Now playing'), findsNothing); // nothing is playing
+    await tester.tap(find.byTooltip('Go to Now playing')); // there even with nothing playing
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing is playing'), findsOneWidget);
     await tester.tap(find.byTooltip('Go to Game stats'));
     await tester.pumpAndSettle();
     expect(find.text('Game stats'), findsOneWidget);

@@ -44,7 +44,6 @@ class DeckViewState extends State<DeckView> {
   final _mediaSwitch = GameSwitch(); // the same idea; a running game comes first
   late final _playback = Playback(onStart: _mediaStarted, onStop: _mediaStopped);
   var _jumping = false; // a page change of ours, not the user's
-  var _mediaShown = false;
   var _movedInGame = false;
   var _mediaOwed = false; // media should have the screen once the game ends
   var _subscribed = false; // what the laptop was last told
@@ -54,7 +53,9 @@ class DeckViewState extends State<DeckView> {
   int? _gamePid;
 
   /// The pages to swipe between: Now playing (the last) only while something plays.
-  List<DeckPage> get _shown => _mediaShown ? layout.pages : layout.pages.sublist(0, layout.pages.length - 1);
+  /// Every page; Now playing (always last) stays even with nothing playing,
+  /// so it can be opened to start the music.
+  List<DeckPage> get _shown => layout.pages;
 
   Session get session => widget.session;
   bool get _gameOn => session.game.value?.state == 'started';
@@ -85,21 +86,10 @@ class DeckViewState extends State<DeckView> {
   }
 
   void _mediaStarted() {
-    setState(() => _mediaShown = true);
-    // The new page can only be jumped to once it's built.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_playback.on) return;
-      _measure();
       _goToMedia();
     });
-  }
-
-  /// A PageView doesn't measure itself again when a page away from the one on
-  /// screen comes or goes, so the scroll position is told how long it is now.
-  void _measure() {
-    if (!_controller.hasClients) return;
-    final position = _controller.position;
-    position.applyContentDimensions(0, math.max(0, _shown.length - 1) * position.viewportDimension);
   }
 
   void _goToMedia() {
@@ -110,19 +100,9 @@ class DeckViewState extends State<DeckView> {
     if (_mediaSwitch.started(current: page.value, statsIndex: layout.mediaIndex) case final to?) jumpTo(to);
   }
 
+  /// Back to where the switch to media came from, unless you moved since.
   void _mediaStopped() {
-    final back = _mediaSwitch.ended(current: page.value);
-    final media = _shown.length - 1;
-    // Leave the page before it goes.
-    if (back != null) {
-      jumpTo(back);
-    } else if (page.value == media) {
-      jumpTo(media - 1);
-    }
-    setState(() => _mediaShown = false);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _measure();
-    });
+    if (_mediaSwitch.ended(current: page.value) case final to?) jumpTo(to);
   }
 
   void _onGame() {

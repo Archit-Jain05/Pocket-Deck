@@ -88,6 +88,11 @@ final class Handler: CommandHandler {
 
         case "media":
             guard let op = m["op"] as? String, let key = try? KeyCombo.mediaKey(op) else { return fail("That media key isn't on the Mac.") }
+            // With nothing playing, the play key would open Music: start the music app last used instead.
+            if op == "playpause", media.stopped {
+                if let problem = media.startMusic() { fail(problem) }
+                return
+            }
             Keyboard.media(key)
 
         case "volume":
@@ -102,7 +107,7 @@ final class Handler: CommandHandler {
         case "commands_get":
             c.send(["t": "commands", "items": [Any]()])
 
-        case "widget_sub", "claude_switch":
+        case "widget_sub", "claude_switch", "claude_start", "repo_open":
             widgets.on(c, m)
 
         case "system_sub":

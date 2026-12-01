@@ -13,7 +13,6 @@ import 'cdj_button.dart';
 import 'custom_page.dart';
 import 'lyrics_screen.dart';
 import 'lyrics_view.dart';
-import 'tile.dart';
 import 'turntable.dart';
 
 /// What's playing on the laptop: the turntable card (cover and track), a
@@ -35,7 +34,7 @@ class MediaPage extends StatelessWidget {
   Widget build(BuildContext context) => ValueListenableBuilder(
         valueListenable: session.media,
         builder: (context, m, _) {
-          if (m == null || (m.state == 'stopped' && m.title.isEmpty)) return const EmptyNote('Nothing is playing');
+          if (m == null || (m.state == 'stopped' && m.title.isEmpty)) return _Idle(session: session);
           final t = Theme.of(context).textTheme;
           final playing = m.state == 'playing';
           Widget skip(String label, IconData icon, String op, double size) => SizedBox.square(
@@ -257,4 +256,27 @@ class _Needle extends SliderComponentShape {
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
     context.canvas.drawRRect(needle, Paint()..color = const Color(0xFFFFFFFF));
   }
+}
+
+/// Nothing playing: the page stays, with a play button that starts the
+/// computer's music (on a Mac, Spotify or Music, opened if need be).
+class _Idle extends StatelessWidget {
+  const _Idle({required this.session});
+  final Session session;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Column(mainAxisSize: MainAxisSize.min, spacing: 24, children: [
+          Text('Nothing is playing', style: Theme.of(context).textTheme.bodyLarge!.copyWith(color: C.muted)),
+          SizedBox.square(
+            dimension: 76,
+            child: CdjButton(
+              label: 'Play',
+              colour: CdjButton.green,
+              onTap: () => session.send(const Media('playpause')),
+              child: const Icon(LucideIcons.play),
+            ),
+          ),
+        ]),
+      );
 }
