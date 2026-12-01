@@ -41,7 +41,7 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 | `denied` | `reason` `pair` \| `token` \| `version` | Connection not accepted. `pair`: needs pairing. |
 | `windows` | `items` WinItem[] | The taskbar windows. Sent on pairing and whenever it changes. |
 | `apps` | `items` AppItem[] | Reply to `apps_get`. |
-| `icon` | `key` string, `png` base64 | 256×256 PNG. Reply to `icon_get`. |
+| `icon` | `key` string, `png` base64 | 256×256 PNG. Reply to `icon_get`. Artwork (`art:` keys) is a JPEG, and is sent unasked just before the `media_state` that names a new one. |
 | `volume_state` | `level` 0..1, `muted` bool | Sent on pairing and whenever it changes. |
 | `game` | `state` `started` \| `ended`, `name` string, `pid` int | A game started or ended. |
 | `stats` | `cpu` %, `gpu` %?, `cpuTemp` °C?, `gpuTemp` °C?, `ramUsed` bytes, `ramTotal` bytes, `down` B/s, `up` B/s, `fps`? | Every second while subscribed. |

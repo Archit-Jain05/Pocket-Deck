@@ -151,7 +151,10 @@ public sealed class Handler(WindowEnumerator windows, WindowCommands windowComma
         await c.SendAsync(new WindowsMsg(LastWindows));
         if (volume is not null) await c.SendAsync(new VolumeState(volume.Level, volume.Muted));
         if (CurrentGame is { } game) await c.SendAsync(game);
-        if (NowPlaying is not null) await c.SendAsync(NowPlaying.Current);
+        if (NowPlaying is null) return;
+        var playing = NowPlaying.Current;
+        if (playing.Art is { } key && NowPlaying.Art(key) is { } cover) await c.SendAsync(cover);
+        await c.SendAsync(playing);
     }
 
     /// Every 500 ms, sends the window list to every phone if it changed.

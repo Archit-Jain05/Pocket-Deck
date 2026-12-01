@@ -14,6 +14,7 @@ namespace Deck.Windows;
 /// browsers, VLC...), told by its events. Reads it, and seeks when asked.
 public sealed class MediaWatch : IDisposable
 {
+    static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(100); // events that come together, one read
     static readonly MediaState Nothing = new("stopped", "", "", "", 0, 0, false);
 
     readonly Lock _gate = new();
@@ -26,13 +27,14 @@ public sealed class MediaWatch : IDisposable
     long _readAt;
     double _rate = 1;
     bool _disposed;
+    bool _pending; // a read is already on its way
 
     // The artwork is only decoded again after the track's properties change:
     // timeline events can come every second, in the middle of a game.
     volatile bool _artStale = true;
     string? _artKey;
 
-    /// At most every 250 ms, and only when something differs.
+    /// Within a moment of a change, and only when something differs.
     public event Action<MediaState>? Changed;
 
     public MediaWatch() => _debounce = new System.Threading.Timer(_ => _ = ReadAsync());
@@ -141,12 +143,18 @@ public sealed class MediaWatch : IDisposable
     void Soon()
     {
         lock (_gate)
-            if (!_disposed) _debounce.Change(250, Timeout.Infinite);
+        {
+            // Not put off by later events: a track change brings several in a row.
+            if (_disposed || _pending) return;
+            _pending = true;
+            _debounce.Change(Settle, Timeout.InfiniteTimeSpan);
+        }
     }
 
     async Task ReadAsync()
     {
         await _reading.WaitAsync();
+        lock (_gate) _pending = false; // changes from here on need another read
         try
         {
             Session? s;
@@ -199,7 +207,8 @@ public sealed class MediaWatch : IDisposable
         catch (Exception) { return MediaRules.AppName(id); } // not a registered app
     }
 
-    /// The thumbnail as a small PNG, kept for `icon_get`; its key, or null.
+    /// The thumbnail as a small JPEG (a few kB, so it's there at once), kept for
+    /// the phones; its key, or null.
     async Task<string?> ReadArtAsync(IRandomAccessStreamReference? thumbnail)
     {
         if (thumbnail is null) return null;
@@ -209,20 +218,20 @@ public sealed class MediaWatch : IDisposable
             var decoder = await BitmapDecoder.CreateAsync(source);
             var (width, height) = MediaRules.ArtSize(decoder.PixelWidth, decoder.PixelHeight);
             var scale = new BitmapTransform { ScaledWidth = width, ScaledHeight = height, InterpolationMode = BitmapInterpolationMode.Fant };
-            using var bitmap = await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied,
+            using var bitmap = await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore,
                 scale, ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage);
             using var target = new InMemoryRandomAccessStream();
-            var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, target);
+            var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.JpegEncoderId, target);
             encoder.SetSoftwareBitmap(bitmap);
             await encoder.FlushAsync();
-            var png = new byte[target.Size];
+            var image = new byte[target.Size];
             using (var reader = new DataReader(target.GetInputStreamAt(0)))
             {
-                await reader.LoadAsync((uint)png.Length);
-                reader.ReadBytes(png);
+                await reader.LoadAsync((uint)image.Length);
+                reader.ReadBytes(image);
             }
-            var key = MediaRules.ArtKey(png);
-            if (MediaRules.ArtMessage(key, png) is not { } message) return null;
+            var key = MediaRules.ArtKey(image);
+            if (MediaRules.ArtMessage(key, image) is not { } message) return null;
             lock (_gate)
             {
                 _art.RemoveAll(a => a.Key == key);

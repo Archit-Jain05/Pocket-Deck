@@ -27,7 +27,18 @@ static class Program
         var handler = new Handler(new WindowEnumerator(icons), new WindowCommands(), icons, new StartMenuScanner(), volume, mouse, system) { NowPlaying = media };
         var hub = new Hub(pairing, handler, Environment.MachineName);
         if (volume is not null) volume.Changed += (level, muted) => _ = hub.BroadcastAsync(new VolumeState(level, muted));
-        media.Changed += state => _ = hub.BroadcastAsync(state);
+        // A new cover goes out just before the state that names it, so no phone has to ask.
+        var sending = Task.CompletedTask;
+        string? coverSent = null;
+        media.Changed += state => sending = sending.ContinueWith(async _ =>
+        {
+            if (state.Art is { } key && key != coverSent && media.Art(key) is { } cover)
+            {
+                coverSent = key;
+                await hub.BroadcastAsync(cover);
+            }
+            await hub.BroadcastAsync(state);
+        }, TaskScheduler.Default).Unwrap();
         _ = Task.Run(media.StartAsync);
         using var stop = new CancellationTokenSource();
         handler.Widgets = new WidgetService(new PulseSources(), hub.IsOpen, TimeProvider.System);
