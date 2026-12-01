@@ -283,7 +283,7 @@ class _Top extends CustomPainter {
     const c = Turntable.centre;
     // The grooves: they look the same at every angle, so they stay still.
     for (var r = 31.0, i = 0; r <= 82; r += 2.5, i++) {
-      canvas.drawCircle(c, r, _line(i % 3 == 0 ? const Color(0x24FFFFFF) : const Color(0x42000000), 0.6));
+      canvas.drawCircle(c, r, _line(i % 3 == 0 ? const Color(0x22FFFFFF) : const Color(0x2C000000), 0.6));
     }
     canvas.drawCircle(c, 83, _line(const Color(0x66000000), 2)); // the outer edge
     // the label's ring
