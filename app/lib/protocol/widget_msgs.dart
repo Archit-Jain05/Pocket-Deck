@@ -6,7 +6,7 @@ final _widgetTypes = <String, Msg Function(Map<String, Object?>)>{
   'todo_tick': (j) => TodoTick(j['id'] as String, j['done'] as bool),
   'ai_limits': (j) => AiLimits(available: j['available'] as bool, accounts: _list(j['accounts'], AiAccount.fromJson)),
   'batteries': (j) => Batteries(pulse: j['pulse'] as bool, items: _list(j['items'], DeviceBattery.fromJson)),
-  'claude': (j) => ClaudeState(_list(j['projects'], ClaudeProject.fromJson)),
+  'claude': (j) => ClaudeState(_list(j['sessions'], ClaudeSession.fromJson)),
   'claude_start': (j) => ClaudeStart(j['id'] as String, resume: j['resume'] as bool),
   'claude_switch': (j) => ClaudeSwitch(j['number'] as int),
   'todo': (j) => TodoState(
@@ -22,7 +22,8 @@ List<T> _list<T>(Object? v, T Function(Map<String, Object?>) item) => [for (fina
 
 // Phone → laptop
 
-/// Open Claude Code in a listed project; [resume] continues its last chat.
+/// Open Claude Code on the laptop: [resume] reopens the listed session,
+/// otherwise a new one starts in its folder.
 class ClaudeStart extends Msg {
   const ClaudeStart(this.id, {this.resume = false});
   final String id;
@@ -44,18 +45,18 @@ class ClaudeSwitch extends Msg {
 }
 
 class ClaudeState extends Msg {
-  const ClaudeState(this.projects);
-  final List<ClaudeProject> projects;
+  const ClaudeState(this.sessions);
+  final List<ClaudeSession> sessions;
   @override
   String get t => 'claude';
   @override
-  Map<String, Object?> get fields => {'projects': [for (final p in projects) p.toJson()]};
+  Map<String, Object?> get fields => {'sessions': [for (final s in sessions) s.toJson()]};
 }
 
-class ClaudeProject {
-  const ClaudeProject({required this.id, required this.name});
+class ClaudeSession {
+  const ClaudeSession({required this.id, required this.name});
   final String id, name;
-  factory ClaudeProject.fromJson(Map<String, Object?> j) => ClaudeProject(id: j['id'] as String, name: j['name'] as String);
+  factory ClaudeSession.fromJson(Map<String, Object?> j) => ClaudeSession(id: j['id'] as String, name: j['name'] as String);
   Map<String, Object?> toJson() => {'id': id, 'name': name};
 }
 

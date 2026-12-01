@@ -14,6 +14,7 @@ class DeckGrid extends StatelessWidget {
   final List<Widget> children;
 
   static const columns = 5, rows = 2, slots = columns * rows;
+  static const gap = 12.0; // your choice: between 8 and 16
 
   /// Cells a list of children needs (a Wide child is two).
   static int cellsFor(Iterable<Widget> children) => children.fold(0, (n, c) => n + (c is Wide ? 2 : 1));
@@ -22,7 +23,6 @@ class DeckGrid extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         child: LayoutBuilder(builder: (context, box) {
-          const gap = 12.0; // your choice: between 8 and 16
           final cellW = (box.maxWidth - gap * (columns - 1)) / columns;
           final cellH = (box.maxHeight - gap * (rows - 1)) / rows;
           // Place each child in reading order; a Wide child that won't fit at a row's end starts the next row.

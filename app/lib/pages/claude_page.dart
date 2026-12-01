@@ -8,8 +8,8 @@ import 'tile.dart';
 import 'widget_watch.dart';
 
 /// Claude Code from the phone: the cswap accounts along the top (tap one to
-/// switch to it), and a tile per project folder (tap: a new session there on
-/// the laptop; the corner button continues its last chat).
+/// switch to it), and below, scrolling, a tile per saved session (tap: reopen
+/// it on the laptop; the corner button starts a new one in the same folder).
 class ClaudePage extends StatefulWidget {
   const ClaudePage({super.key, required this.session});
   final Session session;
@@ -41,9 +41,14 @@ class _ClaudePageState extends State<ClaudePage> {
     super.dispose();
   }
 
-  void _start(ClaudeProject p, {bool resume = false}) {
-    session.send(ClaudeStart(p.id, resume: resume));
-    _say('Opening Claude Code in ${p.name} on the laptop');
+  void _resume(ClaudeSession s) {
+    session.send(ClaudeStart(s.id, resume: true));
+    _say('Opening ${s.name} on the laptop');
+  }
+
+  void _new(ClaudeSession s) {
+    session.send(ClaudeStart(s.id));
+    _say('Starting a new session on the laptop');
   }
 
   Future<void> _switch(AiAccount a) async {
@@ -75,31 +80,45 @@ class _ClaudePageState extends State<ClaudePage> {
         },
       );
 
-  Widget _projects() => ValueListenableBuilder(
+  Widget _sessions() => ValueListenableBuilder(
         valueListenable: session.widgets.claude,
         builder: (context, state, _) {
           if (state == null) return const EmptyNote('Waiting for the laptop…');
-          if (state.projects.isEmpty) {
-            return const EmptyNote('No Claude Code projects yet. Add folders to ClaudeProjects in Desk’s settings.');
-          }
-          return DeckGrid(children: [
-            for (final p in state.projects)
-              Stack(key: ValueKey(p.id), fit: StackFit.expand, children: [
-                DeckTile(icon: const Icon(LucideIcons.folderCode, size: 32, color: C.accent), label: p.name, onTap: () => _start(p)),
-                Positioned(
-                  top: 0,
-                  right: 0,
-                  child: IconButton(
-                    tooltip: 'Continue the last chat in ${p.name}',
-                    icon: const Icon(LucideIcons.history, size: 18, color: C.muted),
-                    onPressed: () {
-                      buzz();
-                      _start(p, resume: true);
-                    },
+          final all = state.sessions;
+          if (all.isEmpty) return const EmptyNote('No Claude Code sessions on the laptop yet');
+          return LayoutBuilder(builder: (context, box) {
+            const gap = DeckGrid.gap;
+            // Two rows fill the page, as on the deck; the rest scroll.
+            final height = (box.maxHeight - 8 - gap - 16) / DeckGrid.rows;
+            return GridView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: DeckGrid.columns,
+                mainAxisSpacing: gap,
+                crossAxisSpacing: gap,
+                mainAxisExtent: height,
+              ),
+              itemCount: all.length,
+              itemBuilder: (context, i) {
+                final s = all[i];
+                return Stack(key: ValueKey(s.id), fit: StackFit.expand, children: [
+                  DeckTile(icon: const Icon(LucideIcons.messageSquare, size: 32, color: C.accent), label: s.name, onTap: () => _resume(s)),
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    child: IconButton(
+                      tooltip: 'New session in the same folder as ${s.name}',
+                      icon: const Icon(LucideIcons.plus, size: 18, color: C.muted),
+                      onPressed: () {
+                        buzz();
+                        _new(s);
+                      },
+                    ),
                   ),
-                ),
-              ]),
-          ]);
+                ]);
+              },
+            );
+          });
         },
       );
 
@@ -112,7 +131,7 @@ class _ClaudePageState extends State<ClaudePage> {
           kind: 'claude',
           child: Column(children: [
             Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: SizedBox(height: 64, child: _accounts())),
-            Expanded(child: _projects()),
+            Expanded(child: _sessions()),
           ]),
         ),
       );
