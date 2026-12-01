@@ -48,7 +48,7 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 
 1. **Connect.** Plug the phone into the laptop. USB debugging must be on, and wireless debugging works too. Desk sets up `adb reverse` by itself and keeps it set up.
 2. **Pair, once per device.** Desk has no window: it's the four-key PocketDeck icon in the tray, maybe behind the `^` arrow. Click it and choose **Pair a device**. Opening Desk again while it runs just points you to that icon. Type the 6-digit code on the phone. The code works for 2 minutes and for one device, and five wrong tries close pairing. Nothing that isn't paired can open pairing or control the laptop.
-3. **Pages.** Swipe between them. **Edit pages** (top right), or a long press on the dots, adds, renames, reorders or removes pages. The stats page can move but can't be removed.
+3. **Pages.** Swipe between them, or tap a page's icon at the top left to go straight to it. **Edit pages** (top right), or a long press on those icons, adds, renames, reorders or removes pages. The stats page can move but can't be removed.
    - **Pinned:** tap *Pin apps* and pick from the laptop's Start menu.
    - **Windows:** tap a window to bring it to the front, or to minimise it if it's already in front.
    - **Game stats:** everything the laptop reports, on one screen: FPS and frame time, CPU (each core and its clock), GPU, memory, disks, network adapters, temperatures, fans and battery. A dash is a figure it can't read; fan speeds are read on Lenovo gaming laptops only, and an NVIDIA GPU that's powered down says "Asleep" and is left that way. When a game starts, the deck switches here by itself, and when it ends it goes back to where you were, unless you moved meanwhile.
