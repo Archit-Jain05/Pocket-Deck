@@ -65,6 +65,13 @@ void main() {
         expect(tester.getRect(f).right, lessThanOrEqualTo(size.width));
         expect(tester.getRect(f).bottom, lessThanOrEqualTo(size.height));
       }
+      // the track again, large, over the progress bar
+      final bar = tester.getRect(find.byKey(const ValueKey('seek')));
+      for (final text in [find.textContaining('A very long title'), find.text('Marconi Union')]) {
+        final beside = find.byElementPredicate((e) => text.evaluate().contains(e) && tester.getRect(find.byElementPredicate((x) => x == e)).left > card.right);
+        expect(beside, findsOneWidget);
+        expect(tester.getRect(beside).bottom, lessThanOrEqualTo(bar.top));
+      }
       // play is the big one, and none of them is oversized
       final play = tester.getSize(find.bySemanticsLabel('Play')).width;
       expect(play, greaterThan(tester.getSize(find.bySemanticsLabel('Next')).width));

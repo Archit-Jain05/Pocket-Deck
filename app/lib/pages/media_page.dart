@@ -25,6 +25,7 @@ class MediaPage extends StatelessWidget {
         valueListenable: session.media,
         builder: (context, m, _) {
           if (m == null || (m.state == 'stopped' && m.title.isEmpty)) return const EmptyNote('Nothing is playing');
+          final t = Theme.of(context).textTheme;
           final playing = m.state == 'playing';
           Widget skip(String label, IconData icon, String op, double size) => SizedBox.square(
                 dimension: size,
@@ -39,8 +40,12 @@ class MediaPage extends StatelessWidget {
                 SizedBox.square(dimension: side, child: Turntable(session: session, media: m)),
                 Expanded(
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    // The title gives way first on a short screen.
+                    Flexible(child: Text(m.title, style: t.headlineSmall, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis)),
+                    Text(m.artist, style: t.titleMedium!.copyWith(color: C.muted), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 16),
                     MediaProgress(session: session),
-                    const SizedBox(height: 32),
+                    const SizedBox(height: 24),
                     SizedBox(
                       height: play,
                       child: Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 16, children: [
