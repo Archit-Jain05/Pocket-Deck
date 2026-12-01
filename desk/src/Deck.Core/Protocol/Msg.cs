@@ -37,6 +37,8 @@ namespace Deck.Core;
 [JsonDerivedType(typeof(ClaudeState), "claude")]
 [JsonDerivedType(typeof(ClaudeStart), "claude_start")]
 [JsonDerivedType(typeof(ClaudeSwitch), "claude_switch")]
+[JsonDerivedType(typeof(GitHubState), "github")]
+[JsonDerivedType(typeof(RepoOpen), "repo_open")]
 [JsonDerivedType(typeof(AiLimits), "ai_limits")]
 [JsonDerivedType(typeof(Batteries), "batteries")]
 [JsonDerivedType(typeof(TodoState), "todo")]

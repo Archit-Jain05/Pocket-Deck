@@ -30,6 +30,13 @@ public static class Launcher
     public static void Run(string path, string args) =>
         ShellExecuteAsDesktopUser(path, args, Path.GetDirectoryName(path) ?? "", 1 /* SW_SHOWNORMAL */);
 
+    /// Opens a web page in the default browser, as the user.
+    public static void Open(string url)
+    {
+        if (!url.StartsWith("https://", StringComparison.Ordinal)) throw new ArgumentException("Not a web address.", nameof(url));
+        ShellExecuteAsDesktopUser(url, "", "", 1 /* SW_SHOWNORMAL */);
+    }
+
     // The desktop's folder view → its Shell.Application → ShellExecute, all
     // running inside explorer. (The documented way to launch unelevated from
     // an elevated process.)

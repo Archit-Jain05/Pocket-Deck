@@ -24,6 +24,12 @@ public interface IWidgetSources
     /// Opens Claude Code in a folder, reopening session [resume] if given. Null on success, else what's wrong.
     string? StartClaude(string folder, string? resume);
 
+    /// The GitHub CLI's reply to GitHubParser.Query, or null if it can't be had.
+    Task<string?> GitHubAsync();
+
+    /// Opens a web page in the user's browser.
+    void OpenPage(string url);
+
     /// `cswap switch <number>`. False if it failed.
     Task<bool> CswapSwitchAsync(int number);
 

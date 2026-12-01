@@ -13,6 +13,11 @@ sealed class FakeSources : IWidgetSources
     public int ActExit;
     public List<string[]> Acts { get; } = [];
 
+    public string? GitHub;
+    public int GitHubRuns;
+    public List<string> Opened { get; } = [];
+    public Task<string?> GitHubAsync() { GitHubRuns++; return Task.FromResult(GitHub); }
+    public void OpenPage(string url) => Opened.Add(url);
     public List<ClaudeSession> Sessions { get; } = [];
     public List<(string, string?)> Started { get; } = [];
     public string? StartProblem;

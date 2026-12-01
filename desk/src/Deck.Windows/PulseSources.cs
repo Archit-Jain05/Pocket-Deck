@@ -55,6 +55,12 @@ public sealed class PulseSources : IWidgetSources
         Find("cswap.exe") is { } exe
         && await UserProcess.RunAsync(exe, ["switch", number.ToString(System.Globalization.CultureInfo.InvariantCulture), "--json"], TimeSpan.FromSeconds(45)) is { Exit: 0 };
 
+    public async Task<string?> GitHubAsync() =>
+        (Find("gh.exe") ?? Installed(@"GitHub CLI\gh.exe")) is { } gh
+        && await UserProcess.RunAsync(gh, ["api", "graphql", "-f", "query=" + GitHubParser.Query], TimeSpan.FromSeconds(45)) is { Exit: 0 } r ? r.Output : null;
+
+    public void OpenPage(string url) => Launcher.Open(url);
+
     public IReadOnlyList<ClaudeSession> ClaudeSessions() => ClaudeSource.Sessions();
 
     public string? StartClaude(string folder, string? resume) => ClaudeSource.Start(folder, resume, Find("claude.exe"),

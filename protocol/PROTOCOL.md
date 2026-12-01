@@ -23,6 +23,7 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 | `mouse` | `op` `move` \| `scroll` \| `zoom` \| `left` \| `right` \| `down` \| `up` \| `switch` \| `switch_end` \| `switch_cancel`, `dx` int, `dy` int | The trackpad. `move`: pixels. `scroll`: wheel units (120 a notch). `zoom`: `dy` wheel units with Ctrl held. `switch`: open the window switcher (Alt held) and move one window, back if `dx` < 0; `switch_end` picks it, `switch_cancel` closes it. Distances are clamped to 2000; a held button is released after 10 s of silence. |
 | `claude_start` | `id` string, `resume` bool | Open Claude Code in a new terminal on the laptop: `resume` reopens the listed session, otherwise a new one starts in its folder. |
 | `claude_switch` | `number` int | `cswap switch` to a listed account. |
+| `repo_open` | `id` string | Open a listed repository's GitHub page in the laptop's browser. |
 | `apps_get` | — | Ask for the app list. |
 | `stats_sub` | `on` bool | Start or stop `stats` messages. |
 | `commands_get` | — | Ask for the laptop's commands. |
@@ -48,6 +49,7 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 | `system` | see below | The rest of the system, after each `stats` while a phone is subscribed. |
 | `system_state` | `wifi` bool?, `network` string?, `bluetooth` bool?, `brightness` 0..100?, `micMuted` bool?, `powerMode` 0..2?, `batterySaver` bool? | While subscribed: at once, every 2 s and after each `system_set`. `null`: the laptop can't offer it (`network`: no Wi-Fi network joined). Volume and its mute stay on `volume` / `volume_state`. `batterySaver` can only be read. Airplane mode, night light and Do Not Disturb have no supported Windows API, so they aren't here. |
 | `claude` | `sessions` {`id`, `name`}[] (at most 200) | While `claude` is subscribed (`widget_sub`), when it changes: most recently used first, then keeping their places. Only titles cross the link, no paths or chat text. |
+| `github` | `available`, `login`, `total`, `followers`, `repoCount`, `from` (date), `weeks` string[] (7 levels `0`–`4`, Sunday first, `.` = no day), `repos` {`id`, `name`, `private`, `stars`, `language`?, `color`?, `pushedAt`?}[] (at most 100) | While `github` is subscribed; read with the GitHub CLI at most every 10 minutes. No tokens or addresses cross the link. |
 | `error` | `message` string | Something the phone asked for failed. Shown to the user. |
 | `commands` | `items` CommandItem[] | Reply to `commands_get`. |
 | `media_state` | `state` `playing` / `paused` / `stopped`, `title`, `artist`, `app` strings, `position` s, `duration` s (0: unknown), `canSeek` bool, `art` string? | Windows' current media session. Sent on pairing and whenever it changes. `art` is a key for `icon_get`; the picture is at most 384 px a side, so the reply fits in a line. |

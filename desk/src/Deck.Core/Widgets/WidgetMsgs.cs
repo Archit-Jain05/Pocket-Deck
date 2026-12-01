@@ -5,7 +5,7 @@ namespace Deck.Core;
 /// A widget command from the phone.
 public abstract record WidgetMsg : Msg;
 
-/// Widget is ai, batteries, todo or claude. On while the phone is showing that page.
+/// Widget is ai, batteries, todo, claude or github. On while the phone is showing that page.
 public sealed record WidgetSub(string Widget, bool On) : WidgetMsg;
 
 /// Tick a listed task off (Done) or reopen a completed one.

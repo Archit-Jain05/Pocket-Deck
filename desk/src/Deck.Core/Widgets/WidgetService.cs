@@ -6,6 +6,7 @@ public sealed class WidgetService(IWidgetSources source, Func<IConnection, bool>
 {
     static readonly TimeSpan Poll = TimeSpan.FromSeconds(2);        // as often as PulseTemps publishes
     static readonly TimeSpan CswapEvery = TimeSpan.FromMinutes(1);  // as the desktop widget
+    static readonly TimeSpan GitHubEvery = TimeSpan.FromMinutes(10);
     static readonly TimeSpan FlushEvery = TimeSpan.FromSeconds(5);  // as the desktop widget
 
     readonly Lock _gate = new();
@@ -18,6 +19,10 @@ public sealed class WidgetService(IWidgetSources source, Func<IConnection, bool>
     readonly BatteryList _batteries = new();
 
     AiLimits? _ai;
+    GitHubState? _git;
+    IReadOnlyDictionary<string, string> _pages = new Dictionary<string, string>(); // repository id → its address
+    DateTimeOffset _gitAt;
+    bool _gitFetching;
     IReadOnlyList<ClaudeSession>? _sessions;
     DateTimeOffset _sessionsAt;
     DateTimeOffset _aiAt, _flushedAt;
@@ -30,7 +35,7 @@ public sealed class WidgetService(IWidgetSources source, Func<IConnection, bool>
     {
         switch (m)
         {
-            case WidgetSub { Widget: "ai" or "batteries" or "todo" or "claude" } s:
+            case WidgetSub { Widget: "ai" or "batteries" or "todo" or "claude" or "github" } s:
                 lock (_gate)
                 {
                     if (!_watching.TryGetValue(from, out var widgets)) _watching[from] = widgets = [];
@@ -47,6 +52,14 @@ public sealed class WidgetService(IWidgetSources source, Func<IConnection, bool>
                     await from.SendAsync(new Error("That session isn't on the laptop's list any more."));
                 else if (source.StartClaude(chat.Folder, s.Resume ? chat.Id : null) is { } problem)
                     await from.SendAsync(new Error(problem));
+                break;
+
+            case RepoOpen r:
+                if (!_pages.TryGetValue(r.Id, out var page))
+                    await from.SendAsync(new Error("That repository isn't on the laptop's list any more."));
+                else
+                    try { source.OpenPage(page); }
+                    catch (Exception) { await from.SendAsync(new Error("The laptop couldn't open the browser.")); }
                 break;
 
             case ClaudeSwitch w:
@@ -146,6 +159,13 @@ public sealed class WidgetService(IWidgetSources source, Func<IConnection, bool>
             if (!_fetching && clock.GetUtcNow() - _aiAt >= CswapEvery) _ = FetchAiAsync(); // slow: doesn't hold the others up
             if (_ai is { } ai) await SendAsync("ai", ai);
         }
+        if (wanted.Contains("github"))
+        {
+            // A failure is tried again after a minute; a good answer lasts ten.
+            var lasts = _git is { Available: true } ? GitHubEvery : CswapEvery;
+            if (!_gitFetching && (_git is null || clock.GetUtcNow() - _gitAt >= lasts)) _ = FetchGitHubAsync(); // slow: doesn't hold the others up
+            if (_git is { } git) await SendAsync("github", git);
+        }
         if (wanted.Contains("claude")) await SendAsync("claude", new ClaudeState([.. Sessions().Select(s => new ClaudeEntry(s.Id, s.Name))]));
         if (wanted.Contains("batteries")) await SendAsync("batteries", _batteries.Read(source));
         if (wanted.Contains("todo"))
@@ -153,6 +173,21 @@ public sealed class WidgetService(IWidgetSources source, Func<IConnection, bool>
             await MaintainToDoAsync();
             await SendAsync("todo", _todo.Read());
         }
+    }
+
+    async Task FetchGitHubAsync()
+    {
+        _gitFetching = true;
+        _gitAt = clock.GetUtcNow();
+        try
+        {
+            var (state, pages) = GitHubParser.Parse(await source.GitHubAsync());
+            // A failed refresh keeps the last good answer on the page.
+            if (state.Available || _git is not { Available: true }) (_git, _pages) = (state, pages);
+        }
+        catch (Exception) { _git ??= GitHubParser.Nothing; }
+        finally { _gitFetching = false; }
+        _wake.Release();
     }
 
     async Task FetchAiAsync()
