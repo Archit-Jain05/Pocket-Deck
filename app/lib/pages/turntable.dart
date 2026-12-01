@@ -314,33 +314,102 @@ class _Top extends CustomPainter {
       canvas.drawCircle(c + Offset(math.sin(sweep), -math.cos(sweep)) * Turntable.ring, 2.4, _fill(white));
     }
 
-    // the arm's round base and lift lever
-    const pivot = Offset(215, 52);
-    canvas.drawCircle(pivot, 25, _fill(const Color(0xFF3C3C40)));
-    canvas.drawCircle(pivot, 25, _line(const Color(0x50000000), 1));
-    canvas.drawCircle(pivot, 14, _fill(const Color(0xFF505055)));
-    canvas.drawCircle(const Offset(234, 62), 3, _fill(const Color(0xFF96989E)));
-    canvas.drawRRect(_box(199, 124, 10, 4, 1.5), _fill(const Color(0xFF606064)));
-    canvas.drawRRect(_box(207, 119, 2.2, 12, 1), _fill(const Color(0xFF787A7E)));
+    _arm(canvas);
+  }
+
+  static const _pivot = Offset(215, 52);
+
+  Paint _metal(Rect r, [List<Color> colours = const [Color(0xFF2A2C30), Color(0xFF8E9096), Color(0xFF3A3C41)]]) =>
+      Paint()..shader = LinearGradient(colors: colours).createShader(r);
+
+  Paint _dome(Offset c, double r, Color lit, Color shade) =>
+      Paint()..shader = RadialGradient(center: const Alignment(-0.3, -0.4), colors: [lit, shade]).createShader(Rect.fromCircle(center: c, radius: r));
+
+  void _arm(Canvas canvas) {
+    const pivot = _pivot;
+    // the mount: a raised plate, its ring, and a screw each side of the yoke
+    canvas.drawCircle(pivot, 26, _dome(pivot, 26, const Color(0xFF3E4045), const Color(0xFF1C1D20)));
+    canvas.drawCircle(pivot, 26, _line(const Color(0x33FFFFFF), 0.8));
+    canvas.drawCircle(pivot, 19, _line(const Color(0xFF0B0C0E), 2.2));
+    canvas.drawArc(Rect.fromCircle(center: pivot, radius: 22.5), -0.5, 2.3, false, _line(const Color(0xFF5A5C62), 2.4));
+    for (final x in const [194.0, 229.0]) {
+      final r = Rect.fromLTWH(x, 48.5, 7, 7);
+      canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(1.5)), _metal(r));
+    }
+
+    // the small lamp under the pin, glowing while the record plays
+    const lamp = Offset(234, 70);
+    final playing = deck.m.state == 'playing';
+    final light = playing ? const Color(0xFF7CC4FF) : const Color(0xFF5A6B80);
+    canvas.drawCircle(lamp, 5.2, _fill(const Color(0xFF0B0C0E)));
+    if (playing) {
+      for (final (radius, alpha, blur) in const [(8.0, 0.35, 6.0), (4.2, 0.85, 2.5)]) {
+        canvas.drawCircle(
+            lamp,
+            radius,
+            Paint()
+              ..color = light.withValues(alpha: alpha)
+              ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur));
+      }
+    }
+    canvas.drawCircle(lamp, 2.6, _fill(playing ? const Color(0xFFEAF6FF) : light));
+
+    // the arm's rest: a post beside it with a cradle that holds the tube when parked
+    final post = const Rect.fromLTWH(224, 119, 9, 13);
+    canvas.drawRRect(RRect.fromRectAndRadius(post, const Radius.circular(2)), _metal(post));
+    canvas.drawCircle(const Offset(228.5, 125.5), 2, _fill(const Color(0xFF0B0C0E)));
+    canvas.drawRRect(_box(218, 123.5, 7, 4, 1), _fill(const Color(0xFF6A6C72)));
+    for (final x in const [208.0, 218.6]) {
+      canvas.drawRRect(_box(x, 119, 3.4, 13, 1.4), _fill(const Color(0xFF55575D)));
+    }
 
     // counterweight, tube and headshell, swung about the pivot
     canvas.save();
     canvas.translate(pivot.dx, pivot.dy);
     canvas.rotate(deck.arm * math.pi / 180);
     canvas.translate(-pivot.dx, -pivot.dy);
-    canvas.drawRRect(_box(209, 14, 12, 22, 3), _fill(const Color(0xFF48484C)));
-    canvas.drawRRect(_box(213.6, 52, 2.8, 166, 1.4), _fill(const Color(0xFFB0B2B8)));
+    // the counterweight: a knurled cylinder on a short stem
+    canvas.drawRRect(_box(213, 26, 4, 22, 1.5), _metal(const Rect.fromLTWH(213, 26, 4, 22)));
+    const weight = Rect.fromLTWH(207.5, 9, 15, 21);
+    canvas.drawRRect(RRect.fromRectAndRadius(weight, const Radius.circular(3)), _metal(weight));
+    for (var y = 13.0; y <= 26; y += 3.2) {
+      canvas.drawLine(Offset(208.5, y), Offset(221.5, y), _line(const Color(0x66000000), 0.9));
+    }
+    canvas.drawRRect(_box(209.5, 30, 11, 3.4, 1), _fill(const Color(0xFF1C1D20)));
+    // the tube, with a collar by the pivot and one before the head
+    const tube = Rect.fromLTWH(213.3, 52, 3.4, 164);
+    canvas.drawRRect(RRect.fromRectAndRadius(tube, const Radius.circular(1.7)), _metal(tube, const [Color(0xFF5E6066), Color(0xFFE4E6EA), Color(0xFF7C7E84)]));
+    for (final (y, h) in const [(66.0, 9.0), (204.0, 12.0)]) {
+      final r = Rect.fromLTWH(211.6, y, 6.8, h);
+      canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(1.5)), _metal(r));
+    }
+    // the headshell, its finger lift, two screws and the cartridge's mark
+    canvas.drawLine(const Offset(220, 221), const Offset(227, 217), _line(const Color(0xFFB9BBC0), 1.8));
+    final head = Path()
+      ..moveTo(210.5, 214)
+      ..lineTo(219.5, 214)
+      ..lineTo(224, 232)
+      ..lineTo(211.5, 236)
+      ..close();
+    canvas.drawPath(head, _metal(const Rect.fromLTWH(210, 214, 15, 22), const [Color(0xFF9A9CA2), Color(0xFFE8EAEE), Color(0xFF85878D)]));
+    canvas.drawPath(head, _line(const Color(0x80000000), 0.7));
+    for (final y in const [218.5, 223.5]) {
+      canvas.drawCircle(Offset(215.2, y), 1.2, _fill(const Color(0xFF2A2C30)));
+    }
     canvas.drawPath(
       Path()
-        ..moveTo(211, 216)
-        ..lineTo(219, 216)
-        ..lineTo(223, 232)
-        ..lineTo(212, 235)
+        ..moveTo(214, 227.5)
+        ..lineTo(221, 229.5)
+        ..lineTo(215.5, 233)
         ..close(),
-      _fill(const Color(0xFFCED0D4)),
+      _fill(const Color(0xFFFFFFFF)),
     );
     canvas.restore();
-    canvas.drawCircle(pivot, 8, Paint()..shader = const RadialGradient(colors: [Color(0xFFA0A2A8), Color(0xFF686A70)]).createShader(Rect.fromCircle(center: pivot, radius: 8)));
+
+    // the gimbal over the pivot
+    canvas.drawCircle(pivot, 11, _dome(pivot, 11, const Color(0xFF6A6C72), const Color(0xFF24262A)));
+    canvas.drawCircle(pivot, 11, _line(const Color(0xB0000000), 1));
+    canvas.drawCircle(pivot, 4.5, _dome(pivot, 4.5, const Color(0xFFC8CACF), const Color(0xFF55575D)));
   }
 
   @override
