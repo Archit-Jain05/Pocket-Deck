@@ -5,16 +5,25 @@ namespace Deck.Core;
 /// A widget command from the phone.
 public abstract record WidgetMsg : Msg;
 
-/// Widget is ai, batteries or todo. On while the phone is showing that page.
+/// Widget is ai, batteries, todo or claude. On while the phone is showing that page.
 public sealed record WidgetSub(string Widget, bool On) : WidgetMsg;
 
 /// Tick a listed task off (Done) or reopen a completed one.
 public sealed record TodoTick(string Id, bool Done) : WidgetMsg;
 
+/// Open Claude Code in a listed project on the laptop; Resume continues its last chat.
+public sealed record ClaudeStart(string Id, bool Resume = false) : WidgetMsg;
+
+/// Make a listed cswap account (by its number) the active one.
+public sealed record ClaudeSwitch(int Number) : WidgetMsg;
+
 // Laptop → phone
 
+public sealed record ClaudeState(IReadOnlyList<ClaudeProject> Projects) : Msg;
+public sealed record ClaudeProject(string Id, string Name);
+
 public sealed record AiLimits(bool Available, IReadOnlyList<AiAccount> Accounts) : Msg;
-public sealed record AiAccount(string Name, bool Active, AiWindow? FiveHour, AiWindow? Week);
+public sealed record AiAccount(string Name, bool Active, AiWindow? FiveHour, AiWindow? Week, int Number = 0); // Number: cswap's
 public sealed record AiWindow(double Pct, long? ResetsAt);              // ResetsAt: Unix seconds
 
 public sealed record Batteries(bool Pulse, IReadOnlyList<DeviceBattery> Items) : Msg;

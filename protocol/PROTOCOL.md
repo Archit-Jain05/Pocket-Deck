@@ -21,6 +21,8 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 | `volume` | `op` `up` \| `down` \| `mute` \| `set`, `level` 0..1? | Master volume. `level` only with `set`. |
 | `icon_get` | `key` string | Ask for an icon by key. |
 | `mouse` | `op` `move` \| `scroll` \| `zoom` \| `left` \| `right` \| `down` \| `up` \| `switch` \| `switch_end` \| `switch_cancel`, `dx` int, `dy` int | The trackpad. `move`: pixels. `scroll`: wheel units (120 a notch). `zoom`: `dy` wheel units with Ctrl held. `switch`: open the window switcher (Alt held) and move one window, back if `dx` < 0; `switch_end` picks it, `switch_cancel` closes it. Distances are clamped to 2000; a held button is released after 10 s of silence. |
+| `claude_start` | `id` string, `resume` bool | Open Claude Code in a listed project, in a new terminal on the laptop; `resume` continues its last chat. |
+| `claude_switch` | `number` int | `cswap switch` to a listed account. |
 | `apps_get` | — | Ask for the app list. |
 | `stats_sub` | `on` bool | Start or stop `stats` messages. |
 | `commands_get` | — | Ask for the laptop's commands. |
@@ -45,6 +47,7 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 | `stats` | `cpu` %, `gpu` %?, `cpuTemp` °C?, `gpuTemp` °C?, `ramUsed` bytes, `ramTotal` bytes, `down` B/s, `up` B/s, `fps`? | Every second while subscribed. |
 | `system` | see below | The rest of the system, after each `stats` while a phone is subscribed. |
 | `system_state` | `wifi` bool?, `network` string?, `bluetooth` bool?, `brightness` 0..100?, `micMuted` bool?, `powerMode` 0..2?, `batterySaver` bool? | While subscribed: at once, every 2 s and after each `system_set`. `null`: the laptop can't offer it (`network`: no Wi-Fi network joined). Volume and its mute stay on `volume` / `volume_state`. `batterySaver` can only be read. Airplane mode, night light and Do Not Disturb have no supported Windows API, so they aren't here. |
+| `claude` | `projects` {`id`, `name`}[] (at most 10) | While `claude` is subscribed (`widget_sub`), when it changes. Folder paths never cross the link. Accounts come with `ai_limits`. |
 | `error` | `message` string | Something the phone asked for failed. Shown to the user. |
 | `commands` | `items` CommandItem[] | Reply to `commands_get`. |
 | `media_state` | `state` `playing` / `paused` / `stopped`, `title`, `artist`, `app` strings, `position` s, `duration` s (0: unknown), `canSeek` bool, `art` string? | Windows' current media session. Sent on pairing and whenever it changes. `art` is a key for `icon_get`; the picture is at most 384 px a side, so the reply fits in a line. |

@@ -18,6 +18,8 @@ public sealed class WidgetService(IWidgetSources source, Func<IConnection, bool>
     readonly BatteryList _batteries = new();
 
     AiLimits? _ai;
+    IReadOnlyList<ClaudeDir>? _folders;
+    DateTimeOffset _foldersAt;
     DateTimeOffset _aiAt, _flushedAt;
     bool _fetching;
     string? _completedFor;
@@ -28,7 +30,7 @@ public sealed class WidgetService(IWidgetSources source, Func<IConnection, bool>
     {
         switch (m)
         {
-            case WidgetSub { Widget: "ai" or "batteries" or "todo" } s:
+            case WidgetSub { Widget: "ai" or "batteries" or "todo" or "claude" } s:
                 lock (_gate)
                 {
                     if (!_watching.TryGetValue(from, out var widgets)) _watching[from] = widgets = [];
@@ -39,11 +41,57 @@ public sealed class WidgetService(IWidgetSources source, Func<IConnection, bool>
                 _wake.Release();
                 break;
 
+            case ClaudeStart s:
+                if (Folders().FirstOrDefault(p => p.Id == s.Id) is not { } project)
+                    await from.SendAsync(new Error("That project isn't on the laptop's list any more."));
+                else if (source.StartClaude(project.Path, s.Resume) is { } problem)
+                    await from.SendAsync(new Error(problem));
+                break;
+
+            case ClaudeSwitch w:
+                await _command.WaitAsync();
+                try { await SwitchAsync(from, w.Number); }
+                finally { _command.Release(); }
+                break;
+
             case TodoTick t:
                 await _command.WaitAsync();
                 try { await TickTaskAsync(from, t); }
                 finally { _command.Release(); }
                 break;
+        }
+    }
+
+    /// The phone may only name an account the laptop listed.
+    async Task SwitchAsync(IConnection from, int number)
+    {
+        if (_ai?.Accounts.FirstOrDefault(a => a.Number == number) is not { } account)
+        {
+            await from.SendAsync(new Error("That account isn't on the laptop's list any more."));
+            return;
+        }
+        if (account.Active) return;
+        if (!await source.CswapSwitchAsync(number))
+        {
+            await from.SendAsync(new Error("cswap couldn't switch accounts."));
+            return;
+        }
+        _aiAt = default; // read the accounts again now
+        _wake.Release();
+    }
+
+    /// The project folders, looked up at most every 30 s (it reads session files).
+    IReadOnlyList<ClaudeDir> Folders()
+    {
+        lock (_gate)
+        {
+            if (_folders is null || clock.GetUtcNow() - _foldersAt >= TimeSpan.FromSeconds(30))
+            {
+                var (pinned, recent) = source.ClaudeFolders();
+                _folders = ClaudeProjects.Build(pinned, recent);
+                _foldersAt = clock.GetUtcNow();
+            }
+            return _folders;
         }
     }
 
@@ -95,6 +143,7 @@ public sealed class WidgetService(IWidgetSources source, Func<IConnection, bool>
             if (!_fetching && clock.GetUtcNow() - _aiAt >= CswapEvery) _ = FetchAiAsync(); // slow: doesn't hold the others up
             if (_ai is { } ai) await SendAsync("ai", ai);
         }
+        if (wanted.Contains("claude")) await SendAsync("claude", new ClaudeState([.. Folders().Select(f => new ClaudeProject(f.Id, f.Name))]));
         if (wanted.Contains("batteries")) await SendAsync("batteries", _batteries.Read(source));
         if (wanted.Contains("todo"))
         {

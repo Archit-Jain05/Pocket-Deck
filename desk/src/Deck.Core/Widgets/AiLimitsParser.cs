@@ -31,7 +31,8 @@ public static class AiLimitsParser
         var name = email.Split('@')[0];
         var usage = Get(a, "usageStatus") is { ValueKind: JsonValueKind.String } s && s.GetString() == "ok" ? Get(a, "usage") : null;
         return new AiAccount(name.Length == 0 ? "account" : name, Get(a, "active")?.ValueKind == JsonValueKind.True,
-            Window(usage, "fiveHour"), Window(usage, "sevenDay"));
+            Window(usage, "fiveHour"), Window(usage, "sevenDay"),
+            Get(a, "number") is { ValueKind: JsonValueKind.Number } n && n.TryGetInt32(out var number) ? number : 0);
     }
 
     static AiWindow? Window(JsonElement? usage, string name)
