@@ -174,8 +174,28 @@ void main() {
     for (final p in layout.pages.where((p) => p.kind != PageKind.media)) {
       final icon = find.byTooltip('Go to ${p.title}');
       expect(icon.hitTestable(), findsOneWidget);
-      expect(tester.getRect(icon).right, lessThanOrEqualTo(title.left));
+      expect(tester.getRect(icon).right, lessThanOrEqualTo(title.left + 0.01)); // rounding
     }
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('folding out, the icons are revealed in place: none shifts or resizes on the way', (tester) async {
+    useLandscapePhone(tester);
+    final layout = Layout([for (final k in PageKind.values) DeckPage(id: k.name, kind: k, title: k == PageKind.pinned ? 'Claude Code and more' : k.name)]);
+    final session = FakeSession()..state.value = LinkState.connected;
+    await tester.pumpWidget(host(DeckView(session: session, layout: layout)));
+    await tester.pumpAndSettle();
+    final arrow = tester.getRect(find.byTooltip('Show pages'));
+    await tester.tap(find.byTooltip('Show pages'));
+    final seen = <Rect>{};
+    final arrows = <Rect>{arrow};
+    for (var frame = 0; frame < 20; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      if (find.byTooltip('Go to windows').evaluate().isNotEmpty) seen.add(tester.getRect(find.byTooltip('Go to windows')));
+      arrows.add(tester.getRect(find.byTooltip('Hide pages')));
+    }
+    expect(seen, hasLength(1));
+    expect(arrows, hasLength(1));
+  });
 }
+

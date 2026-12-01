@@ -199,7 +199,7 @@ class DeckViewState extends State<DeckView> {
       };
 
   /// One of the title bar's shortcuts: tap to go straight to that page.
-  Widget _pageIcon(DeckPage p, int index, {required bool selected}) => Tooltip(
+  Widget _pageIcon(DeckPage p, int index, {required double width, required bool selected}) => Tooltip(
         message: 'Go to ${p.title}',
         triggerMode: TooltipTriggerMode.manual,
         child: Semantics(
@@ -212,7 +212,7 @@ class DeckViewState extends State<DeckView> {
             },
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
-              width: 32,
+              width: width,
               height: 32,
               decoration: BoxDecoration(color: C.accent.withValues(alpha: selected ? 0.24 : 0), borderRadius: BorderRadius.circular(8)),
               child: Icon(kindIcon(p.kind), size: 18, color: selected ? C.text : C.muted),
@@ -222,9 +222,11 @@ class DeckViewState extends State<DeckView> {
       );
 
   /// The button that folds the page icons out along the title bar, and back.
+  /// The icons are sized once, to the room there is, and then only uncovered,
+  /// so nothing moves while they unfold.
   Widget _pageBar(List<DeckPage> shown, int at) => ValueListenableBuilder(
         valueListenable: session.store.pagesOpen,
-        builder: (context, open, _) => Row(mainAxisSize: MainAxisSize.min, children: [
+        builder: (context, open, _) => Row(children: [
           IconButton(
             tooltip: open ? 'Hide pages' : 'Show pages',
             style: roundButton(),
@@ -234,15 +236,30 @@ class DeckViewState extends State<DeckView> {
               session.store.save();
             },
           ),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 200),
-            alignment: Alignment.centerLeft,
-            child: SizedBox(
-              height: 40,
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                if (open)
-                  for (var i = 0; i < shown.length; i++) _pageIcon(shown[i], i, selected: i == at),
-              ]),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, room) {
+                final width = math.min(32.0, room.maxWidth / math.max(1, shown.length));
+                return TweenAnimationBuilder<double>(
+                  tween: Tween(end: open ? 1 : 0),
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOut,
+                  builder: (context, out, _) => out == 0
+                      ? const SizedBox(height: 40)
+                      : ClipRect(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            widthFactor: out,
+                            child: SizedBox(
+                              height: 40,
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                for (var i = 0; i < shown.length; i++) _pageIcon(shown[i], i, width: width, selected: i == at),
+                              ]),
+                            ),
+                          ),
+                        ),
+                );
+              },
             ),
           ),
         ]),
@@ -274,12 +291,7 @@ class DeckViewState extends State<DeckView> {
               final shown = _shown;
               final current = at < shown.length ? shown[at] : null;
               return Row(children: [
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: FittedBox(fit: BoxFit.scaleDown, child: _pageBar(shown, at)),
-                  ),
-                ),
+                Expanded(child: _pageBar(shown, at)),
                 Text(current?.title ?? '', style: t.titleLarge, overflow: TextOverflow.ellipsis),
                 Expanded(
                   child: Align(alignment: Alignment.centerRight, child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
