@@ -116,8 +116,6 @@ void main() {
   for (final (n, name, by, combo) in [
     (3, 'up', const Offset(0, -120), 'win+tab'),
     (3, 'down', const Offset(0, 120), 'win+d'),
-    (3, 'left', const Offset(-120, 0), 'alt+shift+tab'),
-    (3, 'right', const Offset(120, 0), 'alt+tab'),
     (4, 'up', const Offset(0, -120), 'win+tab'),
     (4, 'down', const Offset(0, 120), 'win+d'),
     (4, 'left', const Offset(-120, 0), 'ctrl+win+right'),
@@ -131,37 +129,83 @@ void main() {
     });
   }
 
-  testWidgets('a fourth finger landing late still makes it a four-finger swipe, once', (tester) async {
-    final c = await open(tester);
-    final fingers = [for (var i = 0; i < 3; i++) await tester.startGesture(c + Offset(60.0 * i - 90, 0), pointer: i + 1)];
-    for (final f in fingers) {
-      await f.moveBy(const Offset(-90, 0)); // already past the swipe distance
+  group('three fingers sideways: the window switcher', () {
+    List<(String, int)> switching() => [for (final m in sent()) (m.op, m.dx)];
+
+    Future<List<TestGesture>> three(WidgetTester tester) async {
+      final c = await open(tester);
+      return [for (var i = 0; i < 3; i++) await tester.startGesture(c + Offset(60.0 * i - 90, 0), pointer: i + 1)];
     }
-    fingers.add(await tester.startGesture(c + const Offset(90, 0), pointer: 4));
-    for (var step = 0; step < 3; step++) {
+
+    Future<void> slide(List<TestGesture> fingers, double dx) async {
       for (final f in fingers) {
-        await f.moveBy(const Offset(-40, 0));
+        await f.moveBy(Offset(dx, 0));
       }
     }
-    for (final f in fingers) {
-      await f.up();
-    }
-    await tester.pump(wait);
-    expect(keys(), ['ctrl+win+right']);
-    expect(sent().where((m) => m.op != 'move'), isEmpty);
-  });
 
-  testWidgets('a swipe the system cancels still counts', (tester) async {
-    final c = await open(tester);
-    final fingers = [for (var i = 0; i < 3; i++) await tester.startGesture(c + Offset(60.0 * i - 90, 0), pointer: i + 1)];
-    for (final f in fingers) {
-      await f.moveBy(const Offset(120, 0));
+    for (final (name, dx, step) in [('right', 120.0, 1), ('left', -120.0, -1)]) {
+      testWidgets('opens it going $name while the fingers are still down, and lifting picks', (tester) async {
+        final fingers = await three(tester);
+        await slide(fingers, dx / 2);
+        await slide(fingers, dx / 2);
+        expect(switching().first, ('switch', step)); // already on screen
+        expect(ops(), isNot(contains('switch_end')));
+        for (final f in fingers) {
+          await f.up();
+        }
+        await tester.pump(wait);
+        expect(switching().last, ('switch_end', 0));
+        expect(ops().where((o) => o == 'switch_end'), hasLength(1));
+        expect(keys(), isEmpty);
+      });
     }
-    for (final f in fingers) {
-      await f.cancel();
-    }
-    await tester.pump(wait);
-    expect(keys(), ['alt+tab']);
+
+    testWidgets('sliding further moves along, and sliding back goes back', (tester) async {
+      final fingers = await three(tester);
+      for (var i = 0; i < 8; i++) {
+        await slide(fingers, 30); // 240 px: open, then two more windows
+      }
+      expect(switching(), [('switch', 1), ('switch', 1), ('switch', 1)]);
+      for (var i = 0; i < 4; i++) {
+        await slide(fingers, -30); // 120 px back: more than one window's worth
+      }
+      expect(switching().last, ('switch', -1));
+      for (final f in fingers) {
+        await f.up();
+      }
+      await tester.pump(wait);
+    });
+
+    testWidgets('a late fourth finger closes it again and switches desktop', (tester) async {
+      final fingers = await three(tester);
+      await slide(fingers, -90);
+      fingers.add(await tester.startGesture(tester.getCenter(find.byKey(const Key('pad'))) + const Offset(90, 0), pointer: 4));
+      for (var i = 0; i < 3; i++) {
+        await slide(fingers, -40);
+      }
+      for (final f in fingers) {
+        await f.up();
+      }
+      await tester.pump(wait);
+      expect(ops(), ['switch', 'switch_cancel']);
+      expect(keys(), ['ctrl+win+right']);
+    });
+
+    testWidgets('a cancelled touch or leaving the screen lets go of it', (tester) async {
+      var fingers = await three(tester);
+      await slide(fingers, 120);
+      for (final f in fingers) {
+        await f.cancel();
+      }
+      await tester.pump(wait);
+      expect(ops().last, 'switch_end');
+      session.sent.clear();
+      fingers = await three(tester);
+      await slide(fingers, 120);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(wait);
+      expect(ops().last, 'switch_end');
+    });
   });
 
   for (final (n, combo) in [(3, 'win+s'), (4, 'win+n')]) {

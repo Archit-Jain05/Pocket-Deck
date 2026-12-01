@@ -10,7 +10,8 @@ import '../session.dart';
 /// The phone as the laptop's touchpad, with Windows' gestures:
 /// one finger moves, taps click (1 left, 2 right, 3 search, 4 notifications),
 /// two fingers scroll or pinch to zoom, tap-then-drag drags, three fingers
-/// swipe between windows and four between desktops (up: Task View, down: desktop).
+/// slide through the window switcher (lifting picks) and four swipe between
+/// desktops (up: Task View, down: desktop).
 class TrackpadScreen extends StatefulWidget {
   const TrackpadScreen({super.key, required this.session});
   final Session session;
@@ -31,12 +32,14 @@ class _TrackpadScreenState extends State<TrackpadScreen> {
   static const _speed = 1.6, _wheelPerPixel = 3.0, _zoomPerPixel = 2.0;
   static const _slop = 8.0; // further than this is a drag, not a tap
   static const _swipe = 60.0; // how far three or four fingers travel to count
+  static const _nextWindow = 80.0; // further slide per window in the switcher
   static const _tapTime = Duration(milliseconds: 250);
 
   final _fingers = <int, _Finger>{};
   var _most = 0; // fingers at once in this touch
   var _moved = false, _holding = false, _swiped = false;
   var _swipeBy = Offset.zero; // how far three or four fingers have gone
+  double? _switchedAt; // the switcher is open; where it last moved
   var _two = _Two.undecided;
   Timer? _tapTimer; // running while the touch could still be a tap
   Timer? _afterTap; // running while a new touch means "drag"
@@ -85,6 +88,7 @@ class _TrackpadScreenState extends State<TrackpadScreen> {
     if (_fingers.length > _most) {
       _most = _fingers.length;
       _swipeBy = Offset.zero; // a late finger: it's a different gesture, measure afresh
+      _endSwitch('switch_cancel');
     }
   }
 
@@ -127,30 +131,65 @@ class _TrackpadScreenState extends State<TrackpadScreen> {
       }
     } else {
       if (_fingers.length == _most) _swipeBy = _travel;
+      if (_most == 3 && _fingers.length == 3) _slideSwitcher();
       return;
     }
     _queue();
   }
 
-  /// Three or four fingers: one action per touch, decided as the first finger
-  /// lifts, when the number of fingers is certain.
+  /// Three fingers sideways: the laptop's window switcher stays open while they
+  /// slide, one window further for each stretch, in either direction.
+  void _slideSwitcher() {
+    final t = _swipeBy;
+    final at = _switchedAt;
+    if (at == null) {
+      if (_swiped || t.dx.abs() < _swipe || t.dy.abs() > t.dx.abs()) return;
+      _swiped = true;
+      _switchedAt = t.dx;
+      buzz();
+      _send('switch', t.dx.sign.toInt());
+      return;
+    }
+    var last = at;
+    while ((t.dx - last).abs() >= _nextWindow) {
+      final step = (t.dx - last).sign;
+      last += step * _nextWindow;
+      buzz();
+      _send('switch', step.toInt());
+    }
+    _switchedAt = last;
+  }
+
+  void _endSwitch(String op) {
+    if (_switchedAt == null) return;
+    _switchedAt = null;
+    _swiped = false;
+    _send(op);
+  }
+
+  /// The other three and four finger swipes: one action per touch, decided as
+  /// the first finger lifts, when the number of fingers is certain.
   void _swipeFingers() {
     if (_most < 3 || _swiped || _swipeBy.distance < _swipe) return;
-    _swiped = true;
     final t = _swipeBy;
-    final windows = _most == 3;
-    if (t.dy.abs() > t.dx.abs()) {
+    final vertical = t.dy.abs() > t.dx.abs();
+    if (!vertical && _most == 3) return; // the switcher's job
+    _swiped = true;
+    if (vertical) {
       _keys(t.dy < 0 ? 'win+tab' : 'win+d');
-    } else if (t.dx < 0) {
-      _keys(windows ? 'alt+shift+tab' : 'ctrl+win+right');
     } else {
-      _keys(windows ? 'alt+tab' : 'ctrl+win+left');
+      _keys(t.dx < 0 ? 'ctrl+win+right' : 'ctrl+win+left');
     }
   }
 
   void _up(PointerEvent e) {
     if (!_fingers.containsKey(e.pointer)) return;
-    _swipeFingers();
+    if (_switchedAt != null) {
+      _endSwitch('switch_end');
+      _swiped = true;
+    } else {
+      _swipeFingers();
+    }
     _fingers.remove(e.pointer);
     if (_fingers.isNotEmpty) return;
     _sendQueued();
@@ -179,6 +218,7 @@ class _TrackpadScreenState extends State<TrackpadScreen> {
   @override
   void dispose() {
     if (_holding) _send('up');
+    _endSwitch('switch_end');
     _tapTimer?.cancel();
     _afterTap?.cancel();
     _flush?.cancel();
