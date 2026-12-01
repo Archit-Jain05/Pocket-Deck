@@ -92,10 +92,12 @@ void main() {
     expect(store.stayBright.value, isFalse);
     store.stayBright.value = true;
     store.trackpadSpeed.value = 1.75;
+    store.sidebarOpen.value = true;
     await store.save();
     final loaded = await Store.load(store.file);
     expect(loaded.stayBright.value, isTrue);
     expect(loaded.trackpadSpeed.value, 1.75);
+    expect(loaded.sidebarOpen.value, isTrue);
     await dir.delete(recursive: true);
   });
 }
