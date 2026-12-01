@@ -9,6 +9,17 @@ final _widgetTypes = <String, Msg Function(Map<String, Object?>)>{
   'claude': (j) => ClaudeState(_list(j['sessions'], ClaudeSession.fromJson)),
   'claude_start': (j) => ClaudeStart(j['id'] as String, resume: j['resume'] as bool),
   'claude_switch': (j) => ClaudeSwitch(j['number'] as int),
+  'github': (j) => GitHubState(
+        available: j['available'] as bool,
+        login: j['login'] as String,
+        total: j['total'] as int,
+        followers: j['followers'] as int,
+        repoCount: j['repoCount'] as int,
+        from: j['from'] as String,
+        weeks: (j['weeks'] as List).cast<String>(),
+        repos: _list(j['repos'], GitHubRepo.fromJson),
+      ),
+  'repo_open': (j) => RepoOpen(j['id'] as String),
   'todo': (j) => TodoState(
         pulse: j['pulse'] as bool,
         lists: _list(j['lists'], TodoList.fromJson),
@@ -60,7 +71,51 @@ class ClaudeSession {
   Map<String, Object?> toJson() => {'id': id, 'name': name};
 }
 
-/// [widget] is ai, batteries, todo or claude; [on] while the phone is showing that page.
+/// Open a listed repository's page in the laptop's browser.
+class RepoOpen extends Msg {
+  const RepoOpen(this.id);
+  final String id;
+  @override
+  String get t => 'repo_open';
+  @override
+  Map<String, Object?> get fields => {'id': id};
+}
+
+/// A year of contributions and the repositories. [weeks] are seven characters,
+/// Sunday first: the day's level 0..4, or '.' for none.
+class GitHubState extends Msg {
+  const GitHubState({required this.available, required this.login, required this.total, required this.followers, required this.repoCount, required this.from, required this.weeks, required this.repos});
+  final bool available;
+  final String login, from;
+  final int total, followers, repoCount;
+  final List<String> weeks;
+  final List<GitHubRepo> repos;
+  @override
+  String get t => 'github';
+  @override
+  Map<String, Object?> get fields => {'available': available, 'login': login, 'total': total, 'followers': followers, 'repoCount': repoCount, 'from': from, 'weeks': weeks, 'repos': [for (final r in repos) r.toJson()]};
+}
+
+class GitHubRepo {
+  const GitHubRepo({required this.id, required this.name, required this.private, required this.stars, this.language, this.color, this.pushedAt});
+  final String id, name;
+  final bool private;
+  final int stars;
+  final String? language, color;
+  final int? pushedAt; // Unix seconds
+  factory GitHubRepo.fromJson(Map<String, Object?> j) => GitHubRepo(
+        id: j['id'] as String,
+        name: j['name'] as String,
+        private: j['private'] as bool,
+        stars: j['stars'] as int,
+        language: j['language'] as String?,
+        color: j['color'] as String?,
+        pushedAt: j['pushedAt'] as int?,
+      );
+  Map<String, Object?> toJson() => {'id': id, 'name': name, 'private': private, 'stars': stars, 'language': language, 'color': color, 'pushedAt': pushedAt};
+}
+
+/// [widget] is ai, batteries, todo, claude or github; [on] while the phone is showing that page.
 class WidgetSub extends Msg {
   const WidgetSub(this.widget, this.on);
   final String widget;

@@ -223,7 +223,7 @@ class Session {
       case MediaState():
         mediaAge.reset();
         media.value = m;
-      case AiLimits() || Batteries() || TodoState() || ClaudeState() || ErrorMsg():
+      case AiLimits() || Batteries() || TodoState() || ClaudeState() || GitHubState() || ErrorMsg():
         widgets.take(m);
       default:
         break;

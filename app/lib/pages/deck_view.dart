@@ -15,6 +15,7 @@ import 'clock_page.dart';
 import 'ai_limits_page.dart';
 import 'batteries_page.dart';
 import 'custom_page.dart';
+import 'github_page.dart';
 import 'media_page.dart';
 import 'pinned_page.dart';
 import 'stats_page.dart';
@@ -196,6 +197,7 @@ class DeckViewState extends State<DeckView> {
         PageKind.batteries => BatteriesPage(key: ValueKey(p.id), session: widget.session),
         PageKind.todo => TodoPage(key: ValueKey(p.id), session: widget.session),
         PageKind.claude => ClaudePage(key: ValueKey(p.id), session: widget.session),
+        PageKind.github => GitHubPage(key: ValueKey(p.id), session: widget.session),
       };
 
   /// One of the title bar's shortcuts: tap to go straight to that page.
