@@ -11,6 +11,7 @@ import 'layout.dart';
 import 'link/bt_link.dart';
 import 'link/open_link.dart';
 import 'link/tcp_link.dart';
+import 'link/usb_listen.dart';
 import 'look/burn_in.dart';
 import 'look/look.dart';
 import 'pages/clock_page.dart';
@@ -25,9 +26,12 @@ Future<void> main() async {
   final docs = await getApplicationDocumentsDirectory();
   final store = await Store.load(File('${docs.path}/pocketdeck.json'));
   final view = WidgetsBinding.instance.platformDispatcher.views.first;
-  store.device = view.physicalSize.shortestSide / view.devicePixelRatio >= 600 ? 'Tablet' : 'Phone';
+  final big = view.physicalSize.shortestSide / view.devicePixelRatio >= 600;
+  store.device = Platform.isIOS ? (big ? 'iPad' : 'iPhone') : (big ? 'Tablet' : 'Phone');
 
-  final session = Session(open: () => openLink(store, usb: TcpLink.connect, bluetooth: BtLink.connect), store: store);
+  // On an iPhone the computer connects in over the cable; Android connects out through adb.
+  final usb = Platform.isIOS ? UsbListen().accept : TcpLink.connect;
+  final session = Session(open: () => openLink(store, usb: usb, bluetooth: BtLink.connect), store: store);
   // While the app is on screen the device doesn't sleep or lock itself.
   unawaited(WakelockPlus.enable());
   session.start();

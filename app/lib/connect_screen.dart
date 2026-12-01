@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -29,6 +31,12 @@ class ConnectScreen extends StatelessWidget {
                         title: 'Reconnecting…',
                         detail: laptop == null ? 'Your pages are kept.' : 'Looking for $laptop. Your pages are kept.',
                       ),
+                    ),
+                  // iPhones have no Bluetooth link: only the cable (and later Wi-Fi).
+                  _ when Platform.isIOS => const _Message(
+                      icon: LucideIcons.usb,
+                      title: 'Plug the iPhone into the computer',
+                      detail: 'PocketDeck needs to be running there.',
                     ),
                   _ => Column(mainAxisSize: MainAxisSize.min, children: [
                       const _Message(
@@ -94,9 +102,13 @@ class _PairingState extends State<_Pairing> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final info = <Widget>[
-      Text('Pair with the laptop', style: t.titleLarge, textAlign: TextAlign.center),
+      Text(Platform.isIOS ? 'Pair with the computer' : 'Pair with the laptop', style: t.titleLarge, textAlign: TextAlign.center),
       const SizedBox(height: 8),
-      Text('On the laptop: tray icon → Pair a device', style: t.bodyMedium!.copyWith(color: C.muted), textAlign: TextAlign.center),
+      Text(
+        Platform.isIOS ? 'On the Mac: PocketDeck in the menu bar → Pair a device' : 'On the laptop: tray icon → Pair a device',
+        style: t.bodyMedium!.copyWith(color: C.muted),
+        textAlign: TextAlign.center,
+      ),
       const SizedBox(height: 24),
       Text(
         [for (var i = 0; i < 6; i++) i < code.length ? code[i] : '·'].join(' '),

@@ -11,6 +11,11 @@ class TcpLink implements Link {
 
   static Future<TcpLink> connect({int port = 47321}) async {
     final s = await Socket.connect(InternetAddress.loopbackIPv4, port, timeout: const Duration(seconds: 2));
+    return wrap(s);
+  }
+
+  /// A socket that's already open (on an iPhone, the computer connected in).
+  static TcpLink wrap(Socket s) {
     s.setOption(SocketOption.tcpNoDelay, true);
     s.done.ignore(); // a dropped socket shows up as `lines` closing
     return TcpLink._(s);
