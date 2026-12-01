@@ -171,7 +171,12 @@ class _VolumeSliderState extends State<VolumeSlider> {
                   widget.session.send(const VolumeCmd(op: 'mute'));
                 },
               ),
-              Expanded(child: Text('Volume', maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodyMedium)),
+              Expanded(
+                // The icon and figure say enough where the word would be cut off.
+                child: LayoutBuilder(
+                  builder: (context, box) => box.maxWidth < 64 ? const SizedBox.shrink() : Text('Volume', maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodyMedium),
+                ),
+              ),
               Text('${(shown * 100).round()}%', style: mono(Theme.of(context).textTheme.bodyMedium!)),
             ]),
             Expanded(child: Slider(value: shown.clamp(0, 1), onChangeStart: (_) => buzz(), onChanged: _changed, onChangeEnd: _ended)),
