@@ -39,6 +39,33 @@ public static class ClaudeSessions
         return custom ?? ai ?? agent;
     }
 
+    /// Where Claude Code carried this chat on to (it then starts a new session
+    /// file and marks the old one). Null if it didn't, or if the chat has been
+    /// picked up here again since.
+    public static string? ContinuedIn(IEnumerable<string> lines)
+    {
+        string? into = null;
+        foreach (var line in lines)
+        {
+            var marker = line.Contains("\"continued-in\"");
+            if (!marker && (into is null || !(line.Contains("\"user\"") || line.Contains("\"assistant\"")))) continue;
+            if (Parse(line) is not { } o) continue;
+            switch (Text(o, "type"))
+            {
+                case "continued-in": into = Text(o, "continuedInSessionId"); break;
+                case "user" or "assistant": into = null; break;
+            }
+        }
+        return into;
+    }
+
+    /// Leaves out the chats whose continuation is on the list.
+    public static IReadOnlyList<ClaudeSession> Current(IReadOnlyList<(ClaudeSession Session, string? ContinuedIn)> all)
+    {
+        var listed = all.Select(c => c.Session.Id).ToHashSet();
+        return [.. all.Where(c => c.ContinuedIn is null || !listed.Contains(c.ContinuedIn)).Select(c => c.Session)];
+    }
+
     static JsonElement? Parse(string line)
     {
         try

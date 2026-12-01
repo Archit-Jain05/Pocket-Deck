@@ -22,6 +22,21 @@ public class ClaudeSessionsTests
         Assert.Null(ClaudeSessions.NameFrom(["{\"type\":\"user\",\"message\":\"custom-title\"}", "cut off \"ai-title\"", "{\"type\":\"custom-title\",\"customTitle\":\"  \"}"]));
     }
 
+    static string Moved(string to) => "{\"type\":\"continued-in\",\"sessionId\":\"a\",\"continuedInSessionId\":\"" + to + "\"}";
+    const string Said = "{\"type\":\"user\",\"message\":{}}";
+
+    [Fact] public void A_chat_carried_on_elsewhere_says_where() {
+        Assert.Equal("b", ClaudeSessions.ContinuedIn([Said, Moved("b"), "{\"type\":\"mode\",\"mode\":\"user\"}"]));
+        Assert.Null(ClaudeSessions.ContinuedIn([Moved("b"), Said])); // picked up again here since
+        Assert.Null(ClaudeSessions.ContinuedIn([Said]));
+    }
+
+    [Fact] public void Only_where_a_chat_carried_on_is_listed() {
+        ClaudeSession s(string id) => new(id, "Gold", "D:/g");
+        var list = ClaudeSessions.Current([(s("new"), null), (s("old"), "new"), (s("orphan"), "gone")]);
+        Assert.Equal(["new", "orphan"], list.Select(c => c.Id)); // its continuation is missing: keep it
+    }
+
     [Fact] public void Terminal_arguments_quote_the_folder_and_keep_wt_from_splitting_it() {
         Assert.Equal(@"-d ""D:\My Work"" ""C:\bin\claude.exe""", ClaudeSessions.TerminalArgs(@"D:\My Work", @"C:\bin\claude.exe", resume: null));
         Assert.Equal(@"-d ""D:\a\;b"" ""c.exe"" --resume 0f8fad5b-d9cb-469f-a165-70867728950e", ClaudeSessions.TerminalArgs(@"D:\a;b", "c.exe", "0f8fad5b-d9cb-469f-a165-70867728950e"));

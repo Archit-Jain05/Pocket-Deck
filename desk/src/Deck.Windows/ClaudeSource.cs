@@ -18,7 +18,7 @@ static class ClaudeSource
         var root = Path.Combine(Home, ".claude", "projects");
         if (!Directory.Exists(root)) return [];
         var temp = Path.GetTempPath();
-        var found = new List<ClaudeSession>();
+        var found = new List<(ClaudeSession Session, string? ContinuedIn)>();
         var files = new DirectoryInfo(root).EnumerateDirectories()
             .SelectMany(d => d.EnumerateFiles("*.jsonl"))
             .OrderByDescending(f => f.LastWriteTimeUtc);
@@ -31,14 +31,15 @@ static class ClaudeSource
                 if (ClaudeSessions.CwdFrom(Head(file.FullName).Take(40)) is not { } cwd
                     || cwd.StartsWith(temp, StringComparison.OrdinalIgnoreCase) || !Directory.Exists(cwd))
                     continue;
-                var name = ClaudeSessions.NameFrom(End(file.FullName))
+                var end = End(file.FullName);
+                var name = ClaudeSessions.NameFrom(end)
                     ?? "Untitled · " + file.LastWriteTime.ToString("d MMM, HH:mm", CultureInfo.CurrentCulture);
-                found.Add(new ClaudeSession(id, name, cwd));
+                found.Add((new ClaudeSession(id, name, cwd), ClaudeSessions.ContinuedIn(end)));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             if (found.Count >= ClaudeSessions.Max) break;
         }
-        return found;
+        return ClaudeSessions.Current(found);
     }
 
     // Claude Code may be writing the file right now.
