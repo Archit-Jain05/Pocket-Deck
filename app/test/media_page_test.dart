@@ -42,6 +42,24 @@ void main() {
     }
   }
 
+  testWidgets('the heart shows whether the track is liked, and flips it', (tester) async {
+    session.media.value = media(liked: false);
+    await open(tester);
+    await tester.tap(find.byTooltip('Like'));
+    expect(session.sent.whereType<MediaLike>().single.liked, isTrue);
+    session.media.value = media(liked: true);
+    await tester.pump();
+    await tester.tap(find.byTooltip('Remove from liked'));
+    expect(session.sent.whereType<MediaLike>().last.liked, isFalse);
+  });
+
+  testWidgets('no heart where the player cannot tell', (tester) async {
+    session.media.value = media();
+    await open(tester);
+    expect(find.byTooltip('Like'), findsNothing);
+    expect(find.byTooltip('Remove from liked'), findsNothing);
+  });
+
   testWidgets('says so when nothing is playing', (tester) async {
     await open(tester);
     expect(find.text('Nothing is playing'), findsOneWidget);

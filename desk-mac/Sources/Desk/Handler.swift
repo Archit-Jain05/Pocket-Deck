@@ -17,6 +17,7 @@ final class Handler: CommandHandler {
 
     /// For the menu: a setting that keeps YouTube off the phone, if any.
     var mediaHint: String? { media.hint }
+    var spotifyLikes: SpotifyLikes { media.spotifyLikes }
 
     init(hub: Hub) {
         self.hub = hub
@@ -63,6 +64,10 @@ final class Handler: CommandHandler {
         case "icon_get":
             guard let key = m["key"] as? String, let png = media.art(key) ?? apps.png(key) else { return }
             c.send(["t": "icon", "key": key, "png": png.base64EncodedString()])
+
+        case "media_like":
+            guard let liked = m["liked"] as? Bool else { return }
+            media.setLiked(liked) { problem in if let problem { fail(problem) } }
 
         case "media_seek":
             if let to = (m["position"] as? NSNumber)?.doubleValue { media.seek(to: to) }

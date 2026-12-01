@@ -198,6 +198,12 @@ extension PairingStore {
 
     @Test func theScriptFitsInAnAppleScriptString() {
         #expect(!YouTubeTab.script.contains("\"") && !YouTubeTab.script.contains("\\"))
+        for liked in [true, false] {
+            #expect(!YouTubeTab.likeScript(liked).contains("\"") && !YouTubeTab.likeScript(liked).contains("\\"))
+            #expect(YouTubeTab.likeScript(liked).contains("var want=\(liked);"))
+        }
+        #expect(YouTubeTab.parse(#"{"title":"x","liked":true}"#)?.liked == true)
+        #expect(YouTubeTab.parse(#"{"title":"x","liked":null}"#)?.liked == nil)
         #expect(YouTubeTab.isYouTube("https://www.youtube.com/watch?v=UfcAVejslrU"))
         #expect(!YouTubeTab.isYouTube("https://www.youtube.com/"))
     }
@@ -252,5 +258,31 @@ extension PairingStore {
         #expect(urls[repos[0]["id"] as! String] == "https://github.com/sam/deck")
         #expect(repos[0]["pushedAt"] as? Int == 1_796_119_200)
         #expect(GitHub.parse(Data("gh: not logged in".utf8)).message["available"] as? Bool == false)
+    }
+}
+
+@Suite struct SpotifyAuthTests {
+    @Test func pkceChallengeMatchesTheStandardsExample() {
+        // RFC 7636, appendix B
+        #expect(SpotifyAuth.challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk") == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
+        let v = SpotifyAuth.randomVerifier()
+        #expect(v.count == 64 && v != SpotifyAuth.randomVerifier())
+    }
+
+    @Test func onlyTheSignInWithOurStateCounts() {
+        #expect(SpotifyAuth.callback("GET /callback?code=abc&state=s1 HTTP/1.1", state: "s1") == .code("abc"))
+        #expect(SpotifyAuth.callback("GET /callback?error=access_denied&state=s1 HTTP/1.1", state: "s1") == .refused("access_denied"))
+        #expect(SpotifyAuth.callback("GET /callback?code=abc&state=other HTTP/1.1", state: "s1") == .other)
+        #expect(SpotifyAuth.callback("GET /favicon.ico HTTP/1.1", state: "s1") == .other)
+    }
+
+    @Test func theAuthorizeAddressAndForms() {
+        let url = SpotifyAuth.authorizeURL(clientId: "0123456789abcdef0123456789abcdef", redirect: SpotifyAuth.redirect(port: 51234), state: "s", challenge: "c").absoluteString
+        #expect(url.hasPrefix("https://accounts.spotify.com/authorize?response_type=code&client_id=0123456789abcdef0123456789abcdef"))
+        #expect(url.contains("redirect_uri=http://127.0.0.1:51234/callback") && url.contains("code_challenge_method=S256"))
+        #expect(String(decoding: SpotifyAuth.form([("a", "x y&z"), ("b", "1")]), as: UTF8.self) == "a=x%20y%26z&b=1")
+        #expect(SpotifyAuth.isClientId("0123456789abcdef0123456789abcdef") && !SpotifyAuth.isClientId("nope"))
+        #expect(SpotifyAuth.isTrack("spotify:track:4uLU6hMCjMI75M1A2tKUQC"))
+        #expect(!SpotifyAuth.isTrack("spotify:local:Artist:Album:Song:200") && !SpotifyAuth.isTrack("spotify:track:x&uris=y"))
     }
 }

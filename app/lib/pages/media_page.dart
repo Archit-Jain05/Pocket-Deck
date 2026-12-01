@@ -92,6 +92,9 @@ class MediaPage extends StatelessWidget {
                                   ),
                                 ),
                                 skip('Next', LucideIcons.skipForward, 'next', play * 0.72),
+                                // Only where the player can tell (on the Mac: Spotify once connected, Music, YouTube).
+                                if (m.liked case final liked?)
+                                  _small(liked ? 'Remove from liked' : 'Like', LucideIcons.heart, liked ? C.accent : C.muted, () => session.send(MediaLike(!liked))),
                                 _small(words ? 'Hide lyrics' : 'Show lyrics', LucideIcons.micVocal, words ? C.accent : C.muted, () {
                                   session.store.showLyrics.value = !words;
                                   session.store.save();

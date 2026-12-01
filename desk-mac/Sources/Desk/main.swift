@@ -56,6 +56,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(.separator())
         menu.addItem(withTitle: "Pair a device…", action: #selector(pair), keyEquivalent: "").target = self
+        if handler.spotifyLikes.connected {
+            menu.addItem(withTitle: "Disconnect Spotify likes", action: #selector(disconnectSpotify), keyEquivalent: "").target = self
+        } else {
+            menu.addItem(withTitle: "Connect Spotify for likes…", action: #selector(connectSpotify), keyEquivalent: "").target = self
+        }
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit PocketDeck", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
@@ -72,6 +77,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         f.dateFormat = "EEE h:mm a"
         return "The iPhone app stops opening \(f.string(from: until)): run app/install-iphone.sh"
     }
+
+    @objc private func connectSpotify() { handler.spotifyLikes.connect() }
+    @objc private func disconnectSpotify() { handler.spotifyLikes.disconnect() }
 
     @objc private func pair() {
         codeWindow?.close()

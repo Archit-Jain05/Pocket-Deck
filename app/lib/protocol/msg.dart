@@ -66,6 +66,7 @@ sealed class Msg {
         'system_state' => SystemState.fromJson(j),
         'media_state' => MediaState.fromJson(j),
         'media_seek' => MediaSeek(_d(j['position'])),
+        'media_like' => MediaLike(j['liked'] as bool),
         final String t when _widgetTypes.containsKey(t) => _widgetTypes[t]!(j),
         final t => throw FormatException('Unknown message type: $t'),
       };
@@ -307,8 +308,19 @@ class MediaSeek extends Msg {
   Map<String, Object?> get fields => {'position': position};
 }
 
+/// Add the current track to the player's likes, or take it out.
+class MediaLike extends Msg {
+  const MediaLike(this.liked);
+  final bool liked;
+  @override
+  String get t => 'media_like';
+  @override
+  Map<String, Object?> get fields => {'liked': liked};
+}
+
 /// What's playing. [state] is playing, paused or stopped; [position] and
-/// [duration] are seconds (duration 0: unknown); [art] is an icon_get key.
+/// [duration] are seconds (duration 0: unknown); [art] is an icon_get key;
+/// [liked] is whether the track is in the player's likes (null: it can't tell).
 class MediaState extends Msg {
   const MediaState({
     required this.state,
@@ -319,11 +331,13 @@ class MediaState extends Msg {
     required this.duration,
     required this.canSeek,
     this.art,
+    this.liked,
   });
   final String state, title, artist, app;
   final double position, duration;
   final bool canSeek;
   final String? art;
+  final bool? liked;
 
   factory MediaState.fromJson(Map<String, Object?> j) => MediaState(
         state: j['state'] as String,
@@ -334,13 +348,14 @@ class MediaState extends Msg {
         duration: _d(j['duration']),
         canSeek: j['canSeek'] as bool,
         art: j['art'] as String?,
+        liked: j['liked'] as bool?,
       );
 
   @override
   String get t => 'media_state';
   @override
   Map<String, Object?> get fields =>
-      {'state': state, 'title': title, 'artist': artist, 'app': app, 'position': position, 'duration': duration, 'canSeek': canSeek, 'art': art};
+      {'state': state, 'title': title, 'artist': artist, 'app': app, 'position': position, 'duration': duration, 'canSeek': canSeek, 'art': art, 'liked': ?liked};
 }
 
 class WinItem {

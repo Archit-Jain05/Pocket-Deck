@@ -31,6 +31,7 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 | `system_sub` | `on` bool | Start or stop `system_state` messages (while the System controls page is showing). |
 | `system_set` | `op` `wifi` \| `bluetooth` \| `mic_mute` \| `brightness` \| `power_mode`, `value` int | Change one setting. `wifi`, `bluetooth`: 0 off, 1 on. `mic_mute`: 1 muted. `brightness`: 0..100. `power_mode`: 0 best efficiency, 1 balanced, 2 best performance. Anything else is refused with `error`. |
 | `media_seek` | `position` seconds | Move the current media session to that point, if its app allows it. |
+| `media_like` | `liked` bool | Add the current track to its player's likes, or take it out. Only sent while `media_state` carries `liked` (Mac Desk so far). |
 | `widget_sub` | `widget` `ai` \| `batteries` \| `todo`, `on` bool | A widget page is showing, or no longer is. The laptop reads that data only while it is. |
 | `todo_tick` | `id` string, `done` bool | Tick off, or reopen, a task from the last `todo` list. Repeating tasks can't be ticked off. |
 
@@ -52,7 +53,7 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 | `github` | `available`, `login`, `total`, `followers`, `repoCount`, `from` (date), `weeks` string[] (7 levels `0`–`4`, Sunday first, `.` = no day), `repos` {`id`, `name`, `private`, `stars`, `language`?, `color`?, `pushedAt`?}[] (at most 100) | While `github` is subscribed; read with the GitHub CLI at most every 10 minutes. No tokens or addresses cross the link. |
 | `error` | `message` string | Something the phone asked for failed. Shown to the user. |
 | `commands` | `items` CommandItem[] | Reply to `commands_get`. |
-| `media_state` | `state` `playing` / `paused` / `stopped`, `title`, `artist`, `app` strings, `position` s, `duration` s (0: unknown), `canSeek` bool, `art` string? | Windows' current media session. Sent on pairing and whenever it changes. `art` is a key for `icon_get`; the picture is at most 384 px a side, so the reply fits in a line. |
+| `media_state` | `state` `playing` / `paused` / `stopped`, `title`, `artist`, `app` strings, `position` s, `duration` s (0: unknown), `canSeek` bool, `art` string?, `liked` bool? | Windows' current media session. Sent on pairing and whenever it changes. `art` is a key for `icon_get`; the picture is at most 384 px a side, so the reply fits in a line. `liked` is left out where the player can't tell (Windows Desk never sends it); Mac Desk sends it for Music, YouTube, and Spotify once connected. |
 | `ai_limits` | `available` bool, `accounts` AiAccount[] | While `ai` is on, when it changes (read once a minute). `available` is false if `cswap` can't be read. |
 | `batteries` | `pulse` bool, `items` DeviceBattery[] | While `batteries` is on, when it changes. The laptop comes first. `pulse` false: no device batteries (Pulse isn't running). |
 | `todo` | `pulse` bool, `lists` TodoList[], `tasks` TodoTask[], `pending` int, `synced` int? | While `todo` is on, when it changes. `pending`: changes waiting for To Do on the laptop to close. `synced`: Unix seconds of the data. |

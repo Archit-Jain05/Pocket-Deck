@@ -17,6 +17,7 @@ final class NowPlaying {
         var position: Double, duration: Double
         var id: String // names the cover, and finds the tab to seek
         var cover: URL? // nil for Music, which hands the picture over
+        var liked: Bool? = nil // nil: the player can't tell
     }
 
     static let spotify = "com.spotify.client", music = "com.apple.Music", safari = "com.apple.Safari"
@@ -35,6 +36,8 @@ final class NowPlaying {
     private var covers: [String: Data] = [:]
     private var coverFor = ""
     private var timer: Timer?
+    /// Spotify's likes, once connected from the menu bar.
+    let spotifyLikes = SpotifyLikes()
     /// Per browser: what the person has to allow before its tabs can be read.
     private var blocked: [String: String] = [:]
 
@@ -125,6 +128,66 @@ final class NowPlaying {
         poll()
     }
 
+    /// AppleScript's true or false; nil for anything else (a property the app doesn't have).
+    static func bool(_ d: NSAppleEventDescriptor?) -> Bool? {
+        switch d?.descriptorType {
+        case DescType(typeTrue): return true
+        case DescType(typeFalse): return false
+        case DescType(typeBoolean): return d?.booleanValue
+        default: return nil
+        }
+    }
+
+    /// The phone's heart: likes the shown track in its player, or takes the like
+    /// back. `done` gets nil, or what went wrong.
+    func setLiked(_ liked: Bool, done: @escaping (String?) -> Void) {
+        guard let t = shown, t.liked != nil, running(t.bundle) else { return done("Nothing that can be liked is playing.") }
+        switch t.bundle {
+        case Self.spotify:
+            spotifyLikes.set(t.id, liked: liked) { [weak self] problem in
+                self?.poll()
+                done(problem)
+            }
+        case Self.music:
+            let ok = run("""
+                with timeout of 2 seconds
+                tell application id "\(Self.music)"
+                    try
+                        set favorited of current track to \(liked)
+                    on error
+                        set loved of current track to \(liked)
+                    end try
+                end tell
+                end timeout
+                """) != nil
+            poll()
+            done(ok ? nil : "Music didn't take that.")
+        default:
+            let js = YouTubeTab.likeScript(liked)
+            let exec = t.bundle == Self.safari ? "do JavaScript \"\(js)\" in tab ti of window wi" : "execute tab ti of window wi javascript \"\(js)\""
+            let result = run("""
+                with timeout of 2 seconds
+                tell application id "\(t.bundle)"
+                    repeat with wi from 1 to count of windows
+                        set us to {}
+                        try
+                            set us to URL of tabs of window wi
+                        end try
+                        repeat with ti from 1 to count of us
+                            set u to item ti of us
+                            if u is not missing value and u contains "v=\(t.id)" then return (\(exec))
+                        end repeat
+                    end repeat
+                    return "gone"
+                end tell
+                end timeout
+                """)?.stringValue
+            // The page updates its button a moment later.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self.poll() }
+            done(result == "ok" ? nil : "YouTube's like button isn't there (signed in?).")
+        }
+    }
+
     private func running(_ bundle: String) -> Bool { !NSRunningApplication.runningApplications(withBundleIdentifier: bundle).isEmpty }
 
     private func poll() {
@@ -147,12 +210,14 @@ final class NowPlaying {
         shown = t
         if t.playing, t.bundle == Self.spotify || t.bundle == Self.music { lastPlayer = t.bundle }
         let key = "art:" + SHA256.hash(data: Data((t.bundle + t.id).utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
-        publish([
+        var state: Msg = [
             "t": "media_state", "state": t.playing ? "playing" : "paused",
             "title": t.title, "artist": t.artist, "app": t.app,
             "position": t.position, "duration": t.duration, "canSeek": t.duration > 0,
             "art": covers[key] != nil ? key : NSNull(),
-        ])
+        ]
+        if let liked = t.liked { state["liked"] = liked }
+        publish(state)
         // After the new track is out: its cover follows when it's ready.
         if coverFor != key {
             coverFor = key
@@ -174,7 +239,8 @@ final class NowPlaying {
         return Track(app: "Spotify", bundle: Self.spotify, playing: d.atIndex(1)?.stringValue == "playing",
                      title: d.atIndex(2)?.stringValue ?? "", artist: d.atIndex(3)?.stringValue ?? "",
                      position: d.atIndex(5)?.doubleValue ?? 0, duration: (d.atIndex(4)?.doubleValue ?? 0) / 1000, // ms
-                     id: d.atIndex(7)?.stringValue ?? "", cover: Cover.allowed(d.atIndex(6)?.stringValue ?? ""))
+                     id: d.atIndex(7)?.stringValue ?? "", cover: Cover.allowed(d.atIndex(6)?.stringValue ?? ""),
+                     liked: spotifyLikes.liked(d.atIndex(7)?.stringValue ?? "") { [weak self] in self?.poll() })
     }
 
     private func musicTrack() -> Track? {
@@ -184,14 +250,22 @@ final class NowPlaying {
                 set s to player state as string
                 if s is "stopped" then return {s}
                 set t to current track
-                return {s, name of t, artist of t, duration of t, player position, persistent ID of t}
+                set f to ""
+                try
+                    set f to favorited of t
+                on error
+                    try
+                        set f to loved of t
+                    end try
+                end try
+                return {s, name of t, artist of t, duration of t, player position, persistent ID of t, f}
             end tell
             end timeout
-            """), d.numberOfItems >= 6 else { return nil }
+            """), d.numberOfItems >= 7 else { return nil }
         return Track(app: "Music", bundle: Self.music, playing: d.atIndex(1)?.stringValue == "playing",
                      title: d.atIndex(2)?.stringValue ?? "", artist: d.atIndex(3)?.stringValue ?? "",
                      position: d.atIndex(5)?.doubleValue ?? 0, duration: d.atIndex(4)?.doubleValue ?? 0,
-                     id: d.atIndex(6)?.stringValue ?? "", cover: nil)
+                     id: d.atIndex(6)?.stringValue ?? "", cover: nil, liked: Self.bool(d.atIndex(7)))
     }
 
     /// The browser's YouTube tabs. Reading a page needs the browser's "Allow
@@ -238,14 +312,14 @@ final class NowPlaying {
             guard let tab = list.atIndex(i)?.stringValue.flatMap(YouTubeTab.parse) else { return nil }
             return Track(app: tab.music ? "YouTube Music" : "YouTube", bundle: bundle, playing: tab.playing,
                          title: tab.title, artist: tab.artist, position: tab.position, duration: tab.duration,
-                         id: tab.id, cover: tab.cover)
+                         id: tab.id, cover: tab.cover, liked: tab.liked)
         }
     }
 
     /// Sends when anything but the position changed, or the position isn't
     /// where playing on would have taken it (a seek).
     private func publish(_ m: Msg) {
-        let fields = ["state", "title", "artist", "app", "duration", "art"]
+        let fields = ["state", "title", "artist", "app", "duration", "art", "liked"]
         let same = fields.allSatisfy { "\(m[$0] ?? "")" == "\(current[$0] ?? "")" }
         if same {
             let was = current["position"] as? Double ?? 0, now = m["position"] as? Double ?? 0
