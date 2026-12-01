@@ -9,7 +9,7 @@ import '../session.dart';
 class WidgetWatch extends StatefulWidget {
   const WidgetWatch({super.key, required this.session, required this.kind, required this.child});
   final Session session;
-  final String kind; // ai, batteries or todo
+  final String kind; // ai, batteries, todo or claude
   final Widget child;
 
   @override

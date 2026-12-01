@@ -10,6 +10,7 @@ import '../look/look.dart';
 import '../playback.dart';
 import '../protocol/msg.dart';
 import '../session.dart';
+import 'claude_page.dart';
 import 'clock_page.dart';
 import 'ai_limits_page.dart';
 import 'batteries_page.dart';
@@ -160,6 +161,7 @@ class DeckViewState extends State<DeckView> {
         PageKind.aiLimits => AiLimitsPage(key: ValueKey(p.id), session: widget.session),
         PageKind.batteries => BatteriesPage(key: ValueKey(p.id), session: widget.session),
         PageKind.todo => TodoPage(key: ValueKey(p.id), session: widget.session),
+        PageKind.claude => ClaudePage(key: ValueKey(p.id), session: widget.session),
       };
 
   @override

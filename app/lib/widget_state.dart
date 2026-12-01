@@ -8,6 +8,7 @@ class WidgetState {
   final ai = ValueNotifier<AiLimits?>(null);
   final batteries = ValueNotifier<Batteries?>(null);
   final todo = ValueNotifier<TodoState?>(null);
+  final claude = ValueNotifier<ClaudeState?>(null);
 
   /// The last thing the laptop turned down.
   final error = ValueNotifier<ErrorMsg?>(null);
@@ -26,6 +27,8 @@ class WidgetState {
         batteries.value = m;
       case TodoState():
         todo.value = m;
+      case ClaudeState():
+        claude.value = m;
       case ErrorMsg():
         error.value = m;
       default:

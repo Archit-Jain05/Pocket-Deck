@@ -6,6 +6,9 @@ final _widgetTypes = <String, Msg Function(Map<String, Object?>)>{
   'todo_tick': (j) => TodoTick(j['id'] as String, j['done'] as bool),
   'ai_limits': (j) => AiLimits(available: j['available'] as bool, accounts: _list(j['accounts'], AiAccount.fromJson)),
   'batteries': (j) => Batteries(pulse: j['pulse'] as bool, items: _list(j['items'], DeviceBattery.fromJson)),
+  'claude': (j) => ClaudeState(_list(j['projects'], ClaudeProject.fromJson)),
+  'claude_start': (j) => ClaudeStart(j['id'] as String, resume: j['resume'] as bool),
+  'claude_switch': (j) => ClaudeSwitch(j['number'] as int),
   'todo': (j) => TodoState(
         pulse: j['pulse'] as bool,
         lists: _list(j['lists'], TodoList.fromJson),
@@ -19,7 +22,44 @@ List<T> _list<T>(Object? v, T Function(Map<String, Object?>) item) => [for (fina
 
 // Phone → laptop
 
-/// [widget] is ai, batteries or todo; [on] while the phone is showing that page.
+/// Open Claude Code in a listed project; [resume] continues its last chat.
+class ClaudeStart extends Msg {
+  const ClaudeStart(this.id, {this.resume = false});
+  final String id;
+  final bool resume;
+  @override
+  String get t => 'claude_start';
+  @override
+  Map<String, Object?> get fields => {'id': id, 'resume': resume};
+}
+
+/// Make the cswap account with this number the active one.
+class ClaudeSwitch extends Msg {
+  const ClaudeSwitch(this.number);
+  final int number;
+  @override
+  String get t => 'claude_switch';
+  @override
+  Map<String, Object?> get fields => {'number': number};
+}
+
+class ClaudeState extends Msg {
+  const ClaudeState(this.projects);
+  final List<ClaudeProject> projects;
+  @override
+  String get t => 'claude';
+  @override
+  Map<String, Object?> get fields => {'projects': [for (final p in projects) p.toJson()]};
+}
+
+class ClaudeProject {
+  const ClaudeProject({required this.id, required this.name});
+  final String id, name;
+  factory ClaudeProject.fromJson(Map<String, Object?> j) => ClaudeProject(id: j['id'] as String, name: j['name'] as String);
+  Map<String, Object?> toJson() => {'id': id, 'name': name};
+}
+
+/// [widget] is ai, batteries, todo or claude; [on] while the phone is showing that page.
 class WidgetSub extends Msg {
   const WidgetSub(this.widget, this.on);
   final String widget;
@@ -54,19 +94,21 @@ class AiLimits extends Msg {
 }
 
 class AiAccount {
-  const AiAccount({required this.name, required this.active, this.fiveHour, this.week});
+  const AiAccount({required this.name, required this.active, this.fiveHour, this.week, this.number = 0});
   final String name;
   final bool active;
   final AiWindow? fiveHour, week;
+  final int number; // cswap's
 
   factory AiAccount.fromJson(Map<String, Object?> j) => AiAccount(
         name: j['name'] as String,
         active: j['active'] as bool,
         fiveHour: AiWindow.fromJson(j['fiveHour']),
         week: AiWindow.fromJson(j['week']),
+        number: j['number'] as int? ?? 0,
       );
 
-  Map<String, Object?> toJson() => {'name': name, 'active': active, 'fiveHour': fiveHour?.toJson(), 'week': week?.toJson()};
+  Map<String, Object?> toJson() => {'name': name, 'active': active, 'fiveHour': fiveHour?.toJson(), 'week': week?.toJson(), 'number': number};
 }
 
 /// A usage window: percent used, and when it resets (Unix seconds).
