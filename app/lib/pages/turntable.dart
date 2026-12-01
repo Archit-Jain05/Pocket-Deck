@@ -25,7 +25,8 @@ class Turntable extends StatefulWidget {
   final Session session;
   final MediaState media;
 
-  static const side = 252.0, ring = 89.0, armStart = 33.0, armEnd = 44.0;
+  static const side = 252.0, ring = 85.6, armStart = 33.0, armEnd = 44.0;
+  static const rim = 94.5; // the platter's outer edge
   static const centre = Offset(107, 122);
 
   @override
@@ -326,9 +327,46 @@ class _Base extends CustomPainter {
     canvas.drawCircle(knob, 10.5, Paint()..shader = const RadialGradient(colors: [Color(0xFF96989E), Color(0xFF5C5E64)]).createShader(Rect.fromCircle(center: knob, radius: 10.5)));
     canvas.drawCircle(knob, 10.5, _line(const Color(0x5A000000), 1));
     canvas.drawCircle(knob, 2.4, _fill(const Color(0xDCF5F6F8)));
-    canvas.drawCircle(Turntable.centre, 92, _fill(const Color(0xFF0E0E10)));
-    canvas.drawCircle(Turntable.centre, 92, _line(const Color(0x0EFFFFFF), 1));
-    canvas.drawCircle(Turntable.centre, Turntable.ring, _line(const Color(0x1AFFFFFF), 1.2));
+    _platter(canvas);
+  }
+
+  /// The platter's thick machined rim, as on a DJ deck: brushed metal catching
+  /// the light, with two rows of strobe dots round it.
+  void _platter(Canvas canvas) {
+    const c = Turntable.centre, rim = Turntable.rim;
+    final all = Rect.fromCircle(center: c, radius: rim);
+    canvas.drawCircle(
+        c,
+        rim + 1.6,
+        Paint()
+          ..color = const Color(0xB0000000)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2));
+    canvas.drawCircle(
+        c,
+        rim,
+        Paint()
+          ..shader = const SweepGradient(
+            colors: [Color(0xFF3A3C41), Color(0xFF17181B), Color(0xFF55575E), Color(0xFF1A1B1F), Color(0xFF45474D), Color(0xFF141518), Color(0xFF3A3C41)],
+            stops: [0, 0.16, 0.36, 0.52, 0.68, 0.85, 1],
+          ).createShader(all));
+    canvas.drawCircle(c, rim - 0.4, _line(const Color(0xFF9A9DA4), 0.8)); // the bevel
+    // the strobe dots, lit from the upper right and the lower left
+    final dot = Paint()
+      ..isAntiAlias = true
+      ..shader = const SweepGradient(
+        colors: [Color(0xFFB9BCC4), Color(0xFF6F727A), Color(0xFFF2F4F8), Color(0xFF777A82), Color(0xFFD5D8DF), Color(0xFF63666E), Color(0xFFB9BCC4)],
+        stops: [0, 0.16, 0.36, 0.52, 0.68, 0.85, 1],
+      ).createShader(all);
+    for (final (radius, size, count) in const [(rim - 2.6, 1.05, 168), (rim - 5.8, 1.35, 120)]) {
+      for (var i = 0; i < count; i++) {
+        final a = i * 2 * math.pi / count;
+        canvas.drawCircle(c + Offset(math.cos(a), math.sin(a)) * radius, size, dot);
+      }
+    }
+    // the groove the progress ring runs in, and the mat the record sits on
+    canvas.drawCircle(c, rim - 8, _line(const Color(0xFF6C6F76), 0.7));
+    canvas.drawCircle(c, Turntable.ring + 0.8, _fill(const Color(0xFF0B0B0D)));
+    canvas.drawCircle(c, Turntable.ring, _line(const Color(0x1AFFFFFF), 1.2));
   }
 
   @override
