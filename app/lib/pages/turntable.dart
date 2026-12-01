@@ -15,7 +15,9 @@ const _ink = Color(0xFFEDEEF0), _muted = Color(0xFF969BA4);
 /// The desktop's Pulse media card (Media.ini and Media.lua) without its
 /// transport buttons: the cover as a picture disc spinning while music plays,
 /// a progress ring around it, the tonearm swinging on, a small copy of the
-/// cover, the player's name and the track. Tap the record to play or pause.
+/// cover, the player's name and the track. Tap the record to play or pause. On
+/// a new track the arm lifts away, the old record slides off and the next one
+/// is lowered on.
 ///
 /// It is drawn in the widget's own units, [side] square, and scaled to fit.
 class Turntable extends StatefulWidget {
@@ -30,11 +32,13 @@ class Turntable extends StatefulWidget {
   State<Turntable> createState() => TurntableState();
 }
 
-class TurntableState extends State<Turntable> {
+class TurntableState extends State<Turntable> with SingleTickerProviderStateMixin {
   static const _rpm = 16.0; // calmer than a real 33⅓ on a small card
   static const _spinUp = 0.9, _spinDown = 1.8, _armTime = 0.8; // seconds
   static const _frame = Duration(milliseconds: 33), _slowly = Duration(seconds: 1);
   static const _artTries = 4;
+  static const _swapTime = Duration(milliseconds: 1500);
+  static const _coverWait = Duration(milliseconds: 800); // then change records without it
 
   /// Redraws the disc, the ring and the arm without rebuilding the card.
   final _moved = ValueNotifier(0);
@@ -50,19 +54,33 @@ class TurntableState extends State<Turntable> {
   String? artShown;
   var _artAsk = 0; // only the latest request counts
 
+  /// A record change under way: [_leaving] is the old record's cover.
+  late final _swap = AnimationController(vsync: this, duration: _swapTime);
+  Uint8List? _leaving;
+  var _waiting = false; // a new track, its cover not here yet
+  Timer? _give;
+
+  bool get _swapping => _swap.isAnimating;
+
   MediaState get m => widget.media;
   bool get _playing => m.state == 'playing';
 
   /// How far through the track, 0..1.
   double get progress => m.duration <= 0 ? 0 : (positionNow(m, widget.session.mediaAge.elapsed) / m.duration).clamp(0.0, 1.0);
 
-  double get _armGoal => _playing ? Turntable.armStart + (Turntable.armEnd - Turntable.armStart) * progress : 0;
+  // The arm stays parked until the new record is down.
+  double get _armGoal => _playing && !(_swapping && _swap.value < 0.86) ? Turntable.armStart + (Turntable.armEnd - Turntable.armStart) * progress : 0;
 
   @override
   void initState() {
     super.initState();
     // Already playing when the page appears: the arm is on the record.
     arm = _armGoal;
+    _swap.addStatusListener((status) {
+      if (!status.isCompleted) return;
+      setState(() => _leaving = null);
+      _run();
+    });
     _fetchArt();
   }
 
@@ -80,13 +98,41 @@ class TurntableState extends State<Turntable> {
     final old = oldWidget.media;
     if (!identical(old, m)) {
       if (_still) arm = _armGoal;
-      if (old.art != m.art) _fetchArt();
+      final changed = old.title.isNotEmpty && m.title.isNotEmpty && (old.title != m.title || old.artist != m.artist);
+      if (changed && !_still) {
+        // The record on the platter now is the one that leaves. The change
+        // starts once the next cover is here, so both can be seen.
+        _leaving = _art;
+        _waiting = true;
+        _give?.cancel();
+        _give = Timer(_coverWait, () => _startSwap(clear: true));
+        if (old.art == m.art) {
+          _startSwap();
+        } else {
+          _fetchArt();
+        }
+      } else if (old.art != m.art) {
+        _fetchArt();
+      }
       _run();
     }
   }
 
+  void _startSwap({bool clear = false}) {
+    if (!_waiting || !mounted) return;
+    _waiting = false;
+    _give?.cancel();
+    setState(() {
+      if (clear) _art = artShown = null; // a blank record until the cover comes
+    });
+    _swap.forward(from: 0);
+    _run();
+  }
+
   @override
   void dispose() {
+    _give?.cancel();
+    _swap.dispose();
     _timer?.cancel();
     _moved.dispose();
     super.dispose();
@@ -98,6 +144,7 @@ class TurntableState extends State<Turntable> {
     final key = m.art;
     if (key == null) {
       _art = artShown = null;
+      if (_waiting) WidgetsBinding.instance.addPostFrameCallback((_) => _startSwap(clear: true));
       return;
     }
     for (var i = 0; i < _artTries; i++) {
@@ -108,6 +155,7 @@ class TurntableState extends State<Turntable> {
           _art = bytes;
           artShown = key;
         });
+        _startSwap();
         return;
       }
       await Future<void>.delayed(const Duration(milliseconds: 500));
@@ -118,7 +166,7 @@ class TurntableState extends State<Turntable> {
   /// Ticks at ~30 fps while something is moving, once a second while only the
   /// progress is, and not at all when paused and still.
   void _run() {
-    final moving = !_still && (_playing || _speed > 0 || arm != _armGoal);
+    final moving = !_still && (_playing || _speed > 0 || _swapping || arm != _armGoal);
     final every = moving ? _frame : (_playing ? _slowly : null);
     if (every == _every) return;
     _timer?.cancel();
@@ -140,9 +188,68 @@ class TurntableState extends State<Turntable> {
     _run();
   }
 
-  Widget _cover() => _art == null
+  Widget _cover(Uint8List? art) => art == null
       ? const CustomPaint(painter: _Blank(), size: Size.infinite)
-      : Image.memory(_art!, fit: BoxFit.cover, width: double.infinity, height: double.infinity, filterQuality: FilterQuality.medium, gaplessPlayback: true);
+      : Image.memory(art, fit: BoxFit.cover, width: double.infinity, height: double.infinity, filterQuality: FilterQuality.medium, gaplessPlayback: true);
+
+  /// One record: its picture and grooves, turning.
+  Widget _disc(Uint8List? art) => RepaintBoundary(
+        child: ValueListenableBuilder(
+          valueListenable: _moved,
+          builder: (context, _, disc) => Transform.rotate(angle: angle * math.pi / 180, child: disc),
+          child: RepaintBoundary(
+            child: Stack(fit: StackFit.expand, children: [
+              ClipOval(child: _cover(art)),
+              const CustomPaint(painter: _Grooves()),
+            ]),
+          ),
+        ),
+      );
+
+  /// A record off the platter casts a shadow, deeper the higher it is.
+  static Widget _lifted(double height, Widget disc) => DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          boxShadow: [if (height > 0) BoxShadow(color: const Color(0xCC000000), blurRadius: 18 * height, offset: Offset(0, 12 * height))],
+        ),
+        child: disc,
+      );
+
+  /// The platter's record, or the two changing places: the old one is lifted
+  /// and slides off to the left, then the new one is lowered on from above.
+  Widget _records() => AnimatedBuilder(
+        animation: _swap,
+        builder: (context, _) {
+          final t = _swap.value;
+          final off = _swapping ? const Interval(0.22, 0.66, curve: Curves.easeInCubic).transform(t) : 0.0;
+          final on = _swapping ? const Interval(0.5, 0.9, curve: Curves.easeOutCubic).transform(t) : 1.0;
+          return Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [
+            // Not yet lowered: the old one is still the record in its place.
+            Opacity(
+              key: const ValueKey('record-place'),
+              opacity: _swapping ? Curves.easeOut.transform((on * 1.6).clamp(0.0, 1.0)) : 1,
+              child: Transform.translate(
+                offset: Offset(0, -56 * (1 - on)),
+                child: Transform.scale(
+                  scale: 1 + 0.16 * (1 - on),
+                  child: KeyedSubtree(key: const ValueKey('record'), child: _lifted(1 - on, _disc(_waiting ? _leaving : _art))),
+                ),
+              ),
+            ),
+            if (_swapping && off < 1)
+              Transform.translate(
+                offset: Offset(-215 * off, -10 * math.sin(math.pi * off.clamp(0.0, 1.0))),
+                child: Transform.scale(
+                  scale: 1 + 0.06 * (off * 4).clamp(0.0, 1.0),
+                  child: Opacity(
+                    opacity: 1 - Curves.easeIn.transform(off),
+                    child: KeyedSubtree(key: const ValueKey('record-out'), child: _lifted((off * 4).clamp(0.0, 1.0), _disc(_leaving))),
+                  ),
+                ),
+              ),
+          ]);
+        },
+      );
 
   Widget _text(String text, double left, double top, double width, double size, Color colour, [FontWeight? weight]) => Positioned(
         left: left,
@@ -158,21 +265,14 @@ class TurntableState extends State<Turntable> {
       child: SizedBox.square(
         key: const ValueKey('turntable'),
         dimension: Turntable.side,
-        child: Stack(children: [
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(17), // a leaving record goes under the card's edge
+          child: Stack(children: [
           const Positioned.fill(child: CustomPaint(painter: _Base())),
-          Positioned.fromRect(
-            rect: record,
-            child: RepaintBoundary(
-              child: ValueListenableBuilder(
-                valueListenable: _moved,
-                builder: (context, _, disc) => Transform.rotate(angle: angle * math.pi / 180, child: disc),
-                child: RepaintBoundary(child: ClipOval(child: _cover())),
-              ),
-            ),
-          ),
+          Positioned.fromRect(rect: record, child: _records()),
           Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _Top(this, repaint: _moved)))),
           // the small copy of the disc beside the arm
-          Positioned(left: 225, top: 86, width: 14, height: 14, child: ClipOval(child: _cover())),
+          Positioned(left: 225, top: 86, width: 14, height: 14, child: ClipOval(child: _cover(_waiting ? _leaving : _art))),
           Positioned(
             left: 14,
             top: 12,
@@ -191,6 +291,7 @@ class TurntableState extends State<Turntable> {
             ),
           ),
         ]),
+        ),
       ),
     );
   }
@@ -256,6 +357,26 @@ class _SpotifyMark extends CustomPainter {
   bool shouldRepaint(_SpotifyMark old) => false;
 }
 
+/// The vinyl's grooves and the label's ring, pressed into a record.
+class _Grooves extends CustomPainter {
+  const _Grooves();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final unit = size.shortestSide / 168; // drawn for the widget's 84-unit radius
+    for (var r = 31.0, i = 0; r <= 82; r += 2.5, i++) {
+      canvas.drawCircle(c, r * unit, _line(i % 3 == 0 ? const Color(0x22FFFFFF) : const Color(0x2C000000), 0.6 * unit));
+    }
+    canvas.drawCircle(c, 83 * unit, _line(const Color(0x66000000), 2 * unit)); // the outer edge
+    canvas.drawCircle(c, 28 * unit, _fill(const Color(0x1F000000)));
+    canvas.drawCircle(c, 28 * unit, _line(const Color(0x70000000), 1.2 * unit));
+  }
+
+  @override
+  bool shouldRepaint(_Grooves old) => false;
+}
+
 /// The plain record shown without a cover.
 class _Blank extends CustomPainter {
   const _Blank();
@@ -272,8 +393,8 @@ class _Blank extends CustomPainter {
   bool shouldRepaint(_Blank old) => false;
 }
 
-/// Over the disc: the vinyl's grooves, the still glare, the spindle with its
-/// lock, the progress ring and the arm.
+/// Over the disc: the still glare, the spindle with its lock, the progress ring
+/// and the arm.
 class _Top extends CustomPainter {
   const _Top(this.deck, {required super.repaint});
   final TurntableState deck;
@@ -281,14 +402,6 @@ class _Top extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     const c = Turntable.centre;
-    // The grooves: they look the same at every angle, so they stay still.
-    for (var r = 31.0, i = 0; r <= 82; r += 2.5, i++) {
-      canvas.drawCircle(c, r, _line(i % 3 == 0 ? const Color(0x22FFFFFF) : const Color(0x2C000000), 0.6));
-    }
-    canvas.drawCircle(c, 83, _line(const Color(0x66000000), 2)); // the outer edge
-    // the label's ring
-    canvas.drawCircle(c, 28, _fill(const Color(0x1F000000)));
-    canvas.drawCircle(c, 28, _line(const Color(0x70000000), 1.2));
     canvas.drawCircle(
       c,
       84,
