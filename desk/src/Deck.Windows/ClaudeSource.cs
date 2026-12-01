@@ -8,6 +8,7 @@ namespace Deck.Windows;
 static class ClaudeSource
 {
     const int Tail = 256 * 1024; // Claude Code keeps writing the title near the end
+    const int HeadLines = 2000;  // a carried-on session starts with much besides its folder
 
     static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
@@ -28,7 +29,7 @@ static class ClaudeSource
             if (!Guid.TryParseExact(id, "D", out _)) continue;
             try
             {
-                if (ClaudeSessions.CwdFrom(Head(file.FullName).Take(40)) is not { } cwd
+                if (ClaudeSessions.FolderFor(Head(file.FullName).Take(HeadLines), file.Directory!.Name) is not { } cwd
                     || cwd.StartsWith(temp, StringComparison.OrdinalIgnoreCase) || !Directory.Exists(cwd))
                     continue;
                 var end = End(file.FullName);
@@ -59,11 +60,24 @@ static class ClaudeSource
         return reader.ReadToEnd().Split('\n');
     }
 
+    /// %AppData%\PocketDeck\claude.log: one line per opening, kept small.
+    static void Log(string line)
+    {
+        try
+        {
+            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PocketDeck", "claude.log");
+            if (File.Exists(path) && new FileInfo(path).Length > 64 * 1024) File.Delete(path);
+            File.AppendAllText(path, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {line}{Environment.NewLine}");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
     /// Opens a Windows Terminal in [folder] running Claude Code, as the user
     /// (never elevated). Null on success, else what's wrong.
     public static string? Start(string folder, string? resume, string? claude)
     {
         var terminal = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WindowsApps\wt.exe");
+        Log($"open {(resume is null ? "new session" : "resume " + resume)} in {folder}");
         if (claude is null) return "Claude Code isn't installed on the laptop.";
         if (!File.Exists(terminal)) return "Windows Terminal isn't installed on the laptop.";
         if (!Directory.Exists(folder)) return "That folder isn't there any more.";
@@ -72,6 +86,10 @@ static class ClaudeSource
             Launcher.Run(terminal, ClaudeSessions.TerminalArgs(folder, claude, resume));
             return null;
         }
-        catch (Exception) { return "The laptop couldn't open a terminal."; }
+        catch (Exception e)
+        {
+            Log($"failed: {e.GetType().Name} {e.Message}");
+            return "The laptop couldn't open a terminal.";
+        }
     }
 }

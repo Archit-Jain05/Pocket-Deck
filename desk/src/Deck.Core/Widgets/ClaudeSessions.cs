@@ -19,6 +19,21 @@ public static class ClaudeSessions
         return null;
     }
 
+    /// The folder to reopen a session from: the one it is kept under (its
+    /// project folder is that path with other characters turned to '-'), since
+    /// `claude --resume` only looks there. Else the first folder it records.
+    public static string? FolderFor(IEnumerable<string> lines, string project)
+    {
+        string? first = null;
+        foreach (var line in lines)
+        {
+            if (!line.Contains("\"cwd\"") || CwdFrom([line]) is not { } cwd) continue;
+            if (string.Equals(string.Concat(cwd.Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-')), project, StringComparison.OrdinalIgnoreCase)) return cwd;
+            first ??= cwd;
+        }
+        return first;
+    }
+
     /// The session's name as the lines last gave it: yours (/rename), else
     /// Claude's title, else the agent's. Null if it has none yet.
     public static string? NameFrom(IEnumerable<string> lines)

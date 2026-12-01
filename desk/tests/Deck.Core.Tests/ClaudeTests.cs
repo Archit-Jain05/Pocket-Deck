@@ -9,6 +9,18 @@ public class ClaudeSessionsTests
         Assert.Null(ClaudeSessions.CwdFrom(["{\"cwd\":7}", ""]));
     }
 
+    static string In(string cwd) => "{\"type\":\"user\",\"cwd\":\"" + cwd.Replace("\\", "\\\\") + "\"}";
+
+    [Fact] public void A_chat_reopens_from_the_folder_it_is_kept_under() {
+        // `claude --resume` only looks in the current folder's project.
+        Assert.Equal(@"D:\My Work", ClaudeSessions.FolderFor([In(@"D:\Other"), In(@"D:\My Work")], "D--My-Work"));
+        Assert.Equal(@"D:\", ClaudeSessions.FolderFor([In(@"D:\")], "d--"));
+        // A carried-on chat can open with pages of other lines before the first folder.
+        Assert.Equal(@"D:\a", ClaudeSessions.FolderFor([.. Enumerable.Repeat("{\"type\":\"mode\"}", 200), In(@"D:\a")], "D--a"));
+        Assert.Equal(@"D:\moved", ClaudeSessions.FolderFor([In(@"D:\moved")], "D--gone")); // nothing matches: the first one
+        Assert.Null(ClaudeSessions.FolderFor(["{\"cwd\":7}"], "D--a"));
+    }
+
     [Fact] public void A_session_is_called_what_you_named_it_else_what_claude_did() {
         string[] ai = ["{\"type\":\"agent-name\",\"agentName\":\"agent\"}", "{\"type\":\"ai-title\",\"aiTitle\":\"Old\"}", "{\"type\":\"ai-title\",\"aiTitle\":\"Fix the build\"}"];
         Assert.Equal("Fix the build", ClaudeSessions.NameFrom(ai)); // the latest
