@@ -103,7 +103,8 @@ class DeckTile extends StatelessWidget {
                                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                                   SizedBox.square(dimension: 48, child: Center(child: icon)),
                                   const SizedBox(height: 8),
-                                  Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium),
+                                  // A short tile, or large system text, cuts the name rather than overflowing.
+                                  Flexible(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium)),
                                 ]),
                               )
                             : Semantics(
