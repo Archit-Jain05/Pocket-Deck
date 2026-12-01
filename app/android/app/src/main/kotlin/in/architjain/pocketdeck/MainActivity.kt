@@ -32,8 +32,8 @@ class MainActivity : FlutterActivity() {
         } ?: return
         if (!vibrator.hasVibrator()) return
         vibrator.vibrate(
-            if (Build.VERSION.SDK_INT >= 29) VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)
-            else VibrationEffect.createOneShot(20, VibrationEffect.DEFAULT_AMPLITUDE),
+            if (Build.VERSION.SDK_INT >= 29) VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK)
+            else VibrationEffect.createOneShot(30, VibrationEffect.DEFAULT_AMPLITUDE),
         )
     }
 

@@ -31,6 +31,63 @@ class C {
 /// touch vibration turned off.
 void buzz() => const MethodChannel('deck/buzz').invokeMethod<void>('click').ignore();
 
+/// Every button, row and tile clicks: Material confirms its ink splash exactly
+/// when a tap or long press counts, so this is the one place for them. Things
+/// without a splash (the trackpad, switches, sliders, drags) call [buzz] themselves.
+class BuzzSplash extends InteractiveInkFeatureFactory {
+  const BuzzSplash();
+
+  @override
+  InteractiveInkFeature create({
+    required MaterialInkController controller,
+    required RenderBox referenceBox,
+    required Offset position,
+    required Color color,
+    required TextDirection textDirection,
+    bool containedInkWell = false,
+    RectCallback? rectCallback,
+    BorderRadius? borderRadius,
+    ShapeBorder? customBorder,
+    double? radius,
+    VoidCallback? onRemoved,
+  }) =>
+      _BuzzRipple(
+        controller: controller,
+        referenceBox: referenceBox,
+        position: position,
+        color: color,
+        textDirection: textDirection,
+        containedInkWell: containedInkWell,
+        rectCallback: rectCallback,
+        borderRadius: borderRadius,
+        customBorder: customBorder,
+        radius: radius,
+        onRemoved: onRemoved,
+      );
+}
+
+class _BuzzRipple extends InkRipple {
+  _BuzzRipple({
+    required super.controller,
+    required super.referenceBox,
+    required super.position,
+    required super.color,
+    required super.textDirection,
+    super.containedInkWell,
+    super.rectCallback,
+    super.borderRadius,
+    super.customBorder,
+    super.radius,
+    super.onRemoved,
+  });
+
+  @override
+  void confirm() {
+    buzz();
+    super.confirm();
+  }
+}
+
 /// Tabular figures so numbers line up.
 const tnum = [FontFeature.tabularFigures()];
 
@@ -183,14 +240,10 @@ class KeyPad extends StatelessWidget {
                       type: MaterialType.transparency,
                       child: InkWell(
                         borderRadius: BorderRadius.circular(16),
-                        onTap: () {
-                          buzz();
-                          onKey(k);
-                        },
+                        onTap: () => onKey(k),
                         onLongPress: k != '<'
                             ? null
                             : () {
-                                buzz();
                                 for (var i = 0; i < 6; i++) {
                                   onKey(k);
                                 }

@@ -208,7 +208,6 @@ class DeckViewState extends State<DeckView> {
           child: InkResponse(
             radius: 24,
             onTap: () {
-              buzz();
               _controller.jumpToPage(index); // yours, so the switches leave you there
             },
             child: AnimatedContainer(
@@ -255,7 +254,10 @@ class DeckViewState extends State<DeckView> {
                       message: 'Pages',
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onLongPress: _editPages,
+                        onLongPress: () {
+                          buzz();
+                          _editPages();
+                        },
                         child: SizedBox(
                           height: 40,
                           child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -281,7 +283,6 @@ class DeckViewState extends State<DeckView> {
                           padding: EdgeInsets.zero,
                           icon: Icon(editing ? LucideIcons.check : LucideIcons.pencil, size: 16, color: editing ? C.accent : C.text),
                           onPressed: () {
-                            buzz();
                             pinnedEditing.value = !editing;
                           },
                         ),
@@ -291,12 +292,10 @@ class DeckViewState extends State<DeckView> {
                       style: roundButton(),
                       icon: const Icon(LucideIcons.mouse, size: 20),
                       onPressed: () {
-                        buzz();
                         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TrackpadScreen(session: session)));
                       },
                     ),
                     IconButton(tooltip: 'Edit pages', style: roundButton(), icon: const Icon(LucideIcons.layoutGrid, size: 20), onPressed: () {
-                      buzz();
                       _editPages();
                     }),
                     ValueListenableBuilder(
@@ -306,7 +305,6 @@ class DeckViewState extends State<DeckView> {
                         style: roundButton(),
                         icon: Icon(locked ? LucideIcons.lock : LucideIcons.lockOpen, size: 20, color: locked ? C.accent : C.text),
                         onPressed: () {
-                          buzz();
                           session.store.stayBright.value = !locked;
                           session.store.save();
                         },

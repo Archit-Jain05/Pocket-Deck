@@ -62,7 +62,6 @@ class _TodoPageState extends State<TodoPage> {
   }
 
   void _tick(TodoTask task) {
-    buzz();
     if (task.repeating && !task.done) {
       _say(_repeatingNote);
     } else {
@@ -112,7 +111,6 @@ class _TodoPageState extends State<TodoPage> {
                   title: Text(l.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                   trailing: Text('${todo.tasks.where((x) => x.list == l.id && !x.done).length}', style: t.labelLarge!.copyWith(color: C.muted, fontFeatures: tnum)),
                   onTap: () {
-                    buzz();
                     session.widgets.todoList.value = l.id;
                   },
                 ),

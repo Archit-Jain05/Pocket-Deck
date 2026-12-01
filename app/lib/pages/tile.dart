@@ -92,7 +92,6 @@ class DeckTile extends StatelessWidget {
                     onTap: onTap == null
                         ? null
                         : () {
-                            buzz();
                             onTap!();
                           },
                     onLongPress: onLongPress,
@@ -127,7 +126,6 @@ class DeckTile extends StatelessWidget {
                             tooltip: closeTooltip ?? 'Close $label',
                             icon: const Icon(LucideIcons.x, size: 18, color: C.muted),
                             onPressed: () {
-                              buzz();
                               onClose!();
                             },
                           ),
@@ -183,7 +181,6 @@ class EmptyCell extends StatelessWidget {
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
             onTap: () {
-              buzz();
               onTap();
             },
             child: CustomPaint(

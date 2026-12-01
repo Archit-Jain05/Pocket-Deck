@@ -74,6 +74,7 @@ class PocketDeckState extends State<PocketDeck> {
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           brightness: Brightness.dark,
+          splashFactory: const BuzzSplash(),
           fontFamily: 'Rubik',
           scaffoldBackgroundColor: C.bg,
           colorScheme: const ColorScheme.dark(primary: C.accent, onPrimary: C.onAccent, surface: C.surface, error: C.error),

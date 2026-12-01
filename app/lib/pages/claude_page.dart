@@ -52,7 +52,6 @@ class _ClaudePageState extends State<ClaudePage> {
   }
 
   Future<void> _switch(AiAccount a) async {
-    buzz();
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -109,10 +108,7 @@ class _ClaudePageState extends State<ClaudePage> {
                     child: IconButton(
                       tooltip: 'New session in the same folder as ${s.name}',
                       icon: const Icon(LucideIcons.plus, size: 18, color: C.muted),
-                      onPressed: () {
-                        buzz();
-                        _new(s);
-                      },
+                      onPressed: () => _new(s),
                     ),
                   ),
                 ]);

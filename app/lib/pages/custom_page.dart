@@ -36,7 +36,6 @@ class _CustomPageState extends State<CustomPage> {
   }
 
   Future<void> manage(int i) async {
-    buzz();
     final action = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: C.surface,
@@ -154,7 +153,12 @@ class _VolumeSliderState extends State<VolumeSlider> {
   Widget build(BuildContext context) {
     final muted = widget.session.volume.value?.muted ?? false;
     return GestureDetector(
-      onLongPress: widget.onLongPress,
+      onLongPress: widget.onLongPress == null
+          ? null
+          : () {
+              buzz();
+              widget.onLongPress!();
+            },
       child: Glass(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(8, 16, 16, 16),
@@ -164,14 +168,13 @@ class _VolumeSliderState extends State<VolumeSlider> {
                 tooltip: muted ? 'Unmute' : 'Mute',
                 icon: Icon(muted ? LucideIcons.volumeX : LucideIcons.volume2, color: muted ? C.error : C.accent),
                 onPressed: () {
-                  buzz();
                   widget.session.send(const VolumeCmd(op: 'mute'));
                 },
               ),
               Expanded(child: Text('Volume', maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodyMedium)),
               Text('${(shown * 100).round()}%', style: mono(Theme.of(context).textTheme.bodyMedium!)),
             ]),
-            Expanded(child: Slider(value: shown.clamp(0, 1), onChanged: _changed, onChangeEnd: _ended)),
+            Expanded(child: Slider(value: shown.clamp(0, 1), onChangeStart: (_) => buzz(), onChanged: _changed, onChangeEnd: _ended)),
           ]),
         ),
       ),

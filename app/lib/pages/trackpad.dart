@@ -316,6 +316,7 @@ class _TrackpadScreenState extends State<TrackpadScreen> {
                         max: 2.5,
                         divisions: 8,
                         label: 'Speed ${speed}x',
+                        onChangeStart: (_) => buzz(),
                         onChanged: (v) => widget.session.store.trackpadSpeed.value = v,
                         onChangeEnd: (_) => widget.session.store.save(),
                       ),

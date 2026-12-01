@@ -72,7 +72,6 @@ class _SystemPageState extends State<SystemPage> {
       builder: (context) {
         Widget button(String label, bool answer) => TextButton(
               onPressed: () {
-                buzz();
                 Navigator.pop(context, answer);
               },
               child: Text(label),
@@ -98,7 +97,6 @@ class _SystemPageState extends State<SystemPage> {
               title: Text(name),
               trailing: i == now ? const Icon(LucideIcons.check, color: C.accent) : null,
               onTap: () {
-                buzz();
                 Navigator.pop(context, i);
               },
             ),

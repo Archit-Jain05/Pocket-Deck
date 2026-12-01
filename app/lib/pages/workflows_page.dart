@@ -53,7 +53,6 @@ class _WorkflowsPageState extends State<WorkflowsPage> {
   }
 
   Future<void> _manage(int spot, WorkflowTile tile) async {
-    buzz();
     final action = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: C.surface,

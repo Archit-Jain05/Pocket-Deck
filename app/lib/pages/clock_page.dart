@@ -86,7 +86,6 @@ class _ClockPageState extends State<ClockPage> {
   }
 
   Future<void> _pickCity() async {
-    buzz();
     final store = widget.session.store;
     final picked = await Navigator.of(context).push<({Place? place})>(
       MaterialPageRoute(fullscreenDialog: true, builder: (_) => CityPicker(fetch: widget.fetch, canTurnOff: store.place != null)),
@@ -219,7 +218,10 @@ class _WeatherBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) => GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+        onTap: () {
+          buzz();
+          onTap();
+        },
         child: SizedBox(
           width: 400, // scaled as a whole to the room there is
           child: Column(mainAxisSize: MainAxisSize.min, children: [
