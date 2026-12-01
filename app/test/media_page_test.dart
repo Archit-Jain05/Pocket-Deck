@@ -51,24 +51,24 @@ void main() {
   });
 
   for (final size in [phoneLandscape, const Size(832, 384), const Size(1280, 800), const Size(740, 360)]) {
-    testWidgets('the turntable holds only the cover; the track and controls sit beside it on $size', (tester) async {
+    testWidgets('the card holds the track; progress, buttons and volume sit beside it on $size', (tester) async {
       session.volume.value = const VolumeState(level: 1, muted: false);
       session.media.value = media(state: 'paused', title: 'A very long title that goes on and on ' * 8, position: 3600, duration: 36000);
       await open(tester, size: size);
-      final disc = tester.getRect(find.byKey(const ValueKey('turntable')));
-      expect(disc.width, closeTo(disc.height, 0.5));
-      expect(find.descendant(of: find.byType(Turntable), matching: find.byType(Text)), findsNothing);
-      for (final f in [find.textContaining('A very long title'), find.text('Marconi Union'), find.text('Spotify'), find.text('1:00:00'), find.text('-9:00:00'), find.text('100%'),
-        find.bySemanticsLabel('Play'), find.bySemanticsLabel('Pause'), find.bySemanticsLabel('Next')]) {
-        if (f.evaluate().isEmpty) continue;
-        expect(tester.getRect(f).left, greaterThan(disc.right));
+      final card = tester.getRect(find.byKey(const ValueKey('turntable')));
+      expect(card.width, closeTo(card.height, 0.5));
+      for (final text in [find.textContaining('A very long title'), find.text('Marconi Union'), find.text('Spotify')]) {
+        expect(find.descendant(of: find.byType(Turntable), matching: text), findsOneWidget);
+      }
+      for (final f in [find.text('1:00:00'), find.text('-9:00:00'), find.text('100%'), find.bySemanticsLabel('Play'), find.bySemanticsLabel('Next')]) {
+        expect(tester.getRect(f).left, greaterThan(card.right));
         expect(tester.getRect(f).right, lessThanOrEqualTo(size.width));
         expect(tester.getRect(f).bottom, lessThanOrEqualTo(size.height));
       }
-      expect(find.text('1:00:00'), findsOneWidget);
-      expect(find.text('-9:00:00'), findsOneWidget);
-      // play is the big one
-      expect(tester.getSize(find.bySemanticsLabel('Play')).width, greaterThan(tester.getSize(find.bySemanticsLabel('Next')).width));
+      // play is the big one, and none of them is oversized
+      final play = tester.getSize(find.bySemanticsLabel('Play')).width;
+      expect(play, greaterThan(tester.getSize(find.bySemanticsLabel('Next')).width));
+      expect(play, lessThanOrEqualTo(76));
       expect(find.byType(Scrollable), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
@@ -134,7 +134,7 @@ void main() {
     session.media.value = media(state: 'paused', art: 'art:x');
     await open(tester);
     await tester.pump();
-    expect(find.byType(Image), findsOneWidget);
+    expect(find.byType(Image), findsNWidgets(2)); // the record and its small copy
     session.media.value = media(state: 'paused', art: null);
     await tester.pump();
     expect(find.byType(Image), findsNothing);
@@ -147,7 +147,7 @@ void main() {
     await tester.pump();
     session.media.value = media(state: 'paused', title: 'Next', art: 'art:y');
     await tester.pump();
-    expect(find.byType(Image), findsOneWidget); // still the old one
+    expect(find.byType(Image), findsNWidgets(2)); // still the old one
     expect(deck(tester).artShown, 'art:x');
     session.iconBytes['art:y'] = png; // the laptop has it now
     await seconds(tester, 2);

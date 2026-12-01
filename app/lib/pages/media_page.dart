@@ -13,7 +13,7 @@ import 'custom_page.dart';
 import 'tile.dart';
 import 'turntable.dart';
 
-/// What's playing on the laptop: the cover on a turntable, the track, a
+/// What's playing on the laptop: the turntable card (cover and track), a
 /// progress bar to seek with and DJ-deck transport buttons, with the volume
 /// upright down the right side. Fits one screen.
 class MediaPage extends StatelessWidget {
@@ -25,7 +25,6 @@ class MediaPage extends StatelessWidget {
         valueListenable: session.media,
         builder: (context, m, _) {
           if (m == null || (m.state == 'stopped' && m.title.isEmpty)) return const EmptyNote('Nothing is playing');
-          final t = Theme.of(context).textTheme;
           final playing = m.state == 'playing';
           Widget skip(String label, IconData icon, String op, double size) => SizedBox.square(
                 dimension: size,
@@ -34,23 +33,14 @@ class MediaPage extends StatelessWidget {
           return Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             child: LayoutBuilder(builder: (context, box) {
-              final side = math.min(box.maxHeight, box.maxWidth * 0.38);
-              // The buttons leave the volume slider room on a narrow screen.
-              final play = [112.0, box.maxHeight * 0.38, (box.maxWidth - side) * 0.22].reduce(math.min);
+              final side = math.min(box.maxHeight, box.maxWidth * 0.42);
+              final play = [76.0, box.maxHeight * 0.28, (box.maxWidth - side) * 0.18].reduce(math.min);
               return Row(spacing: 24, children: [
                 SizedBox.square(dimension: side, child: Turntable(session: session, media: m)),
                 Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Text(m.app, style: tag(t), maxLines: 1, overflow: TextOverflow.ellipsis),
-                        // The title gives way first on a short screen.
-                        Flexible(child: Text(m.title, style: t.headlineSmall, maxLines: 2, overflow: TextOverflow.ellipsis)),
-                        Text(m.artist, style: t.titleMedium!.copyWith(color: C.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
-                      ]),
-                    ),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     MediaProgress(session: session),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 32),
                     SizedBox(
                       height: play,
                       child: Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 16, children: [
