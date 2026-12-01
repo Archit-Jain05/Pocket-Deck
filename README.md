@@ -4,6 +4,7 @@ A stream deck of your own: an Android app (phone or tablet) that controls a Wind
 
 - `app/`: the Flutter Android app.
 - `desk/`: **Desk**, the C# tray program on the laptop.
+- `desk-mac/`: **Mac Desk**, the same for a Mac (Swift, in the menu bar). Early: see [iPhone and Mac](#iphone-and-mac-early).
 - `protocol/`: the messages between them (`PROTOCOL.md`) and one example of each.
 - `docs/superpowers/`: the design spec and the implementation plan.
 
@@ -71,6 +72,22 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 4. **Bluetooth.** First pair the laptop in Android's Bluetooth settings. Then, on the connect screen, tap **No cable? Use Bluetooth** and pick it. The cable is always tried first, and Bluetooth is the fallback.
    **Without USB debugging:** the cable link needs debugging on, because it runs over adb. To keep debugging off, pair with PocketDeck once (over the cable or wireless debugging), then turn debugging off and use Bluetooth.
 5. **Games.** A game is anything in a Steam or Epic library, anything on your own list, or anything that fills the screen while the GPU is at least 60% busy. Browsers and video players never count. If Desk gets one wrong, switch to the app, then use the tray: **"x.exe is a game"** or **"x.exe is not a game"**.
+
+## iPhone and Mac (early)
+
+The same app runs on an iPhone, connected to a Mac by its USB cable. Windows and Android work as before.
+
+```sh
+cd desk-mac && ./build-app.sh && open build/PocketDeck.app   # Mac Desk, in the menu bar
+cd app/ios && xcodebuild -workspace Runner.xcworkspace -scheme Runner -configuration Release \
+  -destination 'generic/platform=iOS' -allowProvisioningUpdates -derivedDataPath ../build/ios-dd build
+xcrun devicectl device install app --device <id from `xcrun devicectl list devices`> \
+  ../build/ios-dd/Build/Products/Release-iphoneos/Runner.app
+```
+
+Run `flutter build ios --config-only` in `app/` first. The iPhone needs Developer Mode on, and your certificate trusted once in Settings → General → VPN & Device Management. On the Mac, allow PocketDeck under Accessibility. To pair, open PocketDeck again (or use its menu-bar icon → **Pair a device**) and type the code on the iPhone.
+
+What works on the Mac so far: apps, windows, trackpad, keys, media keys and volume, stats (CPU, memory, network), AI limits (from `cswap`), batteries (the Mac and Bluetooth devices), and Now playing for Spotify, Music and YouTube in Chrome, Safari, Brave, Edge or Arc. For YouTube, turn on the browser's **Allow JavaScript from Apple Events** (Chrome: View → Developer; Safari: Develop menu). The menu bar says which one to turn on if it's off. Not yet: system controls, Claude Code, To Do, game stats, Wi-Fi.
 
 ## Full check
 

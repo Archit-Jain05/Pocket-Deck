@@ -131,7 +131,12 @@ computers: [ { id, name, token, layout, btAddress?, btName?, lastHost? } ]      
 
 **The current computer** is the one the deck shows. It changes in two ways:
 
-1. **Plugging in.** A cable connection from computer X appears after there was none, either for 10 s or since the app started. Then X becomes current. If X is unknown, the phone shows "Pair with *X*".
+1. **Plugging in.** A cable connection from computer X counts as plugging in when:
+   - it's the first cable since the app started;
+   - the cable last reached a different computer; or
+   - X's cable was gone for at least 10 s.
+
+   Then X becomes current. If X is unknown, the phone shows "Pair with *X*". When the same computer comes back within 10 s, it's a hiccup, such as Desk restarting, not a plug-in.
 2. **By hand.** Tap the computer's name in the title bar and pick another. That choice holds while the cable stays in: a cable to another computer is kept open but idle (no `hello`), so pulling it out and plugging it in again is what switches back.
 
 So "plugging the cable in switches to that computer" holds, and an iPhone charging from the Mac can still control the Windows laptop over Wi-Fi.
