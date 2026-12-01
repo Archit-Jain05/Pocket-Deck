@@ -38,7 +38,7 @@ void main() {
     final c = await open(tester);
     await tester.tapAt(c);
     await tester.pump(wait);
-    expect(ops(), ['left']);
+    expect(ops(), ['down', 'up']);
     session.sent.clear();
     final a = await tester.startGesture(c, pointer: 1);
     final b = await tester.startGesture(c + const Offset(60, 0), pointer: 2);
@@ -64,19 +64,73 @@ void main() {
     expect(sent().fold(0, (n, m) => n + m.dy), lessThan(0)); // fingers up: the page goes down
   });
 
-  testWidgets('tap, then touch again and drag, holds the button while moving', (tester) async {
-    final c = await open(tester);
+  /// A tap, then a finger back on the pad [gap] ms later.
+  Future<TestGesture> tapThenTouch(WidgetTester tester, Offset c, [int gap = 80]) async {
     await tester.tapAt(c);
-    await tester.pump(const Duration(milliseconds: 80));
-    final g = await tester.startGesture(c);
+    await tester.pump(Duration(milliseconds: gap));
+    return tester.startGesture(c);
+  }
+
+  testWidgets('a tap presses at once and lets go a moment later', (tester) async {
+    await tester.tapAt(await open(tester));
+    expect(ops(), ['down']);
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(ops(), ['down', 'up']);
+  });
+
+  testWidgets('tap, then touch again and drag, holds one press while moving', (tester) async {
+    final g = await tapThenTouch(tester, await open(tester));
     await g.moveBy(const Offset(40, 0));
     await tester.pump(const Duration(milliseconds: 20));
     await g.up();
     await tester.pump(wait);
-    expect(ops().first, 'left');
-    expect(ops()[1], 'down');
+    // One press for the whole thing: a click first would make Windows see a double-click.
+    expect(ops().first, 'down');
     expect(ops().last, 'up');
-    expect(ops(), contains('move'));
+    expect(ops().sublist(1, ops().length - 1).toSet(), {'move'});
+  });
+
+  testWidgets('the drag still starts if the finger rests before moving', (tester) async {
+    final g = await tapThenTouch(tester, await open(tester));
+    await tester.pump(const Duration(seconds: 1));
+    expect(ops(), ['down']); // still held
+    await g.moveBy(const Offset(40, 0));
+    await tester.pump(const Duration(milliseconds: 20));
+    await g.up();
+    await tester.pump(wait);
+    expect(ops().where((o) => o != 'move'), ['down', 'up']);
+  });
+
+  testWidgets('two quick taps are a double click', (tester) async {
+    final g = await tapThenTouch(tester, await open(tester));
+    await g.up();
+    await tester.pump(wait);
+    expect(ops(), ['down', 'up', 'left']);
+  });
+
+  testWidgets('a second finger after a tap lets go first', (tester) async {
+    final c = await open(tester);
+    final a = await tapThenTouch(tester, c);
+    final b = await tester.startGesture(c + const Offset(60, 0), pointer: 9);
+    await a.up();
+    await b.up();
+    await tester.pump(wait);
+    expect(ops(), ['down', 'up', 'right']);
+  });
+
+  testWidgets('moving long after a tap only moves the pointer', (tester) async {
+    final g = await tapThenTouch(tester, await open(tester), 400);
+    await g.moveBy(const Offset(40, 0));
+    await tester.pump(const Duration(milliseconds: 20));
+    await g.up();
+    await tester.pump(wait);
+    expect(ops(), ['down', 'up', 'move']);
+  });
+
+  testWidgets('leaving just after a tap releases the button', (tester) async {
+    await tester.tapAt(await open(tester));
+    await tester.pumpWidget(const SizedBox());
+    expect(ops(), ['down', 'up']);
   });
 
   testWidgets('leaving mid-drag releases the button', (tester) async {

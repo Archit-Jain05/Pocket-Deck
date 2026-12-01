@@ -42,15 +42,17 @@ class _TrackpadScreenState extends State<TrackpadScreen> {
   static const _swipe = 60.0; // how far three or four fingers travel to count
   static const _nextWindow = 80.0; // further slide per window in the switcher
   static const _tapTime = Duration(milliseconds: 250);
+  static const _dragWindow = Duration(milliseconds: 180); // back within this: the press goes on
 
   final _fingers = <int, _Finger>{};
   var _most = 0; // fingers at once in this touch
-  var _moved = false, _holding = false, _swiped = false;
+  var _moved = false, _swiped = false;
+  var _holding = false; // this touch is carrying on a tap's press (a drag, or a double tap)
   var _swipeBy = Offset.zero; // how far three or four fingers have gone
   double? _switchedAt; // the switcher is open; where it last moved
   var _two = _Two.undecided;
   Timer? _tapTimer; // running while the touch could still be a tap
-  Timer? _afterTap; // running while a new touch means "drag"
+  Timer? _release; // a tap's press, not yet let go: a touch now carries it on
   Timer? _flush;
   Timer? _coast; // running while a flicked scroll glides
   var _glide = Offset.zero; // the scroll's speed, wheel units per ms
@@ -67,6 +69,15 @@ class _TrackpadScreenState extends State<TrackpadScreen> {
   void _keys(String combo) {
     buzz();
     widget.session.send(Keys(combo));
+  }
+
+  /// Lets go of a press, whether a tap's or a drag's.
+  void _letGo() {
+    if (!_holding && !(_release?.isActive ?? false)) return;
+    _release?.cancel();
+    _holding = false;
+    _sendQueued();
+    _send('up');
   }
 
   /// Moves are gathered for 8 ms, so the link isn't flooded; fractions carry over.
@@ -101,12 +112,17 @@ class _TrackpadScreenState extends State<TrackpadScreen> {
       _caught = _coast != null;
       _stopCoast();
       _tapTimer = Timer(_tapTime, () {});
+      if (_release?.isActive ?? false) {
+        _release!.cancel();
+        _holding = true;
+      }
     }
     _fingers[e.pointer] = _Finger(e.position, e.timeStamp);
     if (_fingers.length > _most) {
       _most = _fingers.length;
       _swipeBy = Offset.zero; // a late finger: it's a different gesture, measure afresh
       _endSwitch('switch_cancel');
+      if (_most > 1) _letGo(); // another gesture altogether
     }
   }
 
@@ -123,11 +139,7 @@ class _TrackpadScreenState extends State<TrackpadScreen> {
     if (ms <= 0) ms = 8;
     finger.moved = e.timeStamp;
     if (_most == 1) {
-      if (first && (_afterTap?.isActive ?? false)) {
-        _holding = true;
-        buzz();
-        _send('down');
-      }
+      if (first && _holding) buzz(); // the drag is on
       _move += delta * (_gain(delta.distance / ms) * _speed);
     } else if (_most == 2) {
       if (_fingers.length < 2) return;
@@ -239,16 +251,21 @@ class _TrackpadScreenState extends State<TrackpadScreen> {
     _fingers.remove(e.pointer);
     if (_fingers.isNotEmpty) return;
     _sendQueued();
+    final tapped = e is PointerUpEvent && !_moved && !_caught && (_tapTimer?.isActive ?? false);
     if (_holding) {
-      _holding = false;
-      _send('up');
-    } else if (e is PointerUpEvent && !_moved && !_caught && (_tapTimer?.isActive ?? false)) {
-      _afterTap?.cancel();
+      _letGo();
+      if (tapped && _most == 1) {
+        buzz();
+        _send('left'); // the second tap of a double click
+      }
+    } else if (tapped) {
       switch (_most) {
         case 1:
+          // As on a laptop: press now, let go shortly after, so that touching
+          // again drags with this same press (a second one would double-click).
           buzz();
-          _send('left');
-          _afterTap = Timer(_tapTime, () {});
+          _send('down');
+          _release = Timer(_dragWindow, () => _send('up'));
         case 2:
           buzz();
           _send('right');
@@ -263,10 +280,9 @@ class _TrackpadScreenState extends State<TrackpadScreen> {
 
   @override
   void dispose() {
-    if (_holding) _send('up');
+    _letGo();
     _endSwitch('switch_end');
     _tapTimer?.cancel();
-    _afterTap?.cancel();
     _flush?.cancel();
     _stopCoast();
     super.dispose();
