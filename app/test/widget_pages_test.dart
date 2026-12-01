@@ -32,6 +32,47 @@ void main() {
 
   Layout deck(List<PageKind> kinds) => Layout([for (final (i, k) in kinds.indexed) DeckPage(id: 'p$i', kind: k, title: 'Page $i')]);
 
+  group('switching accounts', () {
+    const limits = AiLimits(available: true, accounts: [
+      AiAccount(number: 1, name: 'sam', active: true),
+      AiAccount(number: 2, name: 'alex', active: false),
+    ]);
+
+    Future<void> show(WidgetTester tester) async {
+      useLandscapePhone(tester);
+      session.widgets.ai.value = limits;
+      await tester.pumpWidget(host(AiLimitsPage(session: session)));
+    }
+
+    testWidgets('a tap on another account asks first', (tester) async {
+      await show(tester);
+      await tester.tap(find.text('alex'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(session.sent.whereType<ClaudeSwitch>(), isEmpty);
+      await tester.tap(find.text('alex'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Switch'));
+      await tester.pumpAndSettle();
+      expect(session.sent.whereType<ClaudeSwitch>().single.number, 2);
+    });
+
+    testWidgets('tapping the active account does nothing', (tester) async {
+      await show(tester);
+      await tester.tap(find.text('sam'));
+      await tester.pumpAndSettle();
+      expect(find.text('Switch'), findsNothing);
+    });
+
+    testWidgets('shows what the laptop turned down', (tester) async {
+      await show(tester);
+      session.widgets.take(const ErrorMsg('cswap couldn’t switch accounts.'));
+      await tester.pump();
+      expect(find.text('cswap couldn’t switch accounts.'), findsOneWidget);
+    });
+  });
+
   group('asking the laptop', () {
     testWidgets('only while the page is showing', (tester) async {
       await tester.pumpWidget(host(DeckView(session: session, layout: deck([PageKind.windows, PageKind.batteries, PageKind.windows]))));
@@ -94,7 +135,7 @@ void main() {
       session.widgets.ai.value = AiLimits(available: true, accounts: [account('sam', active: true)]);
       await tester.pumpWidget(page());
       expect(find.text('sam'), findsOneWidget);
-      expect(find.bySemanticsLabel('Active account'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Active account')), findsOneWidget);
       expect(find.text('39%'), findsOneWidget);
       expect(find.text('93%'), findsOneWidget);
       expect(find.text('4h 9m · 16:09'), findsOneWidget);

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../look/look.dart';
 import '../protocol/msg.dart';
@@ -26,7 +27,8 @@ String _clock(DateTime at, DateTime now) {
 }
 
 /// One row per Claude account: how much of the 5-hour and weekly limits is
-/// used, and when each resets. Fits one screen: no scrolling.
+/// used, and when each resets. A tap on another account switches cswap to it.
+/// Fits one screen: no scrolling.
 class AiLimitsPage extends StatefulWidget {
   const AiLimitsPage({super.key, required this.session, this.now = DateTime.now});
   final Session session;
@@ -43,11 +45,38 @@ class _AiLimitsPageState extends State<AiLimitsPage> {
   void initState() {
     super.initState();
     _tick = Timer.periodic(const Duration(seconds: 30), (_) => setState(() {}));
+    widget.session.widgets.error.addListener(_onError);
+  }
+
+  void _onError() {
+    if (widget.session.widgets.error.value case final e?) _say(e.message);
+  }
+
+  void _say(String text) => ScaffoldMessenger.of(context)
+    ..clearSnackBars()
+    ..showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> _switch(AiAccount a) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Switch to ${a.name}?'),
+        content: const Text('New and running Claude Code sessions on the laptop will use this account.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Switch')),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    widget.session.send(ClaudeSwitch(a.number));
+    _say('Switching to ${a.name}…');
   }
 
   @override
   void dispose() {
     _tick.cancel();
+    widget.session.widgets.error.removeListener(_onError);
     super.dispose();
   }
 
@@ -65,7 +94,7 @@ class _AiLimitsPageState extends State<AiLimitsPage> {
             return Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
               child: Column(spacing: 8, children: [
-                for (final a in limits.accounts) Expanded(child: _Account(account: a, now: now)),
+                for (final a in limits.accounts) Expanded(child: _Account(account: a, now: now, onTap: a.active ? null : () => _switch(a))),
               ]),
             );
           },
@@ -74,27 +103,48 @@ class _AiLimitsPageState extends State<AiLimitsPage> {
 }
 
 class _Account extends StatelessWidget {
-  const _Account({required this.account, required this.now});
+  const _Account({required this.account, required this.now, required this.onTap});
   final AiAccount account;
   final DateTime now;
+  final VoidCallback? onTap; // null for the one in use
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    return Glass(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Row(spacing: 24, children: [
-          Expanded(
-            flex: 2,
-            child: Row(spacing: 8, children: [
-              if (account.active) Semantics(label: 'Active account', child: const Icon(Icons.circle, size: 8, color: C.accent)),
-              Expanded(child: Text(account.name, style: t.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis)),
-            ]),
+    return Semantics(
+      button: onTap != null,
+      selected: account.active,
+      child: Glass(
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: account.active ? Border.all(color: C.accent, width: 2) : null,
           ),
-          Expanded(flex: 3, child: _Meter(caption: '5-hour', window: account.fiveHour, now: now)),
-          Expanded(flex: 3, child: _Meter(caption: 'Week', window: account.week, now: now)),
-        ]),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Row(spacing: 24, children: [
+                  Expanded(
+                    flex: 2,
+                    child: Row(spacing: 8, children: [
+                      account.active
+                          ? Semantics(label: 'Active account', child: const Icon(LucideIcons.circleCheck, size: 16, color: C.accent))
+                          : const Icon(LucideIcons.arrowLeftRight, size: 16, color: C.muted),
+                      Expanded(child: Text(account.name, style: t.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                    ]),
+                  ),
+                  Expanded(flex: 3, child: _Meter(caption: '5-hour', window: account.fiveHour, now: now)),
+                  Expanded(flex: 3, child: _Meter(caption: 'Week', window: account.week, now: now)),
+                ]),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
