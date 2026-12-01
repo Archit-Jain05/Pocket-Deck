@@ -8,8 +8,10 @@ import '../look/look.dart';
 import '../playback.dart';
 import '../protocol/msg.dart';
 import '../session.dart';
+import '../weather.dart' show Fetch, httpFetch;
 import 'cdj_button.dart';
 import 'custom_page.dart';
+import 'lyrics_view.dart';
 import 'tile.dart';
 import 'turntable.dart';
 
@@ -17,8 +19,9 @@ import 'turntable.dart';
 /// progress bar to seek with and DJ-deck transport buttons, with the volume
 /// upright down the right side. Fits one screen.
 class MediaPage extends StatelessWidget {
-  const MediaPage({super.key, required this.session});
+  const MediaPage({super.key, required this.session, this.fetch = httpFetch});
   final Session session;
+  final Fetch fetch; // for the lyrics
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -39,11 +42,41 @@ class MediaPage extends StatelessWidget {
               return Row(spacing: 24, children: [
                 SizedBox.square(dimension: side, child: Turntable(session: session, media: m)),
                 Expanded(
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    // The title gives way first on a short screen.
-                    Flexible(child: Text(m.title, style: t.headlineSmall, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis)),
-                    Text(m.artist, style: t.titleMedium!.copyWith(color: C.muted), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: 16),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    // The track, or its words, with the small button that swaps them.
+                    Expanded(
+                      child: ValueListenableBuilder(
+                        valueListenable: session.store.showLyrics,
+                        builder: (context, words, _) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          const SizedBox(width: 40), // balances the button, so the words stay centred
+                          Expanded(
+                            child: SizedBox.expand(
+                              child: words
+                                  ? LyricsView(session: session, media: m, fetch: fetch)
+                                  : Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                                      // The title gives way first on a short screen.
+                                      Flexible(child: Text(m.title, style: t.headlineSmall, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis)),
+                                      Text(m.artist, style: t.titleMedium!.copyWith(color: C.muted), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                    ]),
+                            ),
+                          ),
+                          SizedBox.square(
+                            dimension: 40,
+                            child: IconButton(
+                              tooltip: words ? 'Hide lyrics' : 'Show lyrics',
+                              style: roundButton(),
+                              padding: EdgeInsets.zero,
+                              icon: Icon(LucideIcons.micVocal, size: 18, color: words ? C.accent : C.muted),
+                              onPressed: () {
+                                session.store.showLyrics.value = !words;
+                                session.store.save();
+                              },
+                            ),
+                          ),
+                        ]),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     MediaProgress(session: session),
                     const SizedBox(height: 24),
                     SizedBox(
