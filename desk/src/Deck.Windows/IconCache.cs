@@ -13,6 +13,7 @@ public sealed class IconCache
 
     readonly ConcurrentDictionary<string, string> _paths = new();
     readonly ConcurrentDictionary<string, string> _pngs = new();
+    readonly ConcurrentDictionary<string, bool> _noIcon = new();
 
     readonly ConcurrentDictionary<long, string?> _appIds = new();
 
@@ -31,8 +32,14 @@ public sealed class IconCache
     /// app ID (Edge/Chrome apps like Pinterest, Store apps), else its exe's.
     public string KeyForWindow(long hwnd, string exePath)
     {
-        var appId = AppIdOf(hwnd);
-        return KeyFor(appId is null ? exePath : ShellIcons.SourceFor(appId));
+        if (AppIdOf(hwnd) is { } appId)
+        {
+            // Some app IDs aren't in the apps folder (Chrome's per-profile
+            // "Chrome.UserData.Profile3"): the shell has no icon, so use the exe's.
+            var key = KeyFor(ShellIcons.SourceFor(appId));
+            if (Png(key) is not null) return key;
+        }
+        return KeyFor(exePath);
     }
 
     /// Base64 PNG, or null for a key this laptop never listed or a file with no icon.
@@ -40,8 +47,10 @@ public sealed class IconCache
     {
         if (_pngs.TryGetValue(key, out var png)) return png;
         if (!_paths.TryGetValue(key, out var path)) return null;
+        if (_noIcon.ContainsKey(key)) return null;
         png = Render(path);
         if (png is not null) _pngs[key] = png;
+        else if (ShellIcons.IsShellSource(path)) _noIcon[key] = true;
         return png;
     }
 
