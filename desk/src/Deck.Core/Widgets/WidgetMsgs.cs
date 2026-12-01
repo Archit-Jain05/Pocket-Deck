@@ -11,7 +11,8 @@ public sealed record WidgetSub(string Widget, bool On) : WidgetMsg;
 /// Tick a listed task off (Done) or reopen a completed one.
 public sealed record TodoTick(string Id, bool Done) : WidgetMsg;
 
-/// Open Claude Code in a listed project on the laptop; Resume continues its last chat.
+/// Open Claude Code on the laptop: Resume reopens the listed session, otherwise
+/// a new one starts in its folder.
 public sealed record ClaudeStart(string Id, bool Resume = false) : WidgetMsg;
 
 /// Make a listed cswap account (by its number) the active one.
@@ -19,8 +20,8 @@ public sealed record ClaudeSwitch(int Number) : WidgetMsg;
 
 // Laptop → phone
 
-public sealed record ClaudeState(IReadOnlyList<ClaudeProject> Projects) : Msg;
-public sealed record ClaudeProject(string Id, string Name);
+public sealed record ClaudeState(IReadOnlyList<ClaudeEntry> Sessions) : Msg;
+public sealed record ClaudeEntry(string Id, string Name);
 
 public sealed record AiLimits(bool Available, IReadOnlyList<AiAccount> Accounts) : Msg;
 public sealed record AiAccount(string Name, bool Active, AiWindow? FiveHour, AiWindow? Week, int Number = 0); // Number: cswap's

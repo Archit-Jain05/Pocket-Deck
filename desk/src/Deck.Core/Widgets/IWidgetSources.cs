@@ -18,11 +18,11 @@ public interface IWidgetSources
     /// The output of `cswap list --json`, or null if it can't be run.
     Task<string?> CswapAsync();
 
-    /// Claude Code folders: those pinned in Desk's settings, and recently used ones.
-    (IReadOnlyList<string> Pinned, IReadOnlyList<string> Recent) ClaudeFolders();
+    /// Claude Code's saved sessions, most recently used first.
+    IReadOnlyList<ClaudeSession> ClaudeSessions();
 
-    /// Opens Claude Code in a folder. Null on success, else what's wrong.
-    string? StartClaude(string folder, bool resume);
+    /// Opens Claude Code in a folder, reopening session [resume] if given. Null on success, else what's wrong.
+    string? StartClaude(string folder, string? resume);
 
     /// `cswap switch <number>`. False if it failed.
     Task<bool> CswapSwitchAsync(int number);

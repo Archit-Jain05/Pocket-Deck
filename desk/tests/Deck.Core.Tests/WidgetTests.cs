@@ -13,14 +13,13 @@ sealed class FakeSources : IWidgetSources
     public int ActExit;
     public List<string[]> Acts { get; } = [];
 
-    public List<string> Pinned { get; } = [];
-    public List<string> Recent { get; } = [];
-    public List<(string, bool)> Started { get; } = [];
+    public List<ClaudeSession> Sessions { get; } = [];
+    public List<(string, string?)> Started { get; } = [];
     public string? StartProblem;
     public List<int> Switched { get; } = [];
     public bool SwitchWorks = true;
-    public (IReadOnlyList<string> Pinned, IReadOnlyList<string> Recent) ClaudeFolders() => (Pinned, Recent);
-    public string? StartClaude(string folder, bool resume) { if (StartProblem is null) Started.Add((folder, resume)); return StartProblem; }
+    public IReadOnlyList<ClaudeSession> ClaudeSessions() => [.. Sessions];
+    public string? StartClaude(string folder, string? resume) { if (StartProblem is null) Started.Add((folder, resume)); return StartProblem; }
     public Task<bool> CswapSwitchAsync(int number) { if (SwitchWorks) Switched.Add(number); return Task.FromResult(SwitchWorks); }
 
     public string? Read(string name) { Reads++; return Registry.GetValueOrDefault(name); }

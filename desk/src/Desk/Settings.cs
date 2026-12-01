@@ -13,9 +13,6 @@ public sealed class Settings
     /// What workflows may run: {"Name", "Path", "Args"}. Edited by hand; read afresh when a phone asks.
     public List<DeskCommand> Commands { get; set; } = [];
 
-    /// Folders always offered on the phone's Claude Code page, before recently used ones. Edited by hand.
-    public List<string> ClaudeProjects { get; set; } = [];
-
     public static string Folder { get; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PocketDeck");
 
@@ -27,13 +24,6 @@ public sealed class Settings
     {
         try { return File.Exists(FilePath) ? CommandList.Read(File.ReadAllText(FilePath)) : []; }
         catch (IOException) { return null; }
-    }
-
-    /// The pinned Claude Code folders as the file has them now.
-    public static IReadOnlyList<string> ReadClaudeProjects()
-    {
-        try { return File.Exists(FilePath) ? (JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath), Json)?.ClaudeProjects ?? []) : []; }
-        catch (Exception e) when (e is IOException or JsonException) { return []; }
     }
 
     public static Settings Load()
@@ -55,7 +45,6 @@ public sealed class Settings
         {
             if (ReadCommands() is not { } onDisk) return; // a hand-edit in progress broke it: don't overwrite it
             Commands = [.. onDisk];
-            ClaudeProjects = [.. ReadClaudeProjects()];
         }
         Directory.CreateDirectory(Folder);
         File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Json));

@@ -1,48 +1,66 @@
+using System.Globalization;
+using System.Text;
 using Deck.Core;
 
 namespace Deck.Windows;
 
-/// Claude Code on this laptop: where it was used lately, and opening it.
+/// Claude Code on this laptop: its saved sessions, and opening one.
 static class ClaudeSource
 {
+    const int Tail = 256 * 1024; // Claude Code keeps writing the title near the end
+
     static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
-    /// Folders of the most recently used sessions under ~/.claude/projects,
-    /// newest first. Only each session's working folder is read.
-    public static IReadOnlyList<string> Recent()
+    /// The sessions under ~/.claude/projects, most recently used first. Only
+    /// each one's working folder and title are taken from it.
+    public static IReadOnlyList<ClaudeSession> Sessions()
     {
         var root = Path.Combine(Home, ".claude", "projects");
         if (!Directory.Exists(root)) return [];
         var temp = Path.GetTempPath();
-        var found = new List<string>();
-        var latest = new DirectoryInfo(root).EnumerateDirectories()
-            .Select(d => d.EnumerateFiles("*.jsonl").MaxBy(f => f.LastWriteTimeUtc))
-            .OfType<FileInfo>()
+        var found = new List<ClaudeSession>();
+        var files = new DirectoryInfo(root).EnumerateDirectories()
+            .SelectMany(d => d.EnumerateFiles("*.jsonl"))
             .OrderByDescending(f => f.LastWriteTimeUtc);
-        foreach (var file in latest)
+        foreach (var file in files)
         {
+            var id = Path.GetFileNameWithoutExtension(file.Name);
+            if (!Guid.TryParseExact(id, "D", out _)) continue;
             try
             {
-                if (ClaudeProjects.CwdFrom(Lines(file.FullName).Take(40)) is { } cwd
-                    && !cwd.StartsWith(temp, StringComparison.OrdinalIgnoreCase) && Directory.Exists(cwd))
-                    found.Add(cwd);
+                if (ClaudeSessions.CwdFrom(Head(file.FullName).Take(40)) is not { } cwd
+                    || cwd.StartsWith(temp, StringComparison.OrdinalIgnoreCase) || !Directory.Exists(cwd))
+                    continue;
+                var name = ClaudeSessions.NameFrom(End(file.FullName))
+                    ?? "Untitled · " + file.LastWriteTime.ToString("d MMM, HH:mm", CultureInfo.CurrentCulture);
+                found.Add(new ClaudeSession(id, name, cwd));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-            if (found.Count >= ClaudeProjects.Max) break;
+            if (found.Count >= ClaudeSessions.Max) break;
         }
         return found;
     }
 
-    static IEnumerable<string> Lines(string path)
+    // Claude Code may be writing the file right now.
+    static FileStream Open(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
+    static IEnumerable<string> Head(string path)
     {
-        // Claude Code may be writing it right now.
-        using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+        using var reader = new StreamReader(Open(path));
         while (reader.ReadLine() is { } line) yield return line;
+    }
+
+    static string[] End(string path)
+    {
+        using var file = Open(path);
+        file.Seek(Math.Max(0, file.Length - Tail), SeekOrigin.Begin);
+        using var reader = new StreamReader(file, Encoding.UTF8);
+        return reader.ReadToEnd().Split('\n');
     }
 
     /// Opens a Windows Terminal in [folder] running Claude Code, as the user
     /// (never elevated). Null on success, else what's wrong.
-    public static string? Start(string folder, bool resume, string? claude)
+    public static string? Start(string folder, string? resume, string? claude)
     {
         var terminal = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WindowsApps\wt.exe");
         if (claude is null) return "Claude Code isn't installed on the laptop.";
@@ -50,7 +68,7 @@ static class ClaudeSource
         if (!Directory.Exists(folder)) return "That folder isn't there any more.";
         try
         {
-            Launcher.Run(terminal, ClaudeProjects.TerminalArgs(folder, claude, resume));
+            Launcher.Run(terminal, ClaudeSessions.TerminalArgs(folder, claude, resume));
             return null;
         }
         catch (Exception) { return "The laptop couldn't open a terminal."; }

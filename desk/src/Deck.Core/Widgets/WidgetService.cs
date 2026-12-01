@@ -18,8 +18,8 @@ public sealed class WidgetService(IWidgetSources source, Func<IConnection, bool>
     readonly BatteryList _batteries = new();
 
     AiLimits? _ai;
-    IReadOnlyList<ClaudeDir>? _folders;
-    DateTimeOffset _foldersAt;
+    IReadOnlyList<ClaudeSession>? _sessions;
+    DateTimeOffset _sessionsAt;
     DateTimeOffset _aiAt, _flushedAt;
     bool _fetching;
     string? _completedFor;
@@ -37,14 +37,15 @@ public sealed class WidgetService(IWidgetSources source, Func<IConnection, bool>
                     if (s.On) widgets[s.Widget] = null;
                     else widgets.Remove(s.Widget);
                     if (widgets.Count == 0) _watching.Remove(from);
+                    if (s is { Widget: "claude", On: true }) _sessions = null; // newly opened: order by recent use
                 }
                 _wake.Release();
                 break;
 
             case ClaudeStart s:
-                if (Folders().FirstOrDefault(p => p.Id == s.Id) is not { } project)
-                    await from.SendAsync(new Error("That project isn't on the laptop's list any more."));
-                else if (source.StartClaude(project.Path, s.Resume) is { } problem)
+                if (Sessions().FirstOrDefault(c => c.Id == s.Id) is not { } chat)
+                    await from.SendAsync(new Error("That session isn't on the laptop's list any more."));
+                else if (source.StartClaude(chat.Folder, s.Resume ? chat.Id : null) is { } problem)
                     await from.SendAsync(new Error(problem));
                 break;
 
@@ -80,18 +81,20 @@ public sealed class WidgetService(IWidgetSources source, Func<IConnection, bool>
         _wake.Release();
     }
 
-    /// The project folders, looked up at most every 30 s (it reads session files).
-    IReadOnlyList<ClaudeDir> Folders()
+    /// The sessions, looked up at most every 30 s (it reads their files). While
+    /// the page stays open they keep their places; new ones come in at the front.
+    IReadOnlyList<ClaudeSession> Sessions()
     {
         lock (_gate)
         {
-            if (_folders is null || clock.GetUtcNow() - _foldersAt >= TimeSpan.FromSeconds(30))
+            if (_sessions is null || clock.GetUtcNow() - _sessionsAt >= TimeSpan.FromSeconds(30))
             {
-                var (pinned, recent) = source.ClaudeFolders();
-                _folders = ClaudeProjects.Build(pinned, recent);
-                _foldersAt = clock.GetUtcNow();
+                var places = _sessions?.Select((s, i) => (s.Id, i)).ToDictionary(p => p.Id, p => p.i);
+                var now = source.ClaudeSessions();
+                _sessions = places is null ? now : [.. now.OrderBy(s => places.GetValueOrDefault(s.Id, -1))];
+                _sessionsAt = clock.GetUtcNow();
             }
-            return _folders;
+            return _sessions;
         }
     }
 
@@ -143,7 +146,7 @@ public sealed class WidgetService(IWidgetSources source, Func<IConnection, bool>
             if (!_fetching && clock.GetUtcNow() - _aiAt >= CswapEvery) _ = FetchAiAsync(); // slow: doesn't hold the others up
             if (_ai is { } ai) await SendAsync("ai", ai);
         }
-        if (wanted.Contains("claude")) await SendAsync("claude", new ClaudeState([.. Folders().Select(f => new ClaudeProject(f.Id, f.Name))]));
+        if (wanted.Contains("claude")) await SendAsync("claude", new ClaudeState([.. Sessions().Select(s => new ClaudeEntry(s.Id, s.Name))]));
         if (wanted.Contains("batteries")) await SendAsync("batteries", _batteries.Read(source));
         if (wanted.Contains("todo"))
         {

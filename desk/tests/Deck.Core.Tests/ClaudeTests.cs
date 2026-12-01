@@ -2,73 +2,96 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Deck.Core.Tests;
 
-public class ClaudeProjectsTests
+public class ClaudeSessionsTests
 {
-    [Fact] public void Pinned_first_then_recent_without_repeats() {
-        var all = ClaudeProjects.Build([@"D:\Work\Api\"], [@"D:\Work\Site", @"d:\work\api", @"D:\Other"]);
-        Assert.Equal([@"D:\Work\Api", @"D:\Work\Site", @"D:\Other"], all.Select(p => p.Path));
-        Assert.Equal(["Api", "Site", "Other"], all.Select(p => p.Name));
-        Assert.All(all, p => Assert.Matches("^[0-9a-f]{12}$", p.Id));
-        Assert.Equal(all[0].Id, ClaudeProjects.Build([], [@"D:\Work\Api"])[0].Id); // same folder, same id
+    [Fact] public void The_folder_is_read_from_a_session_file() {
+        Assert.Equal(@"D:\Work\Api", ClaudeSessions.CwdFrom(["not json", "{\"type\":\"summary\"}", "{\"cwd\":\"D:\\\\Work\\\\Api\",\"type\":\"user\"}"]));
+        Assert.Null(ClaudeSessions.CwdFrom(["{\"cwd\":7}", ""]));
     }
 
-    [Fact] public void Folders_with_the_same_name_show_their_parent() =>
-        Assert.Equal([@"A\app", @"B\app", "D:\\"], ClaudeProjects.Build([], [@"D:\A\app", @"D:\B\app", @"D:\"]).Select(p => p.Name));
+    [Fact] public void A_session_is_called_what_you_named_it_else_what_claude_did() {
+        string[] ai = ["{\"type\":\"agent-name\",\"agentName\":\"agent\"}", "{\"type\":\"ai-title\",\"aiTitle\":\"Old\"}", "{\"type\":\"ai-title\",\"aiTitle\":\"Fix the build\"}"];
+        Assert.Equal("Fix the build", ClaudeSessions.NameFrom(ai)); // the latest
+        Assert.Equal("deck", ClaudeSessions.NameFrom([.. ai, "{\"type\":\"custom-title\",\"customTitle\":\"deck\"}", "{\"type\":\"ai-title\",\"aiTitle\":\"Later\"}"]));
+        Assert.Equal("agent", ClaudeSessions.NameFrom([ai[0]]));
+    }
 
-    [Fact] public void Only_ten_fit_the_page() =>
-        Assert.Equal(10, ClaudeProjects.Build([], Enumerable.Range(1, 25).Select(i => $@"D:\p{i}")).Count);
-
-    [Fact] public void The_folder_is_read_from_a_session_file() {
-        Assert.Equal(@"D:\Work\Api", ClaudeProjects.CwdFrom(["not json", "{\"type\":\"summary\"}", "{\"cwd\":\"D:\\\\Work\\\\Api\",\"type\":\"user\"}"]));
-        Assert.Null(ClaudeProjects.CwdFrom(["{\"cwd\":7}", ""]));
+    [Fact] public void Names_are_one_short_line_and_chat_text_is_never_one() {
+        Assert.Equal("a b", ClaudeSessions.NameFrom(["{\"type\":\"custom-title\",\"customTitle\":\" a\\nb \"}"]));
+        Assert.Equal(80, ClaudeSessions.NameFrom(["{\"type\":\"custom-title\",\"customTitle\":\"" + new string('x', 200) + "\"}"])!.Length);
+        Assert.Null(ClaudeSessions.NameFrom(["{\"type\":\"user\",\"message\":\"custom-title\"}", "cut off \"ai-title\"", "{\"type\":\"custom-title\",\"customTitle\":\"  \"}"]));
     }
 
     [Fact] public void Terminal_arguments_quote_the_folder_and_keep_wt_from_splitting_it() {
-        Assert.Equal(@"-d ""D:\My Work"" ""C:\bin\claude.exe""", ClaudeProjects.TerminalArgs(@"D:\My Work", @"C:\bin\claude.exe", resume: false));
-        Assert.Equal(@"-d ""D:\a\;b"" ""c.exe"" --continue", ClaudeProjects.TerminalArgs(@"D:\a;b", "c.exe", resume: true));
-        Assert.Equal(@"-d ""D:\."" ""c.exe""", ClaudeProjects.TerminalArgs(@"D:\", "c.exe", resume: false)); // a trailing \ would eat the quote
+        Assert.Equal(@"-d ""D:\My Work"" ""C:\bin\claude.exe""", ClaudeSessions.TerminalArgs(@"D:\My Work", @"C:\bin\claude.exe", resume: null));
+        Assert.Equal(@"-d ""D:\a\;b"" ""c.exe"" --resume 0f8fad5b-d9cb-469f-a165-70867728950e", ClaudeSessions.TerminalArgs(@"D:\a;b", "c.exe", "0f8fad5b-d9cb-469f-a165-70867728950e"));
+        Assert.Equal(@"-d ""D:\."" ""c.exe""", ClaudeSessions.TerminalArgs(@"D:\", "c.exe", null)); // a trailing \ would eat the quote
     }
+
+    [Fact] public void Only_a_session_id_goes_on_the_command_line() =>
+        Assert.Throws<ArgumentException>(() => ClaudeSessions.TerminalArgs(@"D:\a", "c.exe", "x; calc"));
 }
 
 public class ClaudeServiceTests
 {
     const string Accounts = """{"accounts":[{"number":1,"email":"sam@x.y","active":true},{"number":2,"email":"alex@x.y","active":false}]}""";
+    static ClaudeSession Session(int n) => new($"id{n}", $"Chat {n}", $@"D:\Work\p{n}");
 
-    static (WidgetService Service, FakeSources Source, FakeConn Phone) Make()
+    static (WidgetService Service, FakeSources Source, FakeConn Phone, FakeTimeProvider Clock) Make()
     {
         var source = new FakeSources { Cswap = Accounts };
-        source.Recent.Add(@"D:\Work\Api");
-        return (new WidgetService(source, _ => true, new FakeTimeProvider()), source, new FakeConn("a"));
+        source.Sessions.Add(Session(1));
+        var clock = new FakeTimeProvider();
+        return (new WidgetService(source, _ => true, clock), source, new FakeConn("a"), clock);
     }
 
-    [Fact] public async Task A_watching_phone_gets_names_but_no_paths() {
-        var (service, _, phone) = Make();
+    static IEnumerable<string> Names(Msg m) => Assert.IsType<ClaudeState>(m).Sessions.Select(s => s.Name);
+
+    [Fact] public async Task A_watching_phone_gets_every_session_by_name_but_no_paths() {
+        var (service, source, phone, _) = Make();
+        source.Sessions.AddRange(Enumerable.Range(2, 29).Select(Session));
         await service.OnCommandAsync(phone, new WidgetSub("claude", true));
         await service.TickAsync();
-        var state = Assert.IsType<ClaudeState>(phone.Sent.Single());
-        Assert.Equal("Api", state.Projects.Single().Name);
-        Assert.DoesNotContain("Work", Protocol.Serialize(state));
+        Assert.Equal(30, Names(phone.Sent.Single()).Count());
+        Assert.DoesNotContain("Work", Protocol.Serialize(phone.Sent.Single()));
     }
 
-    [Fact] public async Task Start_opens_only_a_listed_project() {
-        var (service, source, phone) = Make();
-        await service.OnCommandAsync(phone, new ClaudeStart("000000000000"));
+    [Fact] public async Task Tiles_keep_their_places_while_the_page_is_open() {
+        var (service, source, phone, clock) = Make();
+        source.Sessions.Add(Session(2));
+        await service.OnCommandAsync(phone, new WidgetSub("claude", true));
+        await service.TickAsync();
+        // 2 was just written to, and 3 is new: only the new one moves in, at the front.
+        source.Sessions.Clear();
+        source.Sessions.AddRange([Session(2), Session(3), Session(1)]);
+        clock.Advance(TimeSpan.FromSeconds(31));
+        await service.TickAsync();
+        Assert.Equal(["Chat 3", "Chat 1", "Chat 2"], Names(phone.Sent.Last()));
+        // Opening the page again sorts by recent use.
+        await service.OnCommandAsync(phone, new WidgetSub("claude", true));
+        await service.TickAsync();
+        Assert.Equal(["Chat 2", "Chat 3", "Chat 1"], Names(phone.Sent.Last()));
+    }
+
+    [Fact] public async Task Start_opens_only_a_listed_session() {
+        var (service, source, phone, _) = Make();
+        await service.OnCommandAsync(phone, new ClaudeStart("nope", Resume: true));
         Assert.IsType<Error>(phone.Sent.Single());
         Assert.Empty(source.Started);
-        var id = ClaudeProjects.Build([], source.Recent)[0].Id;
-        await service.OnCommandAsync(phone, new ClaudeStart(id, Resume: true));
-        Assert.Equal([(@"D:\Work\Api", true)], source.Started);
+        await service.OnCommandAsync(phone, new ClaudeStart("id1", Resume: true));
+        await service.OnCommandAsync(phone, new ClaudeStart("id1")); // a new chat in its folder
+        Assert.Equal([(@"D:\Work\p1", "id1"), (@"D:\Work\p1", null)], source.Started);
     }
 
     [Fact] public async Task A_start_that_fails_says_why() {
-        var (service, source, phone) = Make();
+        var (service, source, phone, _) = Make();
         source.StartProblem = "Windows Terminal isn't installed on the laptop.";
-        await service.OnCommandAsync(phone, new ClaudeStart(ClaudeProjects.Build([], source.Recent)[0].Id));
+        await service.OnCommandAsync(phone, new ClaudeStart("id1"));
         Assert.Equal(source.StartProblem, Assert.IsType<Error>(phone.Sent.Single()).Message);
     }
 
     [Fact] public async Task Switch_takes_only_a_listed_account_that_is_not_active() {
-        var (service, source, phone) = Make();
+        var (service, source, phone, _) = Make();
         await service.OnCommandAsync(phone, new WidgetSub("ai", true));
         await service.TickAsync();
         await service.OnCommandAsync(phone, new ClaudeSwitch(9));
@@ -83,7 +106,7 @@ public class ClaudeServiceTests
     }
 
     [Fact] public async Task A_switch_that_fails_says_so() {
-        var (service, source, phone) = Make();
+        var (service, source, phone, _) = Make();
         source.SwitchWorks = false;
         await service.OnCommandAsync(phone, new WidgetSub("ai", true));
         await service.TickAsync();
