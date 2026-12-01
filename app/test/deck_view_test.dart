@@ -116,4 +116,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Add page'), findsOneWidget);
   });
+
+  testWidgets('an icon per page in the title bar jumps straight to it', (tester) async {
+    useLandscapePhone(tester);
+    await tester.pumpWidget(host(DeckView(session: FakeSession(), layout: Layout.initial())));
+    expect(find.byTooltip('Go to Now playing'), findsNothing); // nothing is playing
+    await tester.tap(find.byTooltip('Go to Game stats'));
+    await tester.pumpAndSettle();
+    expect(find.text('Game stats'), findsOneWidget);
+    await tester.tap(find.byTooltip('Go to Pinned'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pinned'), findsOneWidget);
+  });
+
+  testWidgets('picking a page by its icon counts as moving: a game ending leaves you there', (tester) async {
+    useLandscapePhone(tester);
+    final session = FakeSession();
+    await tester.pumpWidget(host(DeckView(session: session, layout: Layout.initial())));
+    session.game.value = const Game(state: 'started', name: 'Doom', pid: 9);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Go to Taskbar'));
+    await tester.pumpAndSettle();
+    session.game.value = const Game(state: 'ended', name: 'Doom', pid: 9);
+    await tester.pumpAndSettle();
+    expect(find.text('Taskbar'), findsOneWidget);
+  });
+
+  testWidgets('every page icon fits beside the title on a phone', (tester) async {
+    useLandscapePhone(tester);
+    final layout = Layout([for (final k in PageKind.values) DeckPage(id: k.name, kind: k, title: k == PageKind.pinned ? 'Claude Code and more' : k.name)]);
+    final session = FakeSession()..state.value = LinkState.connected;
+    await tester.pumpWidget(host(DeckView(session: session, layout: layout)));
+    final title = tester.getRect(find.text('Claude Code and more'));
+    for (final p in layout.pages.where((p) => p.kind != PageKind.media)) {
+      final icon = find.byTooltip('Go to ${p.title}');
+      expect(icon.hitTestable(), findsOneWidget);
+      expect(tester.getRect(icon).right, lessThanOrEqualTo(title.left));
+    }
+    expect(tester.takeException(), isNull);
+  });
 }
+

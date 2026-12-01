@@ -198,6 +198,30 @@ class DeckViewState extends State<DeckView> {
         PageKind.claude => ClaudePage(key: ValueKey(p.id), session: widget.session),
       };
 
+  /// One of the title bar's shortcuts: tap to go straight to that page.
+  Widget _pageIcon(DeckPage p, int index, {required bool selected}) => Tooltip(
+        message: 'Go to ${p.title}',
+        triggerMode: TooltipTriggerMode.manual, // a long press edits the pages
+        child: Semantics(
+          button: true,
+          selected: selected,
+          child: InkResponse(
+            radius: 24,
+            onTap: () {
+              buzz();
+              _controller.jumpToPage(index); // yours, so the switches leave you there
+            },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(color: C.accent.withValues(alpha: selected ? 0.24 : 0), borderRadius: BorderRadius.circular(8)),
+              child: Icon(kindIcon(p.kind), size: 18, color: selected ? C.text : C.muted),
+            ),
+          ),
+        ),
+      );
+
   @override
   void dispose() {
     session.game.removeListener(_onGame);
@@ -214,7 +238,7 @@ class DeckViewState extends State<DeckView> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return SafeArea(
-      // One slim bar on top (title · page dots · edit), so the tiles get the height.
+      // One slim bar on top (page icons · title · buttons), so the tiles get the height.
       child: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -234,14 +258,8 @@ class DeckViewState extends State<DeckView> {
                         onLongPress: _editPages,
                         child: SizedBox(
                           height: 40,
-                          child: Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
-                            for (var i = 0; i < shown.length; i++)
-                              AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                width: i == at ? 16 : 8,
-                                height: 8,
-                                decoration: BoxDecoration(color: i == at ? C.text : C.muted.withValues(alpha: 0.4), borderRadius: BorderRadius.circular(4)),
-                              ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            for (var i = 0; i < shown.length; i++) _pageIcon(shown[i], i, selected: i == at),
                           ]),
                         ),
                       ),
