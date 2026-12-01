@@ -11,7 +11,7 @@ typedef Fetch = Future<String?> Function(Uri url);
 Future<String?> httpFetch(Uri url) async {
   final client = HttpClient()
     ..connectionTimeout = const Duration(seconds: 5)
-    ..userAgent = 'weather-client'; // says nothing about the app or its user
+    ..userAgent = 'http-client'; // says nothing about the app or its user
   try {
     return await () async {
       final response = await (await client.getUrl(url)).close();
