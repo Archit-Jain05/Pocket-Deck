@@ -18,7 +18,9 @@ void main() {
     });
     addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('deck/buzz'), null));
     useLandscapePhone(tester);
-    session = FakeSession()..state.value = LinkState.connected;
+    session = FakeSession()
+      ..state.value = LinkState.connected
+      ..store.sidebarOpen.value = true;
     await tester.pumpWidget(PocketDeck(session: session));
   }
 

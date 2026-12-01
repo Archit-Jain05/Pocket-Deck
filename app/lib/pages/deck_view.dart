@@ -198,10 +198,10 @@ class DeckViewState extends State<DeckView> {
         PageKind.claude => ClaudePage(key: ValueKey(p.id), session: widget.session),
       };
 
-  /// One of the title bar's shortcuts: tap to go straight to that page.
+  /// One of the side bar's shortcuts: tap to go straight to that page.
   Widget _pageIcon(DeckPage p, int index, {required bool selected}) => Tooltip(
         message: 'Go to ${p.title}',
-        triggerMode: TooltipTriggerMode.manual, // a long press edits the pages
+        triggerMode: TooltipTriggerMode.manual,
         child: Semantics(
           button: true,
           selected: selected,
@@ -212,12 +212,37 @@ class DeckViewState extends State<DeckView> {
             },
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
-              width: 32,
-              height: 32,
+              width: 40,
+              alignment: Alignment.center,
               decoration: BoxDecoration(color: C.accent.withValues(alpha: selected ? 0.24 : 0), borderRadius: BorderRadius.circular(8)),
-              child: Icon(kindIcon(p.kind), size: 18, color: selected ? C.text : C.muted),
+              child: Icon(kindIcon(p.kind), size: 20, color: selected ? C.text : C.muted),
             ),
           ),
+        ),
+      );
+
+  /// The page icons down the left, when asked for. They share the height, so
+  /// every page is there without scrolling.
+  Widget _sideBar() => ValueListenableBuilder(
+        valueListenable: session.store.sidebarOpen,
+        builder: (context, open, _) => AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          alignment: Alignment.centerLeft,
+          child: !open
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 0, 16),
+                  child: ValueListenableBuilder(
+                    valueListenable: page,
+                    builder: (context, at, _) {
+                      final shown = _shown;
+                      return Column(children: [
+                        for (var i = 0; i < shown.length; i++)
+                          Flexible(child: SizedBox(height: 48, child: _pageIcon(shown[i], i, selected: i == at))),
+                      ]);
+                    },
+                  ),
+                ),
         ),
       );
 
@@ -237,7 +262,7 @@ class DeckViewState extends State<DeckView> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return SafeArea(
-      // One slim bar on top (page icons · title · buttons), so the tiles get the height.
+      // One slim bar on top (side bar button · title · buttons), so the tiles get the height.
       child: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -250,19 +275,18 @@ class DeckViewState extends State<DeckView> {
                 Expanded(
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: FittedBox(fit: BoxFit.scaleDown, child: Tooltip(
-                      message: 'Pages',
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onLongPress: _editPages, // pressing an icon has clicked already
-                        child: SizedBox(
-                          height: 40,
-                          child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            for (var i = 0; i < shown.length; i++) _pageIcon(shown[i], i, selected: i == at),
-                          ]),
-                        ),
+                    child: ValueListenableBuilder(
+                      valueListenable: session.store.sidebarOpen,
+                      builder: (context, open, _) => IconButton(
+                        tooltip: open ? 'Hide pages' : 'Show pages',
+                        style: roundButton(),
+                        icon: Icon(open ? LucideIcons.panelLeftClose : LucideIcons.panelLeftOpen, size: 20),
+                        onPressed: () {
+                          session.store.sidebarOpen.value = !open;
+                          session.store.save();
+                        },
                       ),
-                    )),
+                    ),
                   ),
                 ),
                 Text(current?.title ?? '', style: t.titleLarge, overflow: TextOverflow.ellipsis),
@@ -314,11 +338,16 @@ class DeckViewState extends State<DeckView> {
           ),
         ),
         Expanded(
-          child: PageView(
-            controller: _controller,
-            onPageChanged: _onPage,
-            children: [for (final p in _shown) _page(p)],
-          ),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _sideBar(),
+            Expanded(
+              child: PageView(
+                controller: _controller,
+                onPageChanged: _onPage,
+                children: [for (final p in _shown) _page(p)],
+              ),
+            ),
+          ]),
         ),
       ]),
     );

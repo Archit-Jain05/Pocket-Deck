@@ -110,16 +110,34 @@ void main() {
     });
   });
 
-  testWidgets('a long press on the page dots opens the editor', (tester) async {
-    await tester.pumpWidget(host(DeckView(session: FakeSession(), layout: Layout.initial())));
-    await tester.longPress(find.byTooltip('Pages'));
+  Future<void> showPages(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Show pages'));
     await tester.pumpAndSettle();
-    expect(find.text('Add page'), findsOneWidget);
+  }
+
+  testWidgets('the side bar of page icons is hidden until asked for, and the choice is kept', (tester) async {
+    useLandscapePhone(tester);
+    final session = FakeSession();
+    await tester.pumpWidget(host(DeckView(session: session, layout: Layout.initial())));
+    expect(find.byTooltip('Go to Taskbar'), findsNothing);
+    final wide = tester.getRect(find.byType(PageView));
+    await showPages(tester);
+    expect(session.store.sidebarOpen.value, isTrue);
+    // Beside the pages, not over them; the title stays put in the middle.
+    expect(tester.getRect(find.byTooltip('Go to Taskbar')).right, lessThanOrEqualTo(tester.getRect(find.byType(PageView)).left));
+    expect(tester.getRect(find.byType(PageView)).width, lessThan(wide.width));
+    expect(tester.getCenter(find.text('Pinned')).dx, closeTo(tester.getRect(find.byType(DeckView)).center.dx, 1));
+    await tester.tap(find.byTooltip('Hide pages'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Go to Taskbar'), findsNothing);
+    expect(session.store.sidebarOpen.value, isFalse);
+    expect(tester.getRect(find.byType(PageView)), wide);
   });
 
-  testWidgets('an icon per page in the title bar jumps straight to it', (tester) async {
+  testWidgets('an icon per page in the side bar jumps straight to it', (tester) async {
     useLandscapePhone(tester);
     await tester.pumpWidget(host(DeckView(session: FakeSession(), layout: Layout.initial())));
+    await showPages(tester);
     expect(find.byTooltip('Go to Now playing'), findsNothing); // nothing is playing
     await tester.tap(find.byTooltip('Go to Game stats'));
     await tester.pumpAndSettle();
@@ -127,11 +145,12 @@ void main() {
     await tester.tap(find.byTooltip('Go to Pinned'));
     await tester.pumpAndSettle();
     expect(find.text('Pinned'), findsOneWidget);
+    expect(find.byTooltip('Hide pages'), findsOneWidget); // stays until you close it
   });
 
   testWidgets('picking a page by its icon counts as moving: a game ending leaves you there', (tester) async {
     useLandscapePhone(tester);
-    final session = FakeSession();
+    final session = FakeSession()..store.sidebarOpen.value = true;
     await tester.pumpWidget(host(DeckView(session: session, layout: Layout.initial())));
     session.game.value = const Game(state: 'started', name: 'Doom', pid: 9);
     await tester.pumpAndSettle();
@@ -142,18 +161,19 @@ void main() {
     expect(find.text('Taskbar'), findsOneWidget);
   });
 
-  testWidgets('every page icon fits beside the title on a phone', (tester) async {
+  testWidgets('every page icon fits down the side of a phone', (tester) async {
     useLandscapePhone(tester);
-    final layout = Layout([for (final k in PageKind.values) DeckPage(id: k.name, kind: k, title: k == PageKind.pinned ? 'Claude Code and more' : k.name)]);
-    final session = FakeSession()..state.value = LinkState.connected;
+    final layout = Layout([for (final k in PageKind.values) DeckPage(id: k.name, kind: k, title: k.name)]);
+    final session = FakeSession()
+      ..state.value = LinkState.connected
+      ..store.sidebarOpen.value = true;
     await tester.pumpWidget(host(DeckView(session: session, layout: layout)));
-    final title = tester.getRect(find.text('Claude Code and more'));
+    await tester.pumpAndSettle();
     for (final p in layout.pages.where((p) => p.kind != PageKind.media)) {
       final icon = find.byTooltip('Go to ${p.title}');
       expect(icon.hitTestable(), findsOneWidget);
-      expect(tester.getRect(icon).right, lessThanOrEqualTo(title.left));
+      expect(tester.getRect(icon).bottom, lessThanOrEqualTo(phoneLandscape.height));
     }
     expect(tester.takeException(), isNull);
   });
 }
-
