@@ -39,4 +39,26 @@ public class AdbDevicesTests
     [InlineData("RZCY621AGJF tcp:147321 tcp:147321\n", false)]
     [InlineData("", false)]
     public void Reverse_is_spotted(string list, bool expected) => Assert.Equal(expected, AdbDevices.HasReverse(list, 47321));
+
+    const string Mdns = "List of discovered mdns services\nadb-RZCY621AGJF-x9xE0q\t_adb-tls-connect._tcp\t192.168.29.24:33629\nadb-OTHERNEIGHBOUR-aB3dEf\t_adb-tls-connect._tcp\t192.168.29.77:41000\nadb-RZCY621AGJF-x9xE0q\t_adb-tls-pairing._tcp\t192.168.29.24:40001\n";
+
+    [Fact] public void Wireless_debugging_services_on_the_network_are_read() => Assert.Equal(
+        [("RZCY621AGJF", "192.168.29.24:33629"), ("OTHERNEIGHBOUR", "192.168.29.77:41000")],
+        AdbDevices.ParseMdns(Mdns)); // pairing offers are not for connecting
+
+    [Fact] public void Only_a_phone_this_laptop_has_used_is_reconnected() {
+        Assert.Equal(["192.168.29.24:33629"], AdbDevices.ToConnect(Mdns, known: ["RZCY621AGJF"], ready: []));
+        Assert.Empty(AdbDevices.ToConnect(Mdns, known: [], ready: [])); // a stranger's phone is never knocked on
+        Assert.Empty(AdbDevices.ToConnect(Mdns, known: ["RZCY621AGJF"], ready: ["192.168.29.24:33629"])); // already connected
+        Assert.Empty(AdbDevices.ToConnect(Mdns, known: ["RZCY621AGJF"], ready: ["RZCY621AGJF"])); // plugged in already
+        Assert.Empty(AdbDevices.ToConnect("", known: ["RZCY621AGJF"], ready: []));
+    }
+
+    [Theory]
+    [InlineData("RZCY621AGJF", true)]
+    [InlineData("192.168.29.24:44141", false)]
+    [InlineData("adb-RZCY621AGJF-x9xE0q._adb-tls-connect._tcp", false)]
+    [InlineData("emulator-5554", false)]
+    public void Only_a_serial_that_names_the_phone_is_remembered(string serial, bool remembered) =>
+        Assert.Equal(remembered, AdbDevices.IsPhoneSerial(serial));
 }

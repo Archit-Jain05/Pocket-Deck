@@ -9,11 +9,18 @@ namespace Desk;
 /// runs while nothing changes; every 30 s the current devices are checked
 /// again in case a forward was removed by hand. A restarted adb server ends
 /// the stream, and it starts again 3 s later.
+///
+/// Wireless debugging doesn't come back by itself after a sleep, a Wi-Fi change
+/// or the phone turning it off and on, so each check also reconnects it for a
+/// phone this laptop has been connected to before (and only those).
 public sealed class AdbReverse(string adbPath) : IDisposable
 {
     const int Port = TcpServer.Port;
-    static readonly TimeSpan Recheck = TimeSpan.FromSeconds(30);
+    static readonly TimeSpan Recheck = TimeSpan.FromSeconds(15);
+    static readonly string PhonesFile = Path.Combine(Settings.Folder, "phones.txt");
     readonly CancellationTokenSource _cts = new();
+    readonly HashSet<string> _known = LoadKnown();
+    readonly HashSet<string> _asked = []; // wireless addresses whose serial was looked up
 
     public void Start() => _ = LoopAsync(_cts.Token);
 
@@ -60,10 +67,42 @@ public sealed class AdbReverse(string adbPath) : IDisposable
                 if (lists.Count > 0) devices = lists[^1];
                 read = track.StandardOutput.ReadAsync(chunk.AsMemory(), ct).AsTask();
             }
+            await Remember(devices, ct);
+            foreach (var address in AdbDevices.ToConnect(await RunAsync(ct, redirect: true, "mdns", "services"), _known, devices))
+                await RunAsync(ct, redirect: true, "connect", address); // the device list then changes, and is tracked as usual
             foreach (var serial in devices)
                 if (!AdbDevices.HasReverse(await RunAsync(ct, redirect: true, "-s", serial, "reverse", "--list"), Port))
                     await RunAsync(ct, redirect: true, "-s", serial, "reverse", $"tcp:{Port}", $"tcp:{Port}");
         }
+    }
+
+    /// Notes the serial of every phone that gets connected, so it can be found again.
+    async Task Remember(IReadOnlyList<string> devices, CancellationToken ct)
+    {
+        foreach (var device in devices)
+        {
+            var serial = device;
+            if (!AdbDevices.IsPhoneSerial(serial))
+            {
+                if (!_asked.Add(device)) continue;
+                serial = (await RunAsync(ct, redirect: true, "-s", device, "shell", "getprop", "ro.serialno")).Trim();
+            }
+            if (AdbDevices.IsPhoneSerial(serial) && _known.Add(serial))
+            {
+                try
+                {
+                    Directory.CreateDirectory(Settings.Folder);
+                    File.WriteAllLines(PhonesFile, _known);
+                }
+                catch (IOException) { }
+            }
+        }
+    }
+
+    static HashSet<string> LoadKnown()
+    {
+        try { return File.Exists(PhonesFile) ? [.. File.ReadAllLines(PhonesFile).Select(l => l.Trim()).Where(AdbDevices.IsPhoneSerial)] : []; }
+        catch (IOException) { return []; }
     }
 
     async Task<string> RunAsync(CancellationToken ct, bool redirect, params string[] args)

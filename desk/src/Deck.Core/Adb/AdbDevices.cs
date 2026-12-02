@@ -28,5 +28,22 @@ public static class AdbDevices
         return (lists, text[at..]);
     }
 
+    /// `adb mdns services` output: the phones offering wireless debugging, as
+    /// (serial, address). The instance name is "adb-SERIAL-suffix".
+    public static IReadOnlyList<(string Serial, string Endpoint)> ParseMdns(string output) =>
+        [.. Lines(output).Select(l => l.Split('\t')).Where(p => p.Length == 3 && p[1].Trim() == "_adb-tls-connect._tcp")
+            .Select(p => (Serial: SerialOfInstance(p[0].Trim()), Endpoint: p[2].Trim())).Where(p => p.Serial.Length > 0)];
+
+    static string SerialOfInstance(string name) =>
+        name.StartsWith("adb-") && name.LastIndexOf('-') is var last && last > 4 ? name[4..last] : "";
+
+    /// The addresses to `adb connect`: wireless debugging offered by a phone
+    /// this laptop has used before, that isn't connected already.
+    public static IReadOnlyList<string> ToConnect(string mdns, IReadOnlyCollection<string> known, IReadOnlyCollection<string> ready) =>
+        [.. ParseMdns(mdns).Where(s => known.Contains(s.Serial) && !ready.Contains(s.Endpoint) && !ready.Contains(s.Serial)).Select(s => s.Endpoint)];
+
+    /// A plugged-in phone's serial names it; a wireless one is listed by address.
+    public static bool IsPhoneSerial(string serial) => serial.Length > 0 && serial.All(char.IsAsciiLetterOrDigit) && !serial.StartsWith("emulator", StringComparison.Ordinal);
+
     static IEnumerable<string> Lines(string s) => s.Split('\n').Select(l => l.TrimEnd('\r'));
 }
