@@ -32,10 +32,12 @@ public sealed class BluetoothServer(Hub hub) : IDisposable
             _provider.SdpRawAttributes.Add(0x100, name.DetachBuffer());
 
             _provider.StartAdvertising(_listener, radioDiscoverable: true);
+            DeskLog.Line("Bluetooth: the PocketDeck service is up");
             return true;
         }
-        catch (Exception)
+        catch (Exception e)
         {
+            DeskLog.Line($"Bluetooth: couldn't start (0x{e.HResult:X8} {e.Message.Trim()})");
             Dispose();
             return false;
         }
@@ -43,6 +45,7 @@ public sealed class BluetoothServer(Hub hub) : IDisposable
 
     void Serve(StreamSocket socket)
     {
+        DeskLog.Line("Bluetooth: a phone connected");
         var stream = new Duplex(socket.InputStream.AsStreamForRead(0), socket.OutputStream.AsStreamForWrite(0), socket);
         _ = new StreamConnection($"bt-{Interlocked.Increment(ref _next)}", stream).RunAsync(hub);
     }

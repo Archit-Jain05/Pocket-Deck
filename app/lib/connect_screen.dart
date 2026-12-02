@@ -39,10 +39,22 @@ class ConnectScreen extends StatelessWidget {
                       detail: 'PocketDeck needs to be running there.',
                     ),
                   _ => Column(mainAxisSize: MainAxisSize.min, children: [
-                      const _Message(
-                        icon: LucideIcons.usb,
-                        title: 'Connect the phone to the laptop',
-                        detail: 'Plug it in, or turn on Wireless debugging here. PocketDeck needs to be running on the laptop.',
+                      ListenableBuilder(
+                        listenable: Listenable.merge([session.problem, session.picked]),
+                        builder: (context, _) => session.store.btName == null
+                            ? const _Message(
+                                icon: LucideIcons.usb,
+                                title: 'Connect the phone to the laptop',
+                                detail: 'Plug it in, or turn on Wireless debugging here. PocketDeck needs to be running on the laptop.',
+                              )
+                            : _Message(
+                                icon: LucideIcons.bluetooth,
+                                title: 'Looking for ${session.store.btName} over Bluetooth…',
+                                detail: [
+                                  'Plugging in or Wireless debugging works too. PocketDeck needs to be running on the laptop, and the laptop paired in Bluetooth settings.',
+                                  if (session.problem.value != null) 'Last try: ${session.problem.value}',
+                                ].join('\n'),
+                              ),
                       ),
                       const SizedBox(height: 24),
                       _BluetoothChoice(session: session),
@@ -171,6 +183,7 @@ class _BluetoothChoiceState extends State<_BluetoothChoice> {
       store.btAddress = picked.$2.isEmpty ? null : picked.$2;
     });
     await store.save();
+    widget.session.picked.value++;
   }
 
   @override

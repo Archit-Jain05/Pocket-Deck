@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show PlatformException;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -113,6 +114,12 @@ class Session {
   final Duration retry, iconTimeout;
 
   final state = ValueNotifier(LinkState.searching);
+
+  /// Why the last try to reach the laptop failed (the Bluetooth one, if that is being tried), for the connect screen.
+  final problem = ValueNotifier<String?>(null);
+
+  /// Bumped when another laptop is picked on the connect screen.
+  final picked = ValueNotifier(0);
   final laptop = ValueNotifier<String?>(null);
   final windows = ValueNotifier<List<WinItem>>(const []);
   final apps = ValueNotifier<List<AppItem>>(const []);
@@ -170,8 +177,9 @@ class Session {
         await for (final line in link.lines) {
           _onLine(line);
         }
-      } catch (_) {
+      } catch (e) {
         // refused, timed out or broken: retry below
+        problem.value = e is PlatformException ? (e.message ?? e.code) : '$e';
       }
       _link = null;
       if (!_running) break;
@@ -193,6 +201,7 @@ class Session {
         unawaited(store.save());
         this.laptop.value = laptop;
         _everConnected = true;
+        problem.value = null;
         pairFailed.value = false;
         state.value = LinkState.connected;
       case Denied(:final reason) when reason != 'version':
