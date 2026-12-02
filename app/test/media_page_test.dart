@@ -131,6 +131,24 @@ void main() {
     expect(deck(tester).angle, stopped);
   });
 
+  testWidgets('the rim of strobe dots turns with the record, and rests when it does', (tester) async {
+    session.media.value = media();
+    await open(tester);
+    await seconds(tester, 2);
+    final strobe = find.byWidgetPredicate((w) => w is CustomPaint && w.painter.runtimeType.toString() == '_Strobe');
+    expect(strobe, findsOneWidget);
+    final turning = find.ancestor(of: strobe, matching: find.byType(Transform)).first;
+    final before = tester.widget<Transform>(turning).transform.storage.toList();
+    await seconds(tester, 1);
+    expect(tester.widget<Transform>(turning).transform.storage.toList(), isNot(before));
+    session.media.value = media(state: 'paused');
+    await seconds(tester, 4);
+    final still = tester.widget<Transform>(turning).transform.storage.toList();
+    await seconds(tester, 1);
+    expect(tester.widget<Transform>(turning).transform.storage.toList(), still);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('the arm swings onto the record while playing and parks when paused', (tester) async {
     session.media.value = media(state: 'paused', position: 0, duration: 100);
     await open(tester);

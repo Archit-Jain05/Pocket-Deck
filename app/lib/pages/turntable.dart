@@ -270,6 +270,16 @@ class TurntableState extends State<Turntable> with SingleTickerProviderStateMixi
           borderRadius: BorderRadius.circular(17), // a leaving record goes under the card's edge
           child: Stack(children: [
           const Positioned.fill(child: CustomPaint(painter: _Base())),
+          Positioned.fromRect(
+            rect: Rect.fromCircle(center: Turntable.centre, radius: Turntable.rim + 2),
+            child: RepaintBoundary(
+              child: ValueListenableBuilder(
+                valueListenable: _moved,
+                builder: (context, _, ring) => Transform.rotate(angle: angle * math.pi / 180, child: ring),
+                child: const CustomPaint(painter: _Strobe()),
+              ),
+            ),
+          ),
           Positioned.fromRect(rect: record, child: _records()),
           Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _Top(this, repaint: _moved)))),
           // the small copy of the disc beside the arm
@@ -350,19 +360,6 @@ class _Base extends CustomPainter {
             stops: [0, 0.16, 0.36, 0.52, 0.68, 0.85, 1],
           ).createShader(all));
     canvas.drawCircle(c, rim - 0.4, _line(const Color(0xFF9A9DA4), 0.8)); // the bevel
-    // the strobe dots, lit from the upper right and the lower left
-    final dot = Paint()
-      ..isAntiAlias = true
-      ..shader = const SweepGradient(
-        colors: [Color(0xFFB9BCC4), Color(0xFF6F727A), Color(0xFFF2F4F8), Color(0xFF777A82), Color(0xFFD5D8DF), Color(0xFF63666E), Color(0xFFB9BCC4)],
-        stops: [0, 0.16, 0.36, 0.52, 0.68, 0.85, 1],
-      ).createShader(all);
-    for (final (radius, size, count) in const [(rim - 2.6, 1.05, 168), (rim - 5.8, 1.35, 120)]) {
-      for (var i = 0; i < count; i++) {
-        final a = i * 2 * math.pi / count;
-        canvas.drawCircle(c + Offset(math.cos(a), math.sin(a)) * radius, size, dot);
-      }
-    }
     // the groove the progress ring runs in, and the mat the record sits on
     canvas.drawCircle(c, rim - 8, _line(const Color(0xFF6C6F76), 0.7));
     canvas.drawCircle(c, Turntable.ring + 0.8, _fill(const Color(0xFF0B0B0D)));
@@ -393,6 +390,28 @@ class _SpotifyMark extends CustomPainter {
 
   @override
   bool shouldRepaint(_SpotifyMark old) => false;
+}
+
+/// The strobe dots round the platter's rim. They turn with the record.
+class _Strobe extends CustomPainter {
+  const _Strobe();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final unit = size.width / (2 * (Turntable.rim + 2));
+    final c = size.center(Offset.zero);
+    final light = _fill(const Color(0xFFD9DCE3)), dim = _fill(const Color(0xFF6A6D75));
+    for (final (radius, dot, count) in const [(Turntable.rim - 2.6, 1.05, 168), (Turntable.rim - 5.8, 1.35, 120)]) {
+      for (var i = 0; i < count; i++) {
+        final a = i * 2 * math.pi / count;
+        // every tenth dot is brighter, so the turning can be seen
+        canvas.drawCircle(c + Offset(math.cos(a), math.sin(a)) * radius * unit, dot * unit, i % 10 == 0 ? light : dim);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Strobe old) => false;
 }
 
 /// The vinyl's grooves and the label's ring, pressed into a record.
