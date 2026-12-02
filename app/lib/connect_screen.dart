@@ -41,8 +41,8 @@ class ConnectScreen extends StatelessWidget {
                   _ => Column(mainAxisSize: MainAxisSize.min, children: [
                       const _Message(
                         icon: LucideIcons.usb,
-                        title: 'Plug the phone into the laptop',
-                        detail: 'PocketDeck needs to be running on the laptop, with USB debugging on here.',
+                        title: 'Connect the phone to the laptop',
+                        detail: 'Plug it in, or turn on Wireless debugging here. PocketDeck needs to be running on the laptop.',
                       ),
                       const SizedBox(height: 24),
                       _BluetoothChoice(session: session),

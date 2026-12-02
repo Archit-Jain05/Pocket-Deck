@@ -10,7 +10,7 @@ import 'fake_session.dart';
 void main() {
   testWidgets('searching shows the plug-in hint', (tester) async {
     await tester.pumpWidget(PocketDeck(session: FakeSession()));
-    expect(find.text('Plug the phone into the laptop'), findsOneWidget);
+    expect(find.text('Connect the phone to the laptop'), findsOneWidget);
   });
 
   testWidgets('pairing shows the code pad', (tester) async {
