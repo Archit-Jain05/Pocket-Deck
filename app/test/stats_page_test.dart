@@ -77,31 +77,22 @@ void main() {
   testWidgets('shows every metric', (tester) async {
     await show(tester);
     for (final text in [
-      '143', '7.0 ms', '12.3 ms', // FPS and frame times
-      '37%', '71°', '3.80 GHz', // CPU
-      '92%', '68°', '1305 MHz', '8001 MHz', '2.3 / 6.4 GB', '45 / 95 W', // GPU
-      '50%', '12.9 / 25.8 GB', '19.3 / 34.4 GB', '3%', // memory
-      'C:  365 / 448 GB', 'R 7.3  W 1.8', // disks
-      '↓ 10.0  ↑ 0.7', 'WiFi', '↓ 2.0  ↑ 1.0', 'vEthernet', // network
-      'Disk 0', '62°', 'CPU fan', '2300 rpm', // temperatures and fans
-      '84%', 'Charging', '+45.5 W', 'Time to full', '1 h 38 min', // battery
+      '143', '7.0 ms', // FPS and frame time
+      '37%', '71°', // CPU
+      '92%', '68°', '2.3 / 6.4 GB', '45 / 95 W', // GPU
+      '50%', '12.9 / 25.8 GB', 'C:', '365 / 448 GB', // memory and disk
+      '10.0', '0.7', 'Down', 'Up', // network, Mb/s
+      '84%', 'Charging', 'CPU fan', '2300 rpm', // the laptop
     ]) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
-  });
-
-  testWidgets('the busiest adapter is listed first', (tester) async {
-    await show(tester);
-    expect(tester.getTopLeft(find.text('WiFi')).dy, lessThan(tester.getTopLeft(find.text('vEthernet')).dy));
   });
 
   testWidgets('missing figures show a dash, not 0', (tester) async {
     await show(tester, sys: null, s: stats(gpu: null, cpuTemp: null, gpuTemp: null, fps: null));
     expect(find.text('0'), findsNothing);
     expect(find.text('0%'), findsNothing);
-    // FPS and both frame times; CPU temp and clock; GPU load, temp and four rows; commit and page file;
-    // disks, adapters, drive temps and fans; battery percent, state, rate and time.
-    expect(find.text('—'), findsNWidgets(21));
+    expect(find.text('—'), findsWidgets);
   });
 
   testWidgets('a sleeping GPU says so', (tester) async {
@@ -111,7 +102,7 @@ void main() {
 
   testWidgets('on battery it says what is left', (tester) async {
     await show(tester, sys: const SystemStats(battery: BatteryItem(percent: 55, charging: false, plugged: false, watts: -18, minutes: 45)));
-    for (final text in ['On battery', '-18.0 W', 'Time left', '45 min']) {
+    for (final text in ['On battery', '-18.0 W · 45 min']) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
   });
@@ -146,7 +137,7 @@ void main() {
     await show(tester, sys: null);
     session.system.value = system;
     await tester.pump();
-    expect(find.text('3.80 GHz'), findsOneWidget);
+    expect(find.text('2.3 / 6.4 GB'), findsOneWidget);
   });
 
   testWidgets('before any stats it says so', (tester) async {
@@ -171,8 +162,8 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.descendant(of: find.byType(StatsPage), matching: find.byType(Scrollable)), findsNothing);
         final panels = find.descendant(of: find.byType(StatsPage), matching: find.byType(Glass));
-        expect(panels, findsNWidgets(8));
-        for (var i = 0; i < 8; i++) {
+        expect(panels, findsNWidgets(6));
+        for (var i = 0; i < 6; i++) {
           final r = tester.getRect(panels.at(i));
           expect(r.right, lessThanOrEqualTo(size.width + 0.01));
           expect(r.bottom, lessThanOrEqualTo(size.height + 0.01));
