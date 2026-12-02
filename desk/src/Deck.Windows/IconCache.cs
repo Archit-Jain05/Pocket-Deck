@@ -3,6 +3,9 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Security.Cryptography;
 using System.Text;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace Deck.Windows;
 
@@ -16,6 +19,9 @@ public sealed class IconCache
     readonly ConcurrentDictionary<string, bool> _noIcon = new();
 
     readonly ConcurrentDictionary<long, string?> _appIds = new();
+    readonly ConcurrentDictionary<long, (string? Key, int Looks)> _own = new(); // windows' own icons, by window
+    readonly Lazy<string?> _plain = new(PlainProgramIcon);
+    const int OwnIconLooks = 10; // an app may set its window's icon a little after the window opens
 
     /// First 16 hex of the SHA-1 of the lowercased path. Remembers the path for Png.
     public string KeyFor(string path)
@@ -36,6 +42,15 @@ public sealed class IconCache
     /// app ID (Edge/Chrome apps like Pinterest, Store apps), else its exe's.
     public string KeyForWindow(long hwnd, string exePath)
     {
+        var shown = KeyForApp(hwnd, exePath);
+        // A program whose file holds no icon of its own gets Windows' plain
+        // "program" icon from that file; the taskbar shows what its window sets instead.
+        if (Png(shown) is { } png && png != _plain.Value) return shown;
+        return OwnIcon(hwnd) ?? shown;
+    }
+
+    string KeyForApp(long hwnd, string exePath)
+    {
         if (AppIdOf(hwnd) is { } appId)
         {
             // Some app IDs aren't in the apps folder (Chrome's per-profile
@@ -44,6 +59,79 @@ public sealed class IconCache
             if (Png(key) is not null) return key;
         }
         return KeyFor(exePath);
+    }
+
+    /// The icon the window itself carries (as the taskbar draws it), as a key, or null.
+    string? OwnIcon(long hwnd)
+    {
+        var (key, looks) = _own.GetOrAdd(hwnd, (null, 0));
+        if (key is not null || looks >= OwnIconLooks) return key;
+        key = null;
+        try
+        {
+            if (WindowIcon(hwnd) is { } png)
+            {
+                key = "w" + Convert.ToHexStringLower(SHA1.HashData(Encoding.ASCII.GetBytes(png)))[..15];
+                _pngs[key] = png;
+            }
+        }
+        catch (Exception) { }
+        _own[hwnd] = (key, looks + 1);
+        return key;
+    }
+
+    static unsafe string? WindowIcon(long hwnd)
+    {
+        var window = new HWND((nint)hwnd);
+        nint handle = 0;
+        foreach (var kind in new nuint[] { 1 /* ICON_BIG */, 2 /* ICON_SMALL2 */, 0 /* ICON_SMALL */ })
+        {
+            // asked politely: a window that doesn't answer in a moment has none to give
+            if (PInvoke.SendMessageTimeout(window, PInvoke.WM_GETICON, kind, 0, SEND_MESSAGE_TIMEOUT_FLAGS.SMTO_ABORTIFHUNG, 100, out var reply) != 0 && reply != 0)
+            {
+                handle = (nint)reply;
+                break;
+            }
+        }
+        if (handle == 0) handle = GetClassLongPtrW((nint)hwnd, -14 /* GCLP_HICON */);
+        if (handle == 0) return null;
+        using var icon = Icon.FromHandle(handle); // the window's own: not ours to free
+        return Draw(icon);
+    }
+
+    // Not in the generated calls: this one exists only for 64-bit builds.
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern nint GetClassLongPtrW(nint window, int index);
+
+    static string Draw(Icon icon)
+    {
+        using var bmp = new Bitmap(Size, Size, PixelFormat.Format32bppArgb);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.DrawIcon(icon, new Rectangle(0, 0, Size, Size));
+        }
+        using var ms = new MemoryStream();
+        bmp.Save(ms, ImageFormat.Png);
+        return Convert.ToBase64String(ms.ToArray());
+    }
+
+    /// What Windows draws for a program file that has no icon: asked of an
+    /// empty file of that kind, so it is the very same picture.
+    static string? PlainProgramIcon()
+    {
+        var probe = Path.Combine(Path.GetTempPath(), "pocketdeck-icon-probe.exe");
+        try
+        {
+            File.WriteAllBytes(probe, []);
+            return Render(probe);
+        }
+        catch (Exception) { return null; }
+        finally
+        {
+            try { File.Delete(probe); }
+            catch (Exception) { }
+        }
     }
 
     /// Base64 PNG, or null for a key this laptop never listed or a file with no icon.
@@ -75,15 +163,7 @@ public sealed class IconCache
             catch (Exception) { } // an unreadable shortcut still has its own icon
             using var icon = (File.Exists(file) ? Icon.ExtractIcon(file, index, Size) : null) ?? Icon.ExtractAssociatedIcon(path);
             if (icon is null) return null;
-            using var bmp = new Bitmap(Size, Size, PixelFormat.Format32bppArgb);
-            using (var g = Graphics.FromImage(bmp))
-            {
-                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                g.DrawIcon(icon, new Rectangle(0, 0, Size, Size));
-            }
-            using var ms = new MemoryStream();
-            bmp.Save(ms, ImageFormat.Png);
-            return Convert.ToBase64String(ms.ToArray());
+            return Draw(icon);
         }
         catch (Exception)
         {
