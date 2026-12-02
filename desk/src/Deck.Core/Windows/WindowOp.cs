@@ -11,7 +11,8 @@ public static class WindowOp
         _ => throw new ArgumentException($"Unknown window op: {op}", nameof(op)),
     };
 
-    /// Only a window the laptop listed, and that still exists.
-    public static bool ShouldApply(long hwnd, IReadOnlyList<WinItem> lastList, bool isWindow) =>
-        isWindow && lastList.Any(w => w.Hwnd == hwnd);
+    /// Only a window (or one of a terminal's tabs, if [tab] is given) the
+    /// laptop listed, and that still exists.
+    public static bool ShouldApply(long hwnd, int? tab, IReadOnlyList<WinItem> lastList, bool isWindow) =>
+        isWindow && lastList.Any(w => w.Hwnd == hwnd && (tab is null || w.Tab == tab));
 }

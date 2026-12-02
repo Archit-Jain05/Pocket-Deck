@@ -8,15 +8,30 @@ using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace Deck.Windows;
 
-public sealed class WindowCommands
+public sealed class WindowCommands(WindowsTerminalTabs? tabs = null)
 {
     /// Brings a listed window to the front, minimises, closes or snaps it.
     /// False, and nothing touched, if the handle wasn't in the last list or
     /// is gone. Throws ArgumentException for an unknown op.
-    public unsafe bool Apply(long hwnd, string op, IReadOnlyList<WinItem> lastList)
+    public unsafe bool Apply(long hwnd, string op, int? tab, IReadOnlyList<WinItem> lastList)
     {
         var h = new HWND((void*)(nint)hwnd);
-        if (!WindowOp.ShouldApply(hwnd, lastList, PInvoke.IsWindow(h))) return false;
+        if (!WindowOp.ShouldApply(hwnd, tab, lastList, PInvoke.IsWindow(h))) return false;
+        if (tab is { } index)
+        {
+            if (tabs is null) return false;
+            if (op == "close") return tabs.Close(hwnd, index); // the tab, not the terminal
+            if (op is "toggle" or "front")
+            {
+                // Tapping the tab that is showing in front hides the window, like any tile.
+                var showing = tabs.Of(hwnd).ElementAtOrDefault(index)?.Selected ?? false;
+                if (!showing)
+                {
+                    if (!tabs.Select(hwnd, index)) return false;
+                    op = "front";
+                }
+            }
+        }
 
         var minimised = PInvoke.IsIconic(h);
         var decided = WindowOp.Decide(op, PInvoke.GetForegroundWindow() == h, minimised);

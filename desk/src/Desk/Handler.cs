@@ -64,7 +64,7 @@ public sealed class Handler(WindowEnumerator windows, WindowCommands windowComma
 
             case WindowCmd w:
                 bool applied;
-                try { applied = windowCommands.Apply(w.Hwnd, w.Op, LastWindows); }
+                try { applied = windowCommands.Apply(w.Hwnd, w.Op, w.Tab, LastWindows); }
                 catch (ArgumentException) { await from.SendAsync(new Error("That window action isn't supported.")); break; }
                 // A stale handle: the phone's list is out of date, so send it a fresh one.
                 if (!applied) await from.SendAsync(new WindowsMsg(WindowOrder.Keep(LastWindows, windows.List())));
@@ -125,7 +125,7 @@ public sealed class Handler(WindowEnumerator windows, WindowCommands windowComma
                 // Guessing waits out splash screens (3 s), or just 1 s when there's nothing to wait for.
                 var guessAfter = exe is null && appId is null ? 4 : 12;
                 if (LaunchMatch.Pick(exe, appId, fresh, icons.AppIdOf, mayGuess: tick >= guessAfter) is not { } window) continue;
-                windowCommands.Apply(window.Hwnd, "maximise", list);
+                windowCommands.Apply(window.Hwnd, "maximise", null, list);
                 return;
             }
         }

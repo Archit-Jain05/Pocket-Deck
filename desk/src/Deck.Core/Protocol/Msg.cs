@@ -48,7 +48,7 @@ public abstract record Msg;
 public sealed record Hello(int V, string Device, string? Token = null) : Msg;
 public sealed record Pair(string Code, string Device) : Msg;
 public sealed record Launch(string Id) : Msg;
-public sealed record WindowCmd(long Hwnd, string Op) : Msg;          // toggle | front | minimise
+public sealed record WindowCmd(long Hwnd, string Op, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Tab = null) : Msg; // toggle | front | minimise | close | a snap; Tab: a terminal's tab
 public sealed record Keys(string Combo) : Msg;
 public sealed record Media(string Op) : Msg;                         // playpause | next | prev | stop
 public sealed record VolumeCmd(string Op, double? Level = null) : Msg; // up | down | mute | set; Level 0..1
@@ -70,5 +70,5 @@ public sealed record Stats(double Cpu, double? Gpu, double? CpuTemp, double? Gpu
 public sealed record Error(string Message) : Msg;
 public sealed record MediaState(string State, string Title, string Artist, string App, double Position, double Duration, bool CanSeek, string? Art = null) : Msg; // playing | paused | stopped
 
-public sealed record WinItem(long Hwnd, string Title, string Exe, string Icon, bool Active, bool Minimised);
+public sealed record WinItem(long Hwnd, string Title, string Exe, string Icon, bool Active, bool Minimised, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Tab = null); // Tab: which of a terminal's tabs, else null
 public sealed record AppItem(string Id, string Name, string Icon);

@@ -33,8 +33,8 @@ public class WindowOpTests
     static readonly WinItem Seven = new(7, "Chrome", "chrome.exe", "k", false, false);
 
     [Fact] public void WindowCommands_ignores_a_handle_that_is_not_in_the_last_list() {
-        Assert.False(WindowOp.ShouldApply(42, [Seven], isWindow: true));
-        Assert.False(WindowOp.ShouldApply(7, [Seven], isWindow: false));
-        Assert.True(WindowOp.ShouldApply(7, [Seven], isWindow: true));
+        Assert.False(WindowOp.ShouldApply(42, null, [Seven], isWindow: true));
+        Assert.False(WindowOp.ShouldApply(7, null, [Seven], isWindow: false));
+        Assert.True(WindowOp.ShouldApply(7, null, [Seven], isWindow: true));
     }
 }

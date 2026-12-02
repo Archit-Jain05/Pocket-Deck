@@ -24,7 +24,8 @@ static class Program
         using var mouse = new Mouse();
         using var media = new MediaWatch();
         var system = new SystemScreen(new WindowsControls());
-        var handler = new Handler(new WindowEnumerator(icons), new WindowCommands(), icons, new StartMenuScanner(), volume, mouse, system) { NowPlaying = media };
+        var terminalTabs = new WindowsTerminalTabs();
+        var handler = new Handler(new WindowEnumerator(icons, terminalTabs), new WindowCommands(terminalTabs), icons, new StartMenuScanner(), volume, mouse, system) { NowPlaying = media };
         var hub = new Hub(pairing, handler, Environment.MachineName);
         if (volume is not null) volume.Changed += (level, muted) => _ = hub.BroadcastAsync(new VolumeState(level, muted));
         // A new cover goes out just before the state that names it, so no phone has to ask.

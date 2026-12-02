@@ -8,7 +8,7 @@ using Windows.Win32.UI.WindowsAndMessaging;
 namespace Deck.Windows;
 
 /// The windows the taskbar would show, top of the Z order first.
-public sealed class WindowEnumerator(IconCache icons)
+public sealed class WindowEnumerator(IconCache icons, WindowsTerminalTabs? tabs = null)
 {
     Dictionary<uint, string> _exeByPid = [];
 
@@ -23,7 +23,8 @@ public sealed class WindowEnumerator(IconCache icons)
         {
             if (!TaskbarFilter.IsTaskbarWindow(Facts(h))) continue;
             var path = ExePath(h, seen);
-            items.Add(new WinItem(Handle(h), Title(h), Path.GetFileName(path), icons.KeyForWindow(Handle(h), path), h == fg, PInvoke.IsIconic(h)));
+            var item = new WinItem(Handle(h), Title(h), Path.GetFileName(path), icons.KeyForWindow(Handle(h), path), h == fg, PInvoke.IsIconic(h));
+            items.AddRange(tabs is not null && WindowsTerminalTabs.Applies(item) ? TerminalTabs.Expand(item, tabs.Of(item.Hwnd)) : [item]);
         }
         _exeByPid = seen;
         return items;

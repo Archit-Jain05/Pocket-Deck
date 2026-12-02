@@ -8,9 +8,10 @@ public static class WindowOrder
     /// (title, active, minimised) is the fresh one.
     public static IReadOnlyList<WinItem> Keep(IReadOnlyList<WinItem> shown, IReadOnlyList<WinItem> fresh)
     {
-        var byHandle = fresh.ToDictionary(w => w.Hwnd);
-        var kept = shown.Where(w => byHandle.ContainsKey(w.Hwnd)).Select(w => byHandle[w.Hwnd]);
-        var known = shown.Select(w => w.Hwnd).ToHashSet();
-        return [.. kept, .. fresh.Where(w => !known.Contains(w.Hwnd))];
+        // A terminal's tabs are tiles of one window: each is told apart by its place in it.
+        var byHandle = fresh.ToDictionary(w => (w.Hwnd, w.Tab));
+        var kept = shown.Where(w => byHandle.ContainsKey((w.Hwnd, w.Tab))).Select(w => byHandle[(w.Hwnd, w.Tab)]);
+        var known = shown.Select(w => (w.Hwnd, w.Tab)).ToHashSet();
+        return [.. kept, .. fresh.Where(w => !known.Contains((w.Hwnd, w.Tab)))];
     }
 }

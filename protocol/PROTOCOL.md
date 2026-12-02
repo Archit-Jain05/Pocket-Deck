@@ -15,7 +15,7 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 | `hello` | `v` int, `device` string, `token` string? | Start of every connection. No token before pairing. |
 | `pair` | `code` string (6 digits), `device` string | Pair with the code the laptop's tray shows. |
 | `launch` | `id` string | Start an app from the laptop's `apps` list. |
-| `window` | `hwnd` int, `op` `toggle` \| `front` \| `minimise` \| `close` | Act on a window from the last `windows` list. `close` asks it to close, like its title bar ×. |
+| `window` | `hwnd` int, `op` `toggle` \| `front` \| `minimise` \| `close`, `tab` int? | Act on a window from the last `windows` list. `close` asks it to close, like its title bar ×. For a terminal's tab (`tab` as listed), `front` and `toggle` pick that tab and bring the window forward, and `close` closes only that tab. |
 | `keys` | `combo` string | Press a combo, e.g. `ctrl+shift+m`. Modifiers `ctrl shift alt win`, then one key: `a`–`z`, `0`–`9`, `f1`–`f24`, `enter esc tab space backspace delete insert home end pgup pgdn up down left right printscreen`. |
 | `media` | `op` `playpause` \| `next` \| `prev` \| `stop` | Media keys. |
 | `volume` | `op` `up` \| `down` \| `mute` \| `set`, `level` 0..1? | Master volume. `level` only with `set`. |
@@ -58,7 +58,7 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 | `batteries` | `pulse` bool, `items` DeviceBattery[] | While `batteries` is on, when it changes. The laptop comes first. `pulse` false: no device batteries (Pulse isn't running). |
 | `todo` | `pulse` bool, `lists` TodoList[], `tasks` TodoTask[], `pending` int, `synced` int? | While `todo` is on, when it changes. `pending`: changes waiting for To Do on the laptop to close. `synced`: Unix seconds of the data. |
 
-**WinItem:** `hwnd` int, `title` string, `exe` string (file name), `icon` string (icon key), `active` bool, `minimised` bool.
+**WinItem:** `hwnd` int, `title` string, `exe` string (file name), `icon` string (icon key), `active` bool, `minimised` bool, `tab` int? (a Windows Terminal with several tabs is one item per tab, each with its own `tab`, 0 for the first; `title` is the tab's, and `active` is true for the tab showing while the terminal is in front).
 
 **AppItem:** `id` string, `name` string, `icon` string (icon key).
 
