@@ -26,7 +26,11 @@ public sealed class IconCache
     }
 
     /// A window's app ID (cached per window), or null.
-    public string? AppIdOf(long hwnd) => _appIds.GetOrAdd(hwnd, h => { try { return ShellIcons.AppId(h); } catch (Exception) { return null; } });
+    public string? AppIdOf(long hwnd) => _appIds.GetOrAdd(hwnd, h =>
+    {
+        try { return ShellIcons.AppId(h) ?? ShellIcons.PackagedAppId(WindowEnumerator.ProcessId(h)); }
+        catch (Exception) { return null; }
+    });
 
     /// A window's icon as the taskbar shows it: its app's icon when it has an
     /// app ID (Edge/Chrome apps like Pinterest, Store apps), else its exe's.

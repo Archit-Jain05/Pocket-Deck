@@ -66,6 +66,13 @@ public sealed class WindowEnumerator(IconCache icons)
         return seen[pid] = ProcessPath(pid);
     }
 
+    public static unsafe uint ProcessId(long hwnd)
+    {
+        uint pid = 0;
+        _ = PInvoke.GetWindowThreadProcessId(new HWND((nint)hwnd), &pid);
+        return pid;
+    }
+
     /// The full path of a process's exe, or "" if it can't be read.
     public static unsafe string ProcessPath(uint pid)
     {

@@ -1,3 +1,5 @@
+using Windows.Win32;
+using Windows.Win32.System.Threading;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 
@@ -24,6 +26,25 @@ static class ShellIcons
         finally
         {
             Marshal.ReleaseComObject(store);
+        }
+    }
+
+    /// The app ID of a Store app's process, taken from its package: such apps
+    /// (WhatsApp, for one) often don't put one on their windows. Null for plain programs.
+    public static unsafe string? PackagedAppId(uint pid)
+    {
+        var process = PInvoke.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (process.IsNull) return null;
+        try
+        {
+            var buf = new char[256]; // an app ID is at most 130
+            uint size = (uint)buf.Length;
+            fixed (char* p = buf)
+                return PInvoke.GetApplicationUserModelId(process, &size, p) == 0 && size > 1 ? new string(p, 0, (int)size - 1) : null;
+        }
+        finally
+        {
+            PInvoke.CloseHandle(process);
         }
     }
 
