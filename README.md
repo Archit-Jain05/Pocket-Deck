@@ -25,7 +25,7 @@ From an **elevated** PowerShell (Run as administrator):
 powershell -ExecutionPolicy Bypass -File desk\install.ps1
 ```
 
-This publishes Desk to `%LocalAppData%\PocketDeck\Desk.exe`. It also registers a log-on task that starts Desk with highest privileges, so there's no prompt, and it runs on battery too. Desk appears in the tray, and sign-outs and restarts bring it back.
+This publishes Desk to `%LocalAppData%\PocketDeck\Desk.exe`. It also registers a log-on task that starts Desk with highest privileges, so there's no prompt, and it runs on battery too. It adds a **PocketDeck** shortcut to the Start menu and the desktop (it starts Desk elevated without a prompt; pressing it while Desk is running does nothing). Desk appears in the tray, and sign-outs and restarts bring it back.
 
 Desk runs elevated for the CPU temperature driver and PresentMon, and so it can switch to and type into apps that themselves run as admin. Apps you launch from the phone still start **unelevated**, through `explorer.exe`.
 
@@ -36,7 +36,7 @@ Optional extras, explained in [`desk/tools/README.md`](desk/tools/README.md):
 
 Without either, the stats page shows a dash for those figures.
 
-**Uninstall:** run `schtasks /Delete /TN PocketDeck /F`, quit Desk from the tray, then delete `%LocalAppData%\PocketDeck` and `%AppData%\PocketDeck`.
+**Uninstall:** run `schtasks /Delete /TN PocketDeck /F`, quit Desk from the tray, then delete `%LocalAppData%\PocketDeck`, `%AppData%\PocketDeck` and the two `PocketDeck.lnk` shortcuts.
 
 ## Install the app
 

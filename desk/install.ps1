@@ -1,7 +1,7 @@
 # Publishes Desk to %LocalAppData%\PocketDeck and starts it at every log-on,
 # elevated, with no prompt. Run from an elevated PowerShell:
 #   powershell -ExecutionPolicy Bypass -File desk\install.ps1
-# Uninstall: schtasks /Delete /TN PocketDeck /F, then delete %LocalAppData%\PocketDeck.
+# Uninstall: schtasks /Delete /TN PocketDeck /F, delete %LocalAppData%\PocketDeck and the two PocketDeck.lnk shortcuts.
 $ErrorActionPreference = 'Stop'
 
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
@@ -27,5 +27,22 @@ $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoi
 Register-ScheduledTask -TaskName PocketDeck -Action $action -Trigger $trigger -Principal $principal `
     -Settings $settings -Force | Out-Null
 
+# A shortcut in the Start menu and on the desktop. It runs the log-on task, which
+# starts Desk elevated without a prompt (a shortcut to Desk.exe would start it
+# unelevated, and a second copy if it is already running).
+$shell = New-Object -ComObject WScript.Shell
+$places = @(
+    (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'),
+    [Environment]::GetFolderPath('Desktop'))
+foreach ($place in $places) {
+    $link = $shell.CreateShortcut((Join-Path $place 'PocketDeck.lnk'))
+    $link.TargetPath = Join-Path $env:SystemRoot 'System32\schtasks.exe'
+    $link.Arguments = '/Run /TN PocketDeck'
+    $link.WindowStyle = 7 # minimised: no console flash
+    $link.IconLocation = "$exe,0"
+    $link.Description = 'Start PocketDeck (the phone deck for this laptop)'
+    $link.Save()
+}
+
 Start-ScheduledTask -TaskName PocketDeck
-Write-Host "Installed to $exe and started. It starts by itself at every log-on."
+Write-Host "Installed to $exe and started. It starts by itself at every log-on, and there is a PocketDeck shortcut in the Start menu and on the desktop."
