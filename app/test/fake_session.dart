@@ -37,5 +37,5 @@ void useLandscapePhone(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
-WinItem win(int hwnd, String title, {bool active = false, bool minimised = false}) =>
-    WinItem(hwnd: hwnd, title: title, exe: 'x.exe', icon: 'k$hwnd', active: active, minimised: minimised);
+WinItem win(int hwnd, String title, {bool active = false, bool minimised = false, int? tab}) =>
+    WinItem(hwnd: hwnd, title: title, exe: 'x.exe', icon: 'k$hwnd', active: active, minimised: minimised, tab: tab);

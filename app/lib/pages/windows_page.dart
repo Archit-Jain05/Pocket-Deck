@@ -24,8 +24,8 @@ class _WindowsPageState extends State<WindowsPage> {
 
   Session get session => widget.session;
 
-  void _toggle(WinItem w) => session.send(WindowCmd(hwnd: w.hwnd, op: 'toggle'));
-  void _close(WinItem w) => session.send(WindowCmd(hwnd: w.hwnd, op: 'close'));
+  void _toggle(WinItem w) => session.send(WindowCmd(hwnd: w.hwnd, op: 'toggle', tab: w.tab));
+  void _close(WinItem w) => session.send(WindowCmd(hwnd: w.hwnd, op: 'close', tab: w.tab));
 
   void _drop() => setState(() => _dragging = null);
 
@@ -39,7 +39,7 @@ class _WindowsPageState extends State<WindowsPage> {
       onClose: () => _close(w),
     );
     return LongPressDraggable<WinItem>(
-      key: ValueKey(w.hwnd),
+      key: ValueKey((w.hwnd, w.tab)),
       data: w,
       onDragStarted: () {
         buzz();

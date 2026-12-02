@@ -1,6 +1,6 @@
 # PocketDeck
 
-A stream deck of your own: an Android app (phone or tablet) that controls a Windows 11 laptop over a USB cable or Bluetooth. You get pages of pinned apps, the laptop's open windows, game stats that come up by themselves when a game starts, and pages of media, volume and shortcut buttons.
+A stream deck of your own: an Android app (phone or tablet) that controls a Windows 11 laptop over a USB cable or Bluetooth. You get pages of pinned apps, the laptop's open windows (a terminal's tabs each get a tile of their own), game stats that come up by themselves when a game starts, and pages of media, volume and shortcut buttons.
 
 - `app/`: the Flutter Android app.
 - `desk/`: **Desk**, the C# tray program on the laptop.

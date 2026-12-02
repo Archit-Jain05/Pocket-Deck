@@ -87,4 +87,29 @@ void main() {
     expect(find.text('Chrome'), findsNothing);
     expect(find.text('Spotify'), findsOneWidget);
   });
+
+  testWidgets('each tab of a terminal is its own tile; a tap picks that tab', (tester) async {
+    session.windows.value = [
+      win(5, 'Gold', tab: 0, active: true),
+      win(5, 'Laptop scripts', tab: 1),
+      win(5, 'PocketDeck', tab: 2),
+      win(1, 'Chrome'),
+    ];
+    await tester.pumpWidget(host(WindowsPage(session: session)));
+    for (final name in ['Gold', 'Laptop scripts', 'PocketDeck', 'Chrome']) {
+      expect(find.text(name), findsOneWidget);
+    }
+    await tester.tap(find.text('Laptop scripts'));
+    await tester.tap(find.text('Chrome'));
+    final sent = session.sent.cast<WindowCmd>();
+    expect([(sent[0].hwnd, sent[0].tab, sent[0].op), (sent[1].hwnd, sent[1].tab, sent[1].op)], [(5, 1, 'toggle'), (1, null, 'toggle')]);
+  });
+
+  testWidgets('the x on a tab closes that tab, not the terminal', (tester) async {
+    session.windows.value = [win(5, 'Gold', tab: 0), win(5, 'PocketDeck', tab: 1)];
+    await tester.pumpWidget(host(WindowsPage(session: session)));
+    await tester.tap(find.byTooltip('Close PocketDeck'));
+    final cmd = session.sent.single as WindowCmd;
+    expect((cmd.hwnd, cmd.tab, cmd.op), (5, 1, 'close'));
+  });
 }

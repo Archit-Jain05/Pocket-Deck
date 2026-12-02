@@ -30,7 +30,7 @@ sealed class Msg {
         'hello' => Hello(v: j['v'] as int, device: j['device'] as String, token: j['token'] as String?),
         'pair' => Pair(code: j['code'] as String, device: j['device'] as String),
         'launch' => Launch(j['id'] as String),
-        'window' => WindowCmd(hwnd: j['hwnd'] as int, op: j['op'] as String),
+        'window' => WindowCmd(hwnd: j['hwnd'] as int, op: j['op'] as String, tab: j['tab'] as int?),
         'keys' => Keys(j['combo'] as String),
         'media' => Media(j['op'] as String),
         'volume' => VolumeCmd(op: j['op'] as String, level: _dn(j['level'])),
@@ -108,13 +108,14 @@ class Launch extends Msg {
 
 /// [op] is toggle, front, minimise or close.
 class WindowCmd extends Msg {
-  const WindowCmd({required this.hwnd, required this.op});
+  const WindowCmd({required this.hwnd, required this.op, this.tab});
   final int hwnd;
   final String op;
+  final int? tab; // one of a terminal's tabs
   @override
   String get t => 'window';
   @override
-  Map<String, Object?> get fields => {'hwnd': hwnd, 'op': op};
+  Map<String, Object?> get fields => {'hwnd': hwnd, 'op': op, 'tab': ?tab};
 }
 
 class Keys extends Msg {
@@ -366,10 +367,14 @@ class WinItem {
     required this.icon,
     required this.active,
     required this.minimised,
+    this.tab,
   });
   final int hwnd;
   final String title, exe, icon;
   final bool active, minimised;
+
+  /// Which of a terminal's tabs this is; null for a window as a whole.
+  final int? tab;
 
   factory WinItem.fromJson(Map<String, Object?> j) => WinItem(
         hwnd: j['hwnd'] as int,
@@ -378,10 +383,11 @@ class WinItem {
         icon: j['icon'] as String,
         active: j['active'] as bool,
         minimised: j['minimised'] as bool,
+        tab: j['tab'] as int?,
       );
 
   Map<String, Object?> toJson() =>
-      {'hwnd': hwnd, 'title': title, 'exe': exe, 'icon': icon, 'active': active, 'minimised': minimised};
+      {'hwnd': hwnd, 'title': title, 'exe': exe, 'icon': icon, 'active': active, 'minimised': minimised, 'tab': ?tab};
 }
 
 class AppItem {
