@@ -372,7 +372,7 @@ class _SpotifyMark extends CustomPainter {
   bool shouldRepaint(_SpotifyMark old) => false;
 }
 
-/// The platter's machined rim and its strobe dots. They turn with the record.
+/// The platter's plain metal rim. It turns with the record.
 class _Strobe extends CustomPainter {
   _Strobe(this.angle, Listenable repaint) : super(repaint: repaint);
   final double Function() angle;
@@ -386,7 +386,7 @@ class _Strobe extends CustomPainter {
     canvas.translate(c.dx, c.dy);
     canvas.rotate(angle() * math.pi / 180);
     canvas.translate(-c.dx, -c.dy);
-    // the machined metal, its bevel and the groove: all turn, so the light on it moves
+    // the metal, its bevel and the groove: all turn, so the light on it moves
     canvas.save();
     canvas.translate(c.dx, c.dy);
     canvas.scale(unit);
@@ -407,14 +407,6 @@ class _Strobe extends CustomPainter {
     canvas.drawCircle(centre, Turntable.ring + 0.8, _fill(const Color(0xFF0B0B0D)));
     canvas.drawCircle(centre, Turntable.ring, _line(const Color(0x1AFFFFFF), 1.2));
     canvas.restore();
-    final light = _fill(const Color(0xFFD9DCE3)), dim = _fill(const Color(0xFF6A6D75));
-    for (final (radius, dot, count) in const [(Turntable.rim - 2.6, 1.05, 168), (Turntable.rim - 5.8, 1.35, 120)]) {
-      for (var i = 0; i < count; i++) {
-        final a = i * 2 * math.pi / count;
-        // every tenth dot is brighter, so the turning can be seen
-        canvas.drawCircle(c + Offset(math.cos(a), math.sin(a)) * radius * unit, dot * unit, i % 10 == 0 ? light : dim);
-      }
-    }
     canvas.restore();
   }
 

@@ -76,12 +76,11 @@ void main() {
 
   testWidgets('shows every metric', (tester) async {
     await show(tester);
-    for (final text in ['143', '7.0 ms', '37%', '71°', '92%', '68°', '50%', '10.0', '84%']) {
+    for (final text in ['37%', '71°', '92%', '68°', '84%', '3.8 GHz', '12.9 / 25.8 GB', '365 / 448 GB', '10.0 Mb/s', '0.7 Mb/s', '2300 rpm', '143 · 7.0 ms']) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
-    for (final text in ['2.3 / 6.4 GB · 45 / 95 W', '12.9 / 25.8 GB · C: 365 / 448 GB', 'Down · Up 0.7 Mb/s', 'Charging', 'CPU fan 2300 rpm']) {
-      expect(find.textContaining(text), findsOneWidget, reason: text);
-    }
+    expect(find.textContaining('2.3 / 6.4 GB · 45 / 95 W'), findsOneWidget);
+    expect(find.textContaining('Charging'), findsOneWidget);
   });
 
   testWidgets('missing figures show a dash, not 0', (tester) async {
