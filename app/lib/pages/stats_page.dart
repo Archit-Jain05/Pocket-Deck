@@ -10,7 +10,7 @@ import 'tile.dart';
 
 /// The laptop at a glance, as one open panel with no cards: the processor and
 /// the graphics card on the left, each with its figure, temperature and the
-/// last minute drawn large; on the right a column of smaller readings (memory,
+/// last minute drawn large; on the right a column of smaller readings (graphics card,
 /// disks, network, battery, fans, frame rate) divided from them by one hairline.
 /// What it can't read shows a dash.
 class StatsPage extends StatelessWidget {
@@ -26,7 +26,7 @@ class StatsPage extends StatelessWidget {
           final sys = session.system.value ?? const SystemStats();
           final game = session.game.value;
           final history = session.statsHistory;
-          final main = [_cpu(s, sys, history), _gpu(s, sys, history)];
+          final main = [_cpu(s, sys, history), _memory(s, history)];
           final side = _Side(s, sys, game?.state == 'started' ? game!.name : null);
           return Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
@@ -66,25 +66,20 @@ class StatsPage extends StatelessWidget {
         color: C.accent,
       );
 
-  Widget _gpu(Stats s, SystemStats sys, List<Stats> history) {
-    final power = sys.gpuPower == null ? null : '${sys.gpuPower!.round()}${sys.gpuPowerLimit == null ? '' : ' / ${sys.gpuPowerLimit!.round()}'} W';
-    return _Band(
-      'GPU',
-      percent(s.gpu),
-      temp: s.gpuTemp,
-      asleep: sys.gpuAsleep,
-      detail: [gigabytes(sys.gpuMemUsed, sys.gpuMemTotal), ?power].where((e) => e != dash).join(' · '),
-      values: [for (final h in history) h.gpu],
-      color: C.violet,
-    );
-  }
+  Widget _memory(Stats s, List<Stats> history) => _Band(
+        'RAM',
+        percent(s.ramTotal == 0 ? null : s.ramUsed / s.ramTotal * 100),
+        temp: null,
+        detail: gigabytes(s.ramUsed, s.ramTotal),
+        values: [for (final h in history) h.ramTotal == 0 ? null : h.ramUsed / h.ramTotal * 100],
+        color: C.violet,
+      );
 }
 
 /// A big reading with its last minute beside it.
 class _Band extends StatelessWidget {
-  const _Band(this.label, this.value, {required this.temp, required this.detail, required this.values, required this.color, this.asleep = false});
+  const _Band(this.label, this.value, {required this.temp, required this.detail, required this.values, required this.color});
   final String label, value, detail;
-  final bool asleep;
   final double? temp;
   final List<double?> values;
   final Color color;
@@ -97,7 +92,7 @@ class _Band extends StatelessWidget {
         width: 150,
         child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label, style: tag(t)),
-          FittedBox(fit: BoxFit.scaleDown, child: Text(value == dash ? (asleep ? 'Asleep' : dash) : value, style: mono(t.displayMedium!).copyWith(fontSize: value == dash && asleep ? 30 : 52, height: 1.1))),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: mono(t.displayMedium!).copyWith(fontSize: 52, height: 1.1))),
           if (temp != null) Temp(temp),
           if (detail.isNotEmpty) FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(detail, style: t.bodySmall!.copyWith(color: C.muted, fontFeatures: tnum))),
         ]),
@@ -126,7 +121,6 @@ class _Side extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ram = s.ramTotal == 0 ? null : s.ramUsed / s.ramTotal;
     final b = sys.battery, minutes = b?.minutes, watts = b?.watts;
     final state = b == null ? dash : (b.charging ? 'Charging' : (b.plugged ? 'Plugged in' : 'On battery'));
     final left = minutes == null ? '' : ' · ${minutes < 60 ? '$minutes min' : '${minutes ~/ 60} h ${minutes % 60} min'}';
@@ -140,7 +134,7 @@ class _Side extends StatelessWidget {
           child: SizedBox(
             width: box.maxWidth,
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: [
-              _Meter('Memory', gigabytes(s.ramUsed, s.ramTotal), ram),
+              _Pair('GPU', sys.gpuAsleep ? 'Asleep' : [percent(s.gpu), if (s.gpuTemp != null) '${s.gpuTemp!.round()}°', if (sys.gpuPower != null) '${sys.gpuPower!.round()} W'].join(' · ')),
               if (sys.disks.isEmpty) const _Pair('Disk', dash),
               for (final d in sys.disks) _Meter(d.name, '${(d.used / 1e9).round()} / ${(d.total / 1e9).round()} GB', d.total == 0 ? null : d.used / d.total),
               _Pair('Down', '${megabits(s.down)} Mb/s'),

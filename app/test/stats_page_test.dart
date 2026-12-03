@@ -76,10 +76,9 @@ void main() {
 
   testWidgets('shows every metric', (tester) async {
     await show(tester);
-    for (final text in ['37%', '71°', '92%', '68°', '84%', '3.8 GHz', '12.9 / 25.8 GB', '365 / 448 GB', '10.0 Mb/s', '0.7 Mb/s', '2300 rpm', '143 · 7.0 ms']) {
+    for (final text in ['37%', '71°', '50%', '84%', '3.8 GHz', '12.9 / 25.8 GB', '365 / 448 GB', '10.0 Mb/s', '0.7 Mb/s', '2300 rpm', '143 · 7.0 ms', '92% · 68° · 45 W']) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
-    expect(find.textContaining('2.3 / 6.4 GB · 45 / 95 W'), findsOneWidget);
     expect(find.textContaining('Charging'), findsOneWidget);
   });
 
@@ -103,10 +102,12 @@ void main() {
   });
 
   testWidgets('temperatures colour amber at 80 and red at 90', (tester) async {
-    await show(tester, s: stats(cpuTemp: 80, gpuTemp: 90));
+    await show(tester, s: stats(cpuTemp: 80));
     expect(colorOf(tester, '80°'), C.watch);
+    session.stats.value = stats(cpuTemp: 90);
+    await tester.pump();
     expect(colorOf(tester, '90°'), C.error);
-    session.stats.value = stats(cpuTemp: 79, gpuTemp: 50);
+    session.stats.value = stats(cpuTemp: 79);
     await tester.pump();
     expect(colorOf(tester, '79°'), isNot(anyOf(C.watch, C.error)));
   });
@@ -132,7 +133,7 @@ void main() {
     await show(tester, sys: null);
     session.system.value = system;
     await tester.pump();
-    expect(find.textContaining('2.3 / 6.4 GB'), findsOneWidget);
+    expect(find.textContaining('45 W'), findsOneWidget);
   });
 
   testWidgets('before any stats it says so', (tester) async {
