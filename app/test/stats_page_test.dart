@@ -76,15 +76,11 @@ void main() {
 
   testWidgets('shows every metric', (tester) async {
     await show(tester);
-    for (final text in [
-      '143', '7.0 ms', // FPS and frame time
-      '37%', '71°', // CPU
-      '92%', '68°', '2.3 / 6.4 GB', '45 / 95 W', // GPU
-      '50%', '12.9 / 25.8 GB', 'C:', '365 / 448 GB', // memory and disk
-      '10.0', '0.7', 'Down', 'Up', // network, Mb/s
-      '84%', 'Charging', 'CPU fan', '2300 rpm', // the laptop
-    ]) {
+    for (final text in ['143', '7.0 ms', '37%', '71°', '92%', '68°', '50%', '10.0', '84%']) {
       expect(find.text(text), findsOneWidget, reason: text);
+    }
+    for (final text in ['2.3 / 6.4 GB · 45 / 95 W', '12.9 / 25.8 GB · C: 365 / 448 GB', 'Down · Up 0.7 Mb/s', 'Charging', 'CPU fan 2300 rpm']) {
+      expect(find.textContaining(text), findsOneWidget, reason: text);
     }
   });
 
@@ -97,13 +93,13 @@ void main() {
 
   testWidgets('a sleeping GPU says so', (tester) async {
     await show(tester, sys: const SystemStats(gpuAsleep: true), s: stats(gpu: null, gpuTemp: null));
-    expect(find.text('Asleep'), findsOneWidget);
+    expect(find.textContaining('Asleep'), findsOneWidget);
   });
 
   testWidgets('on battery it says what is left', (tester) async {
     await show(tester, sys: const SystemStats(battery: BatteryItem(percent: 55, charging: false, plugged: false, watts: -18, minutes: 45)));
     for (final text in ['On battery', '-18.0 W · 45 min']) {
-      expect(find.text(text), findsOneWidget, reason: text);
+      expect(find.textContaining(text), findsOneWidget, reason: text);
     }
   });
 
@@ -114,13 +110,6 @@ void main() {
     session.stats.value = stats(cpuTemp: 79, gpuTemp: 50);
     await tester.pump();
     expect(colorOf(tester, '79°'), isNot(anyOf(C.watch, C.error)));
-  });
-
-  testWidgets('numbers are in the normal font, never the dotted one', (tester) async {
-    await show(tester);
-    for (final text in tester.widgetList<Text>(find.byType(Text))) {
-      expect(text.style?.fontFamily, isNot('Doto'), reason: text.data);
-    }
   });
 
   testWidgets("the game's name shows while one is on", (tester) async {
@@ -137,7 +126,7 @@ void main() {
     await show(tester, sys: null);
     session.system.value = system;
     await tester.pump();
-    expect(find.text('2.3 / 6.4 GB'), findsOneWidget);
+    expect(find.textContaining('2.3 / 6.4 GB'), findsOneWidget);
   });
 
   testWidgets('before any stats it says so', (tester) async {
@@ -152,7 +141,7 @@ void main() {
     ('tablet', const Size(1280, 800)),
   ]) {
     for (final (load, sys) in [('empty', null), ('typical', system), ('crowded', crowded)]) {
-      testWidgets('the deck fits every panel on a $name screen, $load, without scrolling', (tester) async {
+      testWidgets('the deck fits every row on a $name screen, $load, without scrolling', (tester) async {
         tester.view.physicalSize = size * tester.view.devicePixelRatio;
         addTearDown(tester.view.reset);
         session.stats.value = stats();
@@ -161,10 +150,11 @@ void main() {
         await tester.pumpWidget(host(DeckView(session: session, layout: Layout([DeckPage(id: 's', kind: PageKind.stats, title: 'Game stats')]))));
         expect(tester.takeException(), isNull);
         expect(find.descendant(of: find.byType(StatsPage), matching: find.byType(Scrollable)), findsNothing);
-        final panels = find.descendant(of: find.byType(StatsPage), matching: find.byType(Glass));
-        expect(panels, findsNWidgets(6));
-        for (var i = 0; i < 6; i++) {
-          final r = tester.getRect(panels.at(i));
+        final texts = find.descendant(of: find.byType(StatsPage), matching: find.byType(Text));
+        expect(texts, findsWidgets);
+        for (var i = 0; i < tester.widgetList(texts).length; i++) {
+          final r = tester.getRect(texts.at(i));
+          expect(r.left, greaterThanOrEqualTo(-0.01));
           expect(r.right, lessThanOrEqualTo(size.width + 0.01));
           expect(r.bottom, lessThanOrEqualTo(size.height + 0.01));
         }
