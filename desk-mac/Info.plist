@@ -22,6 +22,8 @@
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>PocketDeck shows what Spotify, Music or YouTube in your browser is playing on your phone, and lets you seek.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>PocketDeck reaches your iPhone over Bluetooth when there's no cable and no shared Wi-Fi.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 </dict>

@@ -74,6 +74,13 @@ func tempFile() -> URL { FileManager.default.temporaryDirectory.appendingPathCom
         #expect((b.sent[0]["wifi"] as? Msg)?["host"] as? String == "Mac.local")
     }
 
+    @Test func welcomeNamesTheMacsBluetoothServiceWhenItAdvertisesOne() {
+        hub.bluetooth = { ["id": "6F1A8F2E-0000-4000-8000-000000000001"] }
+        let a = FakeConn("a")
+        hub.onLine(a, #"{"t":"pair","code":"\#(pairing.open())","device":"iPhone"}"#)
+        #expect((a.sent[0]["bluetooth"] as? Msg)?["id"] as? String == "6F1A8F2E-0000-4000-8000-000000000001")
+    }
+
     @Test func theRightCodePairsAndTheTokenWorksNextTime() {
         let a = FakeConn("a")
         hub.onLine(a, #"{"t":"pair","code":"\#(pairing.open())","device":"iPhone"}"#)
@@ -396,5 +403,86 @@ extension PairingStore {
     @Test func theMessageIsTheProtocols() {
         let m = GameEvent(state: "started", name: "Hades", pid: 9).json
         #expect(m["t"] as? String == "game" && m["name"] as? String == "Hades" && m["pid"] as? Int == 9)
+    }
+}
+
+/// Bluetooth hands Desk a pair of byte streams; bound streams stand in for the radio.
+@Suite struct StreamConnectionTests {
+    final class Phone {
+        let out: OutputStream, inbox: InputStream
+        var heard = Data()
+        init(out: OutputStream, inbox: InputStream) {
+            self.out = out
+            self.inbox = inbox
+            out.open()
+            // On a run loop, as a real reader is: a bound pair only tells the writer
+            // there's room again when its reading end is scheduled.
+            inbox.schedule(in: .current, forMode: .default)
+            inbox.open()
+        }
+        func say(_ line: String) {
+            let bytes = Array((line + "\n").utf8)
+            #expect(out.write(bytes, maxLength: bytes.count) == bytes.count)
+        }
+        /// Spins the run loop until `count` lines have come, or two seconds pass.
+        func hear(_ count: Int = 1) -> [Msg] {
+            let end = Date().addingTimeInterval(2)
+            var buffer = [UInt8](repeating: 0, count: 4096)
+            while heard.filter({ $0 == 0x0A }).count < count, Date() < end {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+                while inbox.hasBytesAvailable {
+                    let n = inbox.read(&buffer, maxLength: buffer.count)
+                    if n <= 0 { break }
+                    heard.append(contentsOf: buffer[0..<n])
+                }
+            }
+            let lines = heard.split(separator: 0x0A).map { String(decoding: $0, as: UTF8.self) }
+            heard = Data()
+            return lines.compactMap(Protocol.parse)
+        }
+    }
+
+    /// A Mac end and a phone end joined by two bound stream pairs.
+    func link(_ hub: Hub) -> (StreamConnection, Phone) {
+        var macIn: InputStream?, phoneOut: OutputStream?, phoneIn: InputStream?, macOut: OutputStream?
+        Stream.getBoundStreams(withBufferSize: 4096, inputStream: &macIn, outputStream: &phoneOut)
+        Stream.getBoundStreams(withBufferSize: 4096, inputStream: &phoneIn, outputStream: &macOut)
+        let c = StreamConnection(id: "bt-1", input: macIn!, output: macOut!, hub: hub, runLoop: .current)
+        c.start()
+        return (c, Phone(out: phoneOut!, inbox: phoneIn!))
+    }
+
+    @Test func aPairedPhoneIsHeardAndAnsweredInFullButCantPairOverIt() {
+        let pairing = PairingStore(path: tempFile())
+        let hub = Hub(pairing: pairing, laptop: "Mac")
+        let (c, phone) = link(hub)
+        phone.say(#"{"t":"pair","code":"\#(pairing.open())","device":"iPhone"}"#)
+        #expect(phone.hear().map { $0["t"] as? String } == ["denied"])
+
+        let cable = FakeConn("cable")
+        hub.onLine(cable, #"{"t":"pair","code":"\#(pairing.open())","device":"iPhone"}"#)
+        phone.say(#"{"t":"hello","v":1,"device":"iPhone","token":"\#(cable.sent[0]["token"] as! String)"}"#)
+        #expect(phone.hear().first?["t"] as? String == "welcome")
+        #expect(hub.connected(where: { $0.id.hasPrefix("bt-") }) == 1)
+
+        // Far more than the stream holds at once: it goes out as room is made.
+        let art = String(repeating: "a", count: 50_000)
+        c.send(["t": "art", "data": art])
+        #expect(phone.hear().first?["data"] as? String == art)
+    }
+
+    @Test func thePhoneGoingAwayClosesIt() {
+        let hub = Hub(pairing: PairingStore(path: tempFile()), laptop: "Mac")
+        let (c, phone) = link(hub)
+        var finished = false
+        c.onFinished = { finished = true }
+        phone.say(#"{"t":"hello","v":1,"device":"iPhone","token":"nope"}"#)
+        #expect(phone.hear().first?["reason"] as? String == "token")
+        #expect(hub.isOpen(c))
+        phone.out.close()
+        let end = Date().addingTimeInterval(2)
+        while !finished, Date() < end { RunLoop.current.run(until: Date().addingTimeInterval(0.01)) }
+        #expect(finished)
+        #expect(!hub.isOpen(c))
     }
 }

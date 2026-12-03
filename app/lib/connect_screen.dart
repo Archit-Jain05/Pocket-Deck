@@ -32,11 +32,11 @@ class ConnectScreen extends StatelessWidget {
                         detail: laptop == null ? 'Your pages are kept.' : 'Looking for $laptop. Your pages are kept.',
                       ),
                     ),
-                  // iPhones have no Bluetooth link: only the cable (and later Wi-Fi).
+                  // An iPhone finds the Mac on Wi-Fi and Bluetooth by itself, once the cable has introduced them.
                   _ when Platform.isIOS => const _Message(
                       icon: LucideIcons.usb,
                       title: 'Plug the iPhone into the computer',
-                      detail: 'PocketDeck needs to be running there.',
+                      detail: 'PocketDeck needs to be running there. After the first time, Wi-Fi or Bluetooth reach it too.',
                     ),
                   _ => Column(mainAxisSize: MainAxisSize.min, children: [
                       ListenableBuilder(

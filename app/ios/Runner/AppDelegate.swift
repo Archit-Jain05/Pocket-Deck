@@ -5,6 +5,8 @@ import UIKit
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   /// A button press: one short, crisp tap, prepared ahead so it lands with the touch.
   private let click = UIImpactFeedbackGenerator(style: .rigid)
+  /// The Mac over Bluetooth (BtLink.swift), kept for the app's life.
+  private var bluetooth: BtLink?
 
   override func application(
     _ application: UIApplication,
@@ -15,6 +17,7 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    if let bt = engineBridge.pluginRegistry.registrar(forPlugin: "DeckBt") { bluetooth = BtLink(messenger: bt.messenger()) }
     guard let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "DeckBuzz") else { return }
     let buzz = FlutterMethodChannel(name: "deck/buzz", binaryMessenger: registrar.messenger())
     click.prepare()

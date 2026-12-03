@@ -6,7 +6,8 @@ import 'package:flutter/services.dart';
 import '../protocol/line_codec.dart';
 import 'link.dart';
 
-/// The platform side of Bluetooth (BtLink.kt), behind an interface so tests can fake it.
+/// The platform side of Bluetooth (BtLink.kt on Android, BtLink.swift on iOS),
+/// behind an interface so tests can fake it.
 abstract interface class BtChannel {
   /// Bytes from the laptop; done when the link drops. Listen before connecting.
   Stream<List<int>> incoming();
@@ -44,7 +45,10 @@ class PlatformBtChannel implements BtChannel {
   static Future<bool> ensurePermission() async => await _methods.invokeMethod<bool>('permission') ?? false;
 }
 
-/// RFCOMM to the laptop's "PocketDeck" service, on a device already paired in Android settings.
+/// To the laptop over Bluetooth: on Android, RFCOMM to its "PocketDeck" service
+/// on a device already paired in settings ([connect] takes its address); on an
+/// iPhone, an L2CAP channel to the Mac advertising the service it named in
+/// `welcome` ([connect] takes that service's ID).
 class BtLink implements Link {
   BtLink._(this._channel, this.lines, this._sub);
   final BtChannel _channel;

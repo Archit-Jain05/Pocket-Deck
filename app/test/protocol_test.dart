@@ -51,6 +51,14 @@ void main() {
     expect(jsonDecode(const Welcome(v: 1, laptop: 'LOQ', token: 't').encode()), isNot(contains('wifi')));
   });
 
+  test("a Mac's welcome names its Bluetooth service; one without leaves it out", () {
+    const line = '{"t":"welcome","v":1,"laptop":"MacBook Pro","token":"tok","bluetooth":{"id":"6F1A8F2E-0000-4000-8000-000000000001"}}';
+    expect((Msg.parse(line) as Welcome).bluetooth, '6F1A8F2E-0000-4000-8000-000000000001');
+    expect(jsonDecode(Msg.parse(line).encode()), jsonDecode(line));
+    expect((Msg.parse('{"t":"welcome","v":1,"laptop":"LOQ","token":"t"}') as Welcome).bluetooth, isNull);
+    expect(jsonDecode(const Welcome(v: 1, laptop: 'LOQ', token: 't').encode()), isNot(contains('bluetooth')));
+  });
+
   test('type may come after other fields', () {
     expect(Msg.parse('{"id":"a1","t":"launch"}'), isA<Launch>().having((m) => m.id, 'id', 'a1'));
   });
