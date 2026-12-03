@@ -486,3 +486,18 @@ extension PairingStore {
         #expect(!hub.isOpen(c))
     }
 }
+
+@Suite struct AppTapTests {
+    @Test func inFrontItIsPutAwayAndTheNextTapBringsItBack() {
+        #expect(AppTap.decide(inFront: true, showing: 2, putAway: 0) == .minimise)
+        #expect(AppTap.decide(inFront: false, showing: 0, putAway: 2) == .restore)
+        #expect(AppTap.decide(inFront: true, showing: 0, putAway: 2) == .restore) // macOS may keep it active with no windows up
+    }
+
+    @Test func behindAnotherAppOrWithNothingToBringBackItOpensAsBefore() {
+        #expect(AppTap.decide(inFront: false, showing: 1, putAway: 0) == .open)
+        #expect(AppTap.decide(inFront: false, showing: 1, putAway: 1) == .open) // shown again by hand: just come forward
+        #expect(AppTap.decide(inFront: true, showing: 0, putAway: 0) == .open) // minimised by hand: opening shows a window
+        #expect(AppTap.decide(inFront: false, showing: 0, putAway: 0) == .open)
+    }
+}

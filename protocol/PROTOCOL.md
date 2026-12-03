@@ -14,7 +14,7 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 |---|---|---|
 | `hello` | `v` int, `device` string, `token` string? | Start of every connection. No token before pairing. |
 | `pair` | `code` string (6 digits), `device` string | Pair with the code the laptop's tray shows. |
-| `launch` | `id` string | Start an app from the laptop's `apps` list. |
+| `launch` | `id` string | Start an app from the laptop's `apps` list. Mac Desk: if the app is already in front with windows showing, it minimises them instead, and the next `launch` brings those windows back (as `window` `toggle` does for one window). |
 | `window` | `hwnd` int, `op` `toggle` \| `front` \| `minimise` \| `close`, `tab` int? | Act on a window from the last `windows` list. `close` asks it to close, like its title bar ×. For a terminal's tab (`tab` as listed), `front` and `toggle` pick that tab and bring the window forward, and `close` closes only that tab. |
 | `keys` | `combo` string | Press a combo, e.g. `ctrl+shift+m`. Modifiers `ctrl shift alt win`, then one key: `a`–`z`, `0`–`9`, `f1`–`f24`, `enter esc tab space backspace delete insert home end pgup pgdn up down left right printscreen`. |
 | `media` | `op` `playpause` \| `next` \| `prev` \| `stop` | Media keys. |

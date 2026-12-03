@@ -79,6 +79,10 @@ final class Handler: CommandHandler {
 
         case "launch":
             guard let id = m["id"] as? String, let app = apps.find(id) else { return fail("That app isn't on the Mac's list any more.") }
+            // Already in front: a second tap minimises it, and a third brings it back.
+            let url = app.url.standardizedFileURL
+            if let running = NSWorkspace.shared.runningApplications.first(where: { $0.bundleURL?.standardizedFileURL == url }),
+               windows.tapApp(running) { return }
             apps.launch(app) { ok in if !ok { fail("Couldn't start \(app.name).") } }
 
         case "icon_get":

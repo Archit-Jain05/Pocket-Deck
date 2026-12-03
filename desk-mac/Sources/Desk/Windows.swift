@@ -67,6 +67,38 @@ final class WindowList {
         return true
     }
 
+    /// The windows each app's tile last minimised, to bring back on the next tap.
+    private var putAway: [pid_t: [AXUIElement]] = [:]
+
+    /// A tap on a running app's tile. True if it was handled here (its windows
+    /// minimised, or the ones the last tap minimised brought back); false to
+    /// open it as usual.
+    func tapApp(_ app: NSRunningApplication) -> Bool {
+        let pid = app.processIdentifier
+        let axApp = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(axApp, 0.25)
+        let minimised = { (w: AXUIElement) in (self.attribute(w, kAXMinimizedAttribute) as Bool?) ?? false }
+        let standard = ((attribute(axApp, kAXWindowsAttribute) as [AXUIElement]?) ?? []).filter {
+            (attribute($0, kAXSubroleAttribute) as String?) == (kAXStandardWindowSubrole as String)
+        }
+        let showing = standard.filter { !minimised($0) } // front to back
+        let away = (putAway[pid] ?? []).filter { w in minimised(w) && standard.contains { CFEqual($0, w) } }
+        switch AppTap.decide(inFront: app.isActive, showing: showing.count, putAway: away.count) {
+        case .minimise:
+            for w in showing { AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanTrue) }
+            putAway[pid] = showing
+            return true
+        case .restore:
+            for w in away.reversed() { AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanFalse) }
+            Self.front(away[0], app) // the one that was in front, on top again
+            putAway[pid] = nil
+            return true
+        case .open:
+            putAway[pid] = nil
+            return false
+        }
+    }
+
     /// Unminimised, raised, and its app brought to the front.
     static func front(_ w: AXUIElement, _ app: NSRunningApplication) {
         AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
