@@ -274,7 +274,17 @@ class DeckViewState extends State<DeckView> {
               final current = at < shown.length ? shown[at] : null;
               return Row(children: [
                 Expanded(child: _pageBar(shown, at)),
-                Text(current?.title ?? '', style: t.titleLarge, overflow: TextOverflow.ellipsis),
+                // The title gives way to the page icons while they are out, and fades back as they fold.
+                ValueListenableBuilder(
+                  valueListenable: session.store.pagesOpen,
+                  builder: (context, open, title) => AnimatedOpacity(
+                    opacity: open ? 0 : 1,
+                    duration: Duration(milliseconds: open ? 120 : 260),
+                    curve: Curves.easeOut,
+                    child: title,
+                  ),
+                  child: Text(current?.title ?? '', style: t.titleLarge, overflow: TextOverflow.ellipsis),
+                ),
                 Expanded(
                   child: Align(alignment: Alignment.centerRight, child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
                     if (current?.kind == PageKind.pinned)
