@@ -85,7 +85,7 @@ class StatsPage extends StatelessWidget {
   }
 }
 
-/// The frame rate: dot-matrix and large, the game beside it, the last minute below.
+/// The frame rate: large, the game beside it, the last minute below.
 class _Hero extends StatelessWidget {
   const _Hero({required this.fps, required this.game, required this.history});
   final double? fps;
@@ -95,22 +95,27 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final fps = this.fps;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(spacing: 8, children: [
         Text('FPS', style: tag(t)),
         Expanded(child: Text(game ?? '', style: t.labelMedium!.copyWith(color: C.accent), maxLines: 1, overflow: TextOverflow.ellipsis)),
       ]),
-      Expanded(
-        flex: 3,
-        child: FittedBox(
-          alignment: Alignment.centerLeft,
-          fit: BoxFit.scaleDown,
-          child: Text(fps == null ? dash : '${fps!.round()}', style: dots(t.displayLarge!).copyWith(fontSize: 128, height: 1.1)),
+      if (fps == null)
+        Expanded(child: Center(child: Text('No game running', style: t.titleMedium!.copyWith(color: C.muted))))
+      else ...[
+        Expanded(
+          flex: 3,
+          child: FittedBox(
+            alignment: Alignment.centerLeft,
+            fit: BoxFit.scaleDown,
+            child: Text('${fps.round()}', style: mono(t.displayLarge!).copyWith(fontSize: 128, height: 1.1)),
+          ),
         ),
-      ),
-      Text(fps == null || fps! <= 0 ? dash : '${(1000 / fps!).toStringAsFixed(1)} ms', style: t.bodyMedium!.copyWith(color: C.muted, fontFeatures: tnum)),
-      const SizedBox(height: 8),
-      Expanded(flex: 2, child: History(values: history, color: C.accent, floor: 60)),
+        Text(fps <= 0 ? dash : '${(1000 / fps).toStringAsFixed(1)} ms', style: t.bodyMedium!.copyWith(color: C.muted, fontFeatures: tnum)),
+        const SizedBox(height: 8),
+        Expanded(flex: 2, child: History(values: history, color: C.accent, floor: 60)),
+      ],
     ]);
   }
 }
@@ -133,7 +138,7 @@ class _Row extends StatelessWidget {
         SizedBox(width: 64, child: Text(label, style: tag(t), maxLines: 1)),
         SizedBox(
           width: 92,
-          child: FittedBox(alignment: Alignment.centerLeft, fit: BoxFit.scaleDown, child: Text(value, style: dots(t.headlineMedium!).copyWith(fontSize: 30))),
+          child: FittedBox(alignment: Alignment.centerLeft, fit: BoxFit.scaleDown, child: Text(value, style: mono(t.headlineMedium!).copyWith(fontSize: 30))),
         ),
         Expanded(
           child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [

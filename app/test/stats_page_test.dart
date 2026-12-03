@@ -112,6 +112,13 @@ void main() {
     expect(colorOf(tester, '79°'), isNot(anyOf(C.watch, C.error)));
   });
 
+  testWidgets('numbers are in the normal font, never the dotted one (it has no % or dash)', (tester) async {
+    await show(tester);
+    for (final text in tester.widgetList<Text>(find.byType(Text))) {
+      expect(text.style?.fontFamily, isNot('Doto'), reason: text.data);
+    }
+  });
+
   testWidgets("the game's name shows while one is on", (tester) async {
     await show(tester);
     session.game.value = const Game(state: 'started', name: 'Cyberpunk2077', pid: 9);

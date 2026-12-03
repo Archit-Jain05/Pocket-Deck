@@ -272,13 +272,8 @@ class TurntableState extends State<Turntable> with SingleTickerProviderStateMixi
           const Positioned.fill(child: CustomPaint(painter: _Base())),
           Positioned.fromRect(
             rect: Rect.fromCircle(center: Turntable.centre, radius: Turntable.rim + 2),
-            child: RepaintBoundary(
-              child: ValueListenableBuilder(
-                valueListenable: _moved,
-                builder: (context, _, ring) => Transform.rotate(angle: angle * math.pi / 180, child: ring),
-                child: const CustomPaint(painter: _Strobe()),
-              ),
-            ),
+            // Redrawn at its angle each frame, not a picture rotated: turned dots shimmer.
+            child: RepaintBoundary(child: CustomPaint(painter: _Strobe(() => angle, _moved))),
           ),
           Positioned.fromRect(rect: record, child: _records()),
           Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _Top(this, repaint: _moved)))),
@@ -379,13 +374,18 @@ class _SpotifyMark extends CustomPainter {
 
 /// The platter's machined rim and its strobe dots. They turn with the record.
 class _Strobe extends CustomPainter {
-  const _Strobe();
+  _Strobe(this.angle, Listenable repaint) : super(repaint: repaint);
+  final double Function() angle;
 
   @override
   void paint(Canvas canvas, Size size) {
     final unit = size.width / (2 * (Turntable.rim + 2));
     final c = size.center(Offset.zero);
     const rim = Turntable.rim;
+    canvas.save();
+    canvas.translate(c.dx, c.dy);
+    canvas.rotate(angle() * math.pi / 180);
+    canvas.translate(-c.dx, -c.dy);
     // the machined metal, its bevel and the groove: all turn, so the light on it moves
     canvas.save();
     canvas.translate(c.dx, c.dy);
@@ -415,10 +415,11 @@ class _Strobe extends CustomPainter {
         canvas.drawCircle(c + Offset(math.cos(a), math.sin(a)) * radius * unit, dot * unit, i % 10 == 0 ? light : dim);
       }
     }
+    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_Strobe old) => false;
+  bool shouldRepaint(_Strobe old) => false; // it repaints with the record
 }
 
 /// The vinyl's grooves and the label's ring, pressed into a record.

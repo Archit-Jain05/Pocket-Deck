@@ -137,15 +137,15 @@ void main() {
     await seconds(tester, 2);
     final strobe = find.byWidgetPredicate((w) => w is CustomPaint && w.painter.runtimeType.toString() == '_Strobe');
     expect(strobe, findsOneWidget);
-    final turning = find.ancestor(of: strobe, matching: find.byType(Transform)).first;
-    final before = tester.widget<Transform>(turning).transform.storage.toList();
+    double rim() => (tester.widget<CustomPaint>(strobe).painter! as dynamic).angle() as double;
+    final before = rim();
     await seconds(tester, 1);
-    expect(tester.widget<Transform>(turning).transform.storage.toList(), isNot(before));
+    expect(rim(), isNot(before));
     session.media.value = media(state: 'paused');
     await seconds(tester, 4);
-    final still = tester.widget<Transform>(turning).transform.storage.toList();
+    final still = rim();
     await seconds(tester, 1);
-    expect(tester.widget<Transform>(turning).transform.storage.toList(), still);
+    expect(rim(), still);
     await tester.pumpWidget(const SizedBox());
   });
 
