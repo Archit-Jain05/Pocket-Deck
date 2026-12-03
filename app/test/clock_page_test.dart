@@ -35,18 +35,24 @@ void main() {
 
   testWidgets('shows the time and the date, in 24-hour form', (tester) async {
     await tester.pumpWidget(clock());
-    expect(find.text('15:05'), findsOneWidget);
-    expect(find.text('Tue Dec'), findsOneWidget);
-    expect(find.text('1'), findsOneWidget);
+    for (final text in ['15', '05', 'TUE', '1', 'DEC']) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
+    expect(find.bySemanticsLabel('15:05'), findsOneWidget);
   });
 
-  testWidgets('the date is on the left half, the time on the right', (tester) async {
+  testWidgets('the hours and minutes are two big cards across the top; the date is on small ones under them', (tester) async {
     useLandscapePhone(tester);
     await tester.pumpWidget(clock());
-    final middle = phoneLandscape.width / 2;
-    expect(tester.getRect(find.text('Tue Dec')).right, lessThanOrEqualTo(middle));
-    expect(tester.getRect(find.text('1')).right, lessThanOrEqualTo(middle));
-    expect(tester.getRect(find.text('15:05')).left, greaterThanOrEqualTo(middle));
+    final hours = tester.getRect(find.text('15')), minutes = tester.getRect(find.text('05'));
+    expect(hours.right, lessThanOrEqualTo(minutes.left));
+    expect((hours.top - minutes.top).abs(), lessThan(2));
+    for (final text in ['TUE', '1', 'DEC']) {
+      expect(tester.getRect(find.text(text)).top, greaterThanOrEqualTo(minutes.bottom), reason: text);
+      expect(tester.getRect(find.text(text)).height, lessThan(minutes.height / 2), reason: text);
+    }
+    expect(tester.getRect(find.text('TUE')).right, lessThanOrEqualTo(tester.getRect(find.text('1')).left));
+    expect(tester.getRect(find.text('1')).right, lessThanOrEqualTo(tester.getRect(find.text('DEC')).left));
   });
 
   testWidgets('the laptop is named under the time', (tester) async {
@@ -54,7 +60,30 @@ void main() {
     await tester.pumpWidget(clock(session: session));
     session.laptop.value = 'LOQ';
     await tester.pump();
-    expect(tester.getRect(find.text('LOQ')).top, greaterThanOrEqualTo(tester.getRect(find.text('15:05')).bottom));
+    expect(tester.getRect(find.text('LOQ')).top, greaterThanOrEqualTo(tester.getRect(find.text('15')).bottom));
+  });
+
+  testWidgets('a new minute flips over: the old and new show together as it turns, then only the new', (tester) async {
+    time = DateTime(2026, 12, 1, 15, 5, 59);
+    await tester.pumpWidget(clock());
+    await pass(tester, const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('05'), findsWidgets); // the old top half, falling
+    expect(find.text('06'), findsWidgets); // the new one behind it
+    expect(find.text('15'), findsOneWidget); // the hour stays still
+    await pass(tester, const Duration(seconds: 1));
+    expect(find.text('05'), findsNothing);
+    expect(find.text('06'), findsOneWidget);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  testWidgets('with animations off, the new minute just shows', (tester) async {
+    time = DateTime(2026, 12, 1, 15, 5, 59);
+    await tester.pumpWidget(Builder(builder: (context) => MediaQuery(data: const MediaQueryData(disableAnimations: true), child: clock())));
+    await pass(tester, const Duration(seconds: 1));
+    expect(find.text('05'), findsNothing);
+    expect(find.text('06'), findsOneWidget);
+    expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
   for (final (name, place) in const [('without', null), ('with', Place('London', 51.5, -0.1))]) {
@@ -85,12 +114,17 @@ void main() {
 
   testWidgets('follows the 12-hour setting', (tester) async {
     await tester.pumpWidget(clock(h24: false));
-    expect(find.text('3:05 PM'), findsOneWidget);
+    for (final text in ['3', '05', 'PM']) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
+    // PM in the corner of the hours card
+    expect(tester.getRect(find.text('PM')).bottom, lessThan(tester.getRect(find.text('3')).center.dy));
+    expect(find.bySemanticsLabel('3:05 PM'), findsOneWidget);
   });
 
   testWidgets('the big figures are tabular and bold, in the normal font', (tester) async {
     await tester.pumpWidget(clock());
-    for (final text in ['15:05', '1']) {
+    for (final text in ['15', '05', '1']) {
       final style = tester.widget<Text>(find.text(text)).style!;
       expect(style.fontFeatures, contains(const FontFeature.tabularFigures()));
       expect(style.fontWeight, FontWeight.w700);
@@ -105,12 +139,14 @@ void main() {
     expect(builds, 0);
     expect(tester.binding.hasScheduledFrame, isFalse);
     await pass(tester, const Duration(seconds: 1));
-    expect(find.text('15:06'), findsOneWidget);
+    await pass(tester, const Duration(seconds: 1)); // the card turns over
+    expect(find.text('06'), findsOneWidget);
     builds = 0;
-    await pass(tester, const Duration(seconds: 59));
+    await pass(tester, const Duration(seconds: 58));
     expect(builds, 0);
     await pass(tester, const Duration(seconds: 1));
-    expect(find.text('15:07'), findsOneWidget);
+    await pass(tester, const Duration(seconds: 1));
+    expect(find.text('07'), findsOneWidget);
   });
 
   testWidgets('catches up as soon as the app is back in front', (tester) async {
@@ -119,9 +155,10 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
-    expect(find.text('00:05'), findsOneWidget);
-    expect(find.text('Wed Dec'), findsOneWidget);
-    expect(find.text('2'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1)); // the cards turn over
+    for (final text in ['00', '05', 'WED', '2', 'DEC']) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
   });
 
   for (final (name, size) in const [('phone', phoneLandscape), ('tablet', Size(1280, 800))]) {
@@ -131,10 +168,11 @@ void main() {
       time = DateTime(2026, 9, 30, 12, 59); // wide figures
       final session = FakeSession()..laptop.value = 'A-LAPTOP-WITH-A-REALLY-VERY-LONG-NAME-INDEED';
       await tester.pumpWidget(clock(h24: false, session: session));
-      final r = tester.getRect(find.text('12:59 PM'));
-      expect(r.width, greaterThan(size.width * 0.35)); // fills its half
-      expect(r.right, lessThanOrEqualTo(size.width));
-      expect(tester.getRect(find.text('30')).height, greaterThan(size.height * 0.3));
+      final hours = tester.getRect(find.text('12')), minutes = tester.getRect(find.text('59'));
+      expect(minutes.height, greaterThan(size.height * 0.3)); // big
+      expect(hours.width + minutes.width, greaterThan(size.width * 0.5));
+      expect(minutes.right, lessThanOrEqualTo(size.width));
+      expect(tester.getRect(find.text('30')).bottom, lessThanOrEqualTo(size.height));
       expect(tester.getRect(find.text(session.laptop.value!)).bottom, lessThanOrEqualTo(size.height));
       expect(find.byType(Scrollable), findsNothing);
       expect(tester.takeException(), isNull);

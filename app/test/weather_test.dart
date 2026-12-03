@@ -135,14 +135,17 @@ void main() {
       session.store.place = london;
       await tester.pumpWidget(clock());
       await tester.pump();
-      for (final text in ['London', '18°', 'Cooler tomorrow, with a high of 18°', '3:05 PM']) {
+      final minutes = tester.getRect(find.text('05'));
+      // under the time; the place and temperature on the right
+      for (final text in ['London', '18°', 'Cooler tomorrow, with a high of 18°']) {
         final r = tester.getRect(find.text(text));
-        expect(r.left, greaterThanOrEqualTo(phoneLandscape.width / 2), reason: text);
+        if (!text.startsWith('Cooler')) expect(r.left, greaterThanOrEqualTo(phoneLandscape.width / 2), reason: text);
+        expect(r.right, lessThanOrEqualTo(phoneLandscape.width), reason: text);
+        expect(r.top, greaterThanOrEqualTo(minutes.bottom), reason: text);
         expect(r.bottom, lessThanOrEqualTo(phoneLandscape.height), reason: text);
       }
-      // The time stays the biggest thing in its half.
-      expect(tester.getRect(find.text('3:05 PM')).width, greaterThan(tester.getRect(find.text('18°')).width));
-      expect(tester.getRect(find.text('3:05 PM')).width, greaterThan(phoneLandscape.width * 0.35));
+      // The time stays the biggest thing.
+      expect(minutes.height, greaterThan(tester.getRect(find.text('18°')).height * 2));
       expect(find.text('LOQ'), findsNothing); // the weather takes the caption's room
       expect(tester.takeException(), isNull);
     });
@@ -219,7 +222,8 @@ void main() {
       session.store.place = london;
       await tester.pumpWidget(clock(fetch: (_) async => throw const SocketException('down')));
       await tester.pump();
-      expect(find.text('3:05 PM'), findsOneWidget);
+      expect(find.bySemanticsLabel('3:05 PM'), findsOneWidget);
+      expect(find.textContaining('°'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 

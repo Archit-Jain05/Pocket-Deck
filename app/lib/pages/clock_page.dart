@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -7,11 +8,12 @@ import '../look/look.dart';
 import '../session.dart';
 import '../weather.dart';
 import 'city_picker.dart';
+import 'flip_card.dart';
 
-// StandBy's layout in blues only: a deeper one for the weekday, a light one
-// for the month and the big figures, a muted one for the caption.
+// Blues only: a deeper one for the weekday and the city, a pale one for the
+// figures on the cards, a muted one for the captions.
 const _deep = Color(0xFF4C9BFF);
-const _light = Color(0xFF8FDBFF);
+const _face = Color(0xFFDCEBFF);
 const _soft = Color(0xFF7FA7C9);
 
 /// The last answer for one city.
@@ -26,9 +28,11 @@ class _Sky {
 /// Outlives the page, so swiping away and back doesn't ask again.
 final _skies = Expando<_Sky>();
 
-/// The dock clock: the date on the left half, the time and the weather on the
-/// right, on pure black. It repaints when the minute changes (or the weather
-/// arrives) and not otherwise.
+/// The dock clock, as a flip clock: the hours and minutes on two big
+/// split-flap cards that turn over as the minute changes, and under them the
+/// date on small cards with the weather (or the laptop's name) beside it, on
+/// pure black. It repaints when the minute changes (or the weather arrives)
+/// and not otherwise.
 class ClockPage extends StatefulWidget {
   const ClockPage({super.key, required this.session, this.now = DateTime.now, this.fetch = httpFetch});
   final Session session;
@@ -126,109 +130,92 @@ class _ClockPageState extends State<ClockPage> {
     final time = TimeOfDay.fromDateTime(_time);
     // "Tue, Dec 1" (the app is English only).
     final [weekday, monthDay] = l.formatMediumDate(_time).split(', ');
-    const big = TextStyle(fontSize: 200, height: 1, fontWeight: FontWeight.w700, fontFeatures: tnum, color: _light);
+    final hour = l.formatHour(time, alwaysUse24HourFormat: h24), minute = l.formatMinute(time);
+    final period = h24 ? null : (time.period == DayPeriod.am ? l.anteMeridiemAbbreviation : l.postMeridiemAbbreviation);
     final words = Theme.of(context).textTheme.headlineLarge!.copyWith(fontWeight: FontWeight.w700);
+    final digits = words.copyWith(fontSize: 200, height: 1, fontFeatures: tnum);
     final place = widget.session.store.place;
     final weather = _weather;
-    final clock = SizedBox(
-      width: double.infinity,
-      child: FittedBox(
-        child: Text.rich(
-          TextSpan(text: '${l.formatHour(time, alwaysUse24HourFormat: h24)}:${l.formatMinute(time)}', children: [
-            if (!h24)
-              TextSpan(
-                text: ' ${time.period == DayPeriod.am ? l.anteMeridiemAbbreviation : l.postMeridiemAbbreviation}',
-                style: const TextStyle(fontSize: 64),
-              ),
-          ]),
-          style: big,
-        ),
-      ),
-    );
 
     return ColoredBox(
       color: C.bg,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(32, 8, 32, 24),
-        child: Row(spacing: 32, children: [
-          Expanded(
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, spacing: 8, children: [
-              Text.rich(
-                TextSpan(text: weekday, style: const TextStyle(color: _deep), children: [
-                  TextSpan(text: ' ${monthDay.split(' ').first}', style: const TextStyle(color: _light)),
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+        child: LayoutBuilder(builder: (context, box) {
+          // the date and weather underneath, leaving the weather at least half the width
+          final row = math.min((box.maxHeight * 0.2).clamp(48.0, 120.0), box.maxWidth * 0.1);
+          final gap = (box.maxHeight * 0.05).clamp(12.0, 32.0);
+          final cardH = box.maxHeight - row - gap;
+          final cardW = math.min((box.maxWidth - gap) / 2, cardH * 1.2);
+          Widget card(String text, double width, {String? label, Color colour = _face, double height = 0}) => SizedBox(
+                width: width,
+                height: height == 0 ? row : height,
+                child: FlipCard(text, label: label, style: digits.copyWith(color: colour), labelStyle: words.copyWith(color: _soft)),
+              );
+          return Column(spacing: gap, children: [
+            Expanded(
+              child: Semantics(
+                label: period == null ? '$hour:$minute' : '$hour:$minute $period',
+                excludeSemantics: true,
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, spacing: gap, children: [
+                  card(hour, cardW, label: period, height: cardH),
+                  card(minute, cardW, height: cardH),
                 ]),
-                style: words.copyWith(fontSize: 48),
               ),
-              Flexible(child: SizedBox(width: double.infinity, child: FittedBox(child: Text('${_time.day}', style: big)))),
-            ]),
-          ),
-          // The right half: the time, and under it the weather or, without
-          // any, the laptop's name.
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              spacing: 8,
-              children: weather != null
-                  ? [
-                      Flexible(child: clock),
-                      Flexible(
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: FittedBox(child: _WeatherBlock(place: place!, weather: weather, style: words, onTap: _pickCity)),
-                        ),
-                      ),
-                    ]
-                  : [
-                      Flexible(child: clock),
-                      ValueListenableBuilder(
-                        valueListenable: widget.session.laptop,
-                        builder: (context, laptop, _) => laptop == null
-                            ? const SizedBox.shrink()
-                            : Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 8, children: [
-                                const Icon(LucideIcons.laptop, size: 24, color: _soft),
-                                Flexible(child: Text(laptop, style: words.copyWith(fontSize: 24, color: _soft), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                              ]),
-                      ),
-                      if (place == null)
-                        TextButton.icon(
-                          style: TextButton.styleFrom(foregroundColor: _soft),
-                          onPressed: _pickCity,
-                          icon: const Icon(LucideIcons.mapPin, size: 16, color: _soft),
-                          label: const Text('Set city'),
-                        )
-                      else
-                        IconButton(tooltip: 'Change city', style: roundButton(), onPressed: _pickCity, icon: const Icon(LucideIcons.mapPin, size: 16, color: _soft)),
-                    ],
             ),
-          ),
-        ]),
+            SizedBox(
+              height: row,
+              child: Row(spacing: gap, children: [
+                // TUE  1  DEC, each on its own card
+                card(weekday.toUpperCase(), row * 1.5, colour: _deep),
+                card('${_time.day}', row * 1.15),
+                card(monthDay.split(' ').first.toUpperCase(), row * 1.5),
+                Expanded(
+                  child: weather != null
+                      ? GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _pickCity,
+                          child: Row(mainAxisAlignment: MainAxisAlignment.end, spacing: gap * 0.75, children: [
+                            Flexible(
+                              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                                Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
+                                  Flexible(child: Text(place!.name, style: words.copyWith(fontSize: row * 0.3, color: _deep), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                                  Icon(LucideIcons.navigation, size: row * 0.2, color: _deep),
+                                ]),
+                                Text(weather.outlook, style: words.copyWith(fontSize: row * 0.2, color: _soft), textAlign: TextAlign.end, maxLines: 2, overflow: TextOverflow.ellipsis),
+                              ]),
+                            ),
+                            card('${weather.temp.round()}°', row * 1.4),
+                          ]),
+                        )
+                      : Row(mainAxisAlignment: MainAxisAlignment.end, spacing: 8, children: [
+                          Flexible(
+                            child: ValueListenableBuilder(
+                              valueListenable: widget.session.laptop,
+                              builder: (context, laptop, _) => laptop == null
+                                  ? const SizedBox.shrink()
+                                  : Row(mainAxisAlignment: MainAxisAlignment.end, spacing: 8, children: [
+                                      const Icon(LucideIcons.laptop, size: 20, color: _soft),
+                                      Flexible(child: Text(laptop, style: words.copyWith(fontSize: 20, color: _soft), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                                    ]),
+                            ),
+                          ),
+                          if (place == null)
+                            TextButton.icon(
+                              style: TextButton.styleFrom(foregroundColor: _soft),
+                              onPressed: _pickCity,
+                              icon: const Icon(LucideIcons.mapPin, size: 16, color: _soft),
+                              label: const Text('Set city'),
+                            )
+                          else
+                            IconButton(tooltip: 'Change city', style: roundButton(), onPressed: _pickCity, icon: const Icon(LucideIcons.mapPin, size: 16, color: _soft)),
+                        ]),
+                ),
+              ]),
+            ),
+          ]);
+        }),
       ),
     );
   }
-}
-
-/// Place, temperature and tomorrow, as in StandBy. A tap changes the city.
-class _WeatherBlock extends StatelessWidget {
-  const _WeatherBlock({required this.place, required this.weather, required this.style, required this.onTap});
-  final Place place;
-  final Weather weather;
-  final TextStyle style;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: SizedBox(
-          width: 400, // scaled as a whole to the room there is
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 8, children: [
-              Flexible(child: Text(place.name, style: style.copyWith(fontSize: 24, color: _deep), maxLines: 1, overflow: TextOverflow.ellipsis)),
-              const Icon(LucideIcons.navigation, size: 16, color: _deep),
-            ]),
-            Text('${weather.temp.round()}°', style: style.copyWith(fontSize: 88, height: 1.1, color: _light, fontFeatures: tnum)),
-            Text(weather.outlook, style: style.copyWith(fontSize: 20, color: _soft), textAlign: TextAlign.center, maxLines: 2),
-          ]),
-        ),
-      );
 }
