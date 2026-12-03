@@ -77,6 +77,10 @@ flutter:
     - family: GeistMono
       fonts:
         - asset: assets/fonts/GeistMono.ttf
+    # A marker pen, for the title written on the cassette (Apache 2.0).
+    - family: PermanentMarker
+      fonts:
+        - asset: assets/fonts/PermanentMarker-Regular.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

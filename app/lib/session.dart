@@ -43,6 +43,9 @@ class Store {
   /// Now playing shows the song's words in place of its title.
   final showLyrics = ValueNotifier(false);
 
+  /// Now playing shows a cassette in place of the turntable.
+  final cassette = ValueNotifier(false);
+
   static Future<Store> load(File file) async {
     final s = Store(file);
     try {
@@ -55,6 +58,7 @@ class Store {
       s.stayBright.value = j['stayBright'] as bool? ?? false;
       s.pagesOpen.value = j['pagesOpen'] as bool? ?? false;
       s.showLyrics.value = j['showLyrics'] as bool? ?? false;
+      s.cassette.value = j['cassette'] as bool? ?? false;
       s.trackpadSpeed.value = ((j['trackpadSpeed'] as num?)?.toDouble() ?? 1).clamp(0.5, 2.5);
       s.place = Place.fromJson(j['place']);
       try {
@@ -77,7 +81,7 @@ class Store {
   /// Saves what's here now. Saves run one after another in the order asked
   /// (callers often don't wait), so the last one asked for is what's kept.
   Future<void> save() {
-    final json = jsonEncode({'token': token, 'device': device, 'btAddress': btAddress, 'btName': btName, 'showAppLabels': showAppLabels.value, 'stayBright': stayBright.value, 'trackpadSpeed': trackpadSpeed.value, 'pagesOpen': pagesOpen.value, 'showLyrics': showLyrics.value, 'layout': layout?.toJson(), 'place': place?.toJson()});
+    final json = jsonEncode({'token': token, 'device': device, 'btAddress': btAddress, 'btName': btName, 'showAppLabels': showAppLabels.value, 'stayBright': stayBright.value, 'trackpadSpeed': trackpadSpeed.value, 'pagesOpen': pagesOpen.value, 'showLyrics': showLyrics.value, 'cassette': cassette.value, 'layout': layout?.toJson(), 'place': place?.toJson()});
     return _saving = _saving.catchError((Object _) {}).then((_) => _write(json));
   }
 

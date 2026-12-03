@@ -9,6 +9,7 @@ import '../playback.dart';
 import '../protocol/msg.dart';
 import '../session.dart';
 import '../weather.dart' show Fetch, httpFetch;
+import 'cassette.dart';
 import 'cdj_button.dart';
 import 'custom_page.dart';
 import 'lyrics_screen.dart';
@@ -52,7 +53,13 @@ class MediaPage extends StatelessWidget {
                   // Smaller while the words are up, to give them the height.
                   final play = [words ? 64.0 : 76.0, box.maxHeight * 0.28, (box.maxWidth - side) * 0.18].reduce(math.min);
                   return Row(spacing: 24, children: [
-                    SizedBox.square(dimension: side, child: Turntable(session: session, media: m)),
+                    SizedBox.square(
+                      dimension: side,
+                      child: ValueListenableBuilder(
+                        valueListenable: session.store.cassette,
+                        builder: (context, tape, _) => tape ? Cassette(session: session, media: m) : Turntable(session: session, media: m),
+                      ),
+                    ),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         // The track, or its words.
@@ -102,6 +109,14 @@ class MediaPage extends StatelessWidget {
                                 _small('Full screen lyrics', LucideIcons.maximize2, C.muted, () {
                                   Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LyricsScreen(session: session, fetch: fetch)));
                                 }),
+                                ValueListenableBuilder(
+                                  valueListenable: session.store.cassette,
+                                  builder: (context, tape, _) =>
+                                      _small(tape ? 'Show the record' : 'Show the cassette', tape ? LucideIcons.disc3 : LucideIcons.cassetteTape, C.muted, () {
+                                    session.store.cassette.value = !tape;
+                                    session.store.save();
+                                  }),
+                                ),
                               ]),
                             ),
                           ),
