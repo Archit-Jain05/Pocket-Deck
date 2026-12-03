@@ -172,6 +172,41 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('the roll scrolls by hand to any line to play from there, and left alone comes back to the song', (tester) async {
+    // a long song: a line every ten seconds
+    Future<String?> long(Uri url) async => url.path != '/api/get'
+        ? null
+        : jsonEncode({'duration': 480, 'syncedLyrics': [for (var i = 0; i < 24; i++) '[${(i * 10 ~/ 60).toString().padLeft(2, '0')}:${(i * 10 % 60).toString().padLeft(2, '0')}.00]Verse $i'].join('\n')});
+    session.store.showLyrics.value = true;
+    session.media.value = media(state: 'paused', position: 12);
+    await open(tester, fetch: long);
+    await tester.pumpAndSettle();
+    double middle() => tester.getCenter(find.byKey(const ValueKey('lyrics'))).dy;
+    expect(tester.getCenter(find.text('Verse 1')).dy, closeTo(middle(), 2));
+    expect(find.text('Verse 14').hitTestable(), findsNothing);
+
+    await tester.drag(find.byKey(const ValueKey('lyrics')), const Offset(0, -700));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(seconds: 1)); // the song goes on, but the roll stays where it was put
+    expect(tester.getCenter(find.text('Verse 1')).dy, lessThan(middle() - 300));
+    final far = find.text('Verse 14').hitTestable();
+    expect(far, findsOneWidget);
+    await tester.tap(far);
+    await tester.pumpAndSettle();
+    expect(session.sent.whereType<MediaSeek>().single.position, 140);
+    expect(tester.getCenter(find.text('Verse 14')).dy, closeTo(middle(), 2));
+
+    session.media.value = media(state: 'paused', position: 140);
+    await tester.pump();
+    await tester.drag(find.byKey(const ValueKey('lyrics')), const Offset(0, 500));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(tester.getCenter(find.text('Verse 14')).dy, greaterThan(middle() + 200));
+    await tester.pump(const Duration(seconds: 4)); // let go and left alone
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(find.text('Verse 14')).dy, closeTo(middle(), 2));
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a dim copy of the cover sits behind the words, only while they show', (tester) async {
     session.iconBytes['art:x'] = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
     session.media.value = media(state: 'paused', art: 'art:x');

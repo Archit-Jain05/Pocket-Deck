@@ -23,7 +23,7 @@ public enum Protocol {
 /// A phone's connection, whatever carries it.
 public protocol Connection: AnyObject {
     var id: String { get }
-    /// Over the network (Wi-Fi) rather than the cable or this Mac itself.
+    /// Wireless (Wi-Fi or Bluetooth) rather than the cable or this Mac itself.
     var overNetwork: Bool { get }
     func send(_ m: Msg)
     func close()
@@ -52,6 +52,8 @@ public final class Hub {
     public var onNewPairing: ((String) -> Void)?
     /// Where this Mac listens on the network and its certificate, for `welcome`; nil when it doesn't.
     public var wifi: (() -> Msg?)?
+    /// The Bluetooth service this Mac advertises, for `welcome`; nil when it doesn't.
+    public var bluetooth: (() -> Msg?)?
 
     public init(pairing: PairingStore, laptop: String) {
         self.pairing = pairing
@@ -63,7 +65,9 @@ public final class Hub {
 
     public var subscribers: Int { clients.values.filter { $0.1.paired && $0.1.subscribed }.count }
     public var connected: Int { clients.values.filter { $0.1.paired }.count }
-    public var connectedOverNetwork: Int { clients.values.filter { $0.1.paired && $0.0.overNetwork }.count }
+    public var connectedOverNetwork: Int { connected(where: { $0.overNetwork }) }
+    /// Paired connections that match, for the menu's "over Wi-Fi" and "over Bluetooth".
+    public func connected(where match: (Connection) -> Bool) -> Int { clients.values.filter { $0.1.paired && match($0.0) }.count }
 
     public func onLine(_ c: Connection, _ line: String) {
         guard let m = Protocol.parse(line), let t = m["t"] as? String else { return }
@@ -106,6 +110,7 @@ public final class Hub {
         client.paired = true
         var welcome: Msg = ["t": "welcome", "v": Protocol.version, "laptop": laptop, "token": token]
         if let wifi = wifi?() { welcome["wifi"] = wifi }
+        if let bluetooth = bluetooth?() { welcome["bluetooth"] = bluetooth }
         c.send(welcome)
         handler?.onPaired(c)
     }

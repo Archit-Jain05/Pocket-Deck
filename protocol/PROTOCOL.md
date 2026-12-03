@@ -4,7 +4,7 @@ Newline-delimited UTF-8 JSON, both directions. One message per line. Every messa
 
 - A line longer than 1 048 576 bytes is a protocol error and closes the connection.
 - Until a connection has sent a valid `hello` (with a known token) or `pair`, only `hello` and `pair` are read; everything else is ignored.
-- Links: TCP `127.0.0.1:47321` (over USB via `adb reverse`), or Bluetooth RFCOMM service `6f1a8f2e-3b7c-4d5a-9e21-5c7b0d4e8a13`. Mac Desk also listens on Wi-Fi: TLS on port 47322 with its own self-signed certificate, which the phone learns from `welcome`'s `wifi` over the cable and is the only one it accepts there. `pair` is refused over Wi-Fi: pairing takes the cable.
+- Links: TCP `127.0.0.1:47321` (over USB via `adb reverse`), or Bluetooth RFCOMM service `6f1a8f2e-3b7c-4d5a-9e21-5c7b0d4e8a13`. Mac Desk also listens on Wi-Fi: TLS on port 47322 with its own self-signed certificate, which the phone learns from `welcome`'s `wifi` over the cable and is the only one it accepts there. And over Bluetooth LE: it advertises a service of its own (`welcome`'s `bluetooth` `id`) whose characteristic `6f1a8f2e-3b7c-4d5a-9e21-5c7b0d4e8a14` gives, read encrypted (so the first read pairs the two in Bluetooth), the PSM of an encrypted L2CAP channel that carries the same lines. `pair` is refused over Wi-Fi and Bluetooth: pairing takes the cable.
 
 Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0..100 for CPU and GPU %, °C for temperatures. A figure the laptop can't read is `null`.
 
@@ -40,7 +40,7 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 
 | `t` | Fields | Meaning |
 |---|---|---|
-| `welcome` | `v` int, `laptop` string, `token` string, `wifi` {`host` string (its Name.local), `addresses` string[] (IPv4 now), `port` int, `cert` string (its TLS certificate, DER in base64)}? | Connection accepted. Keep the token. `wifi`: where this laptop listens on the network (Mac Desk only; left out otherwise); keep it to reach the laptop there next time, and forget it when a welcome comes without one. |
+| `welcome` | `v` int, `laptop` string, `token` string, `wifi` {`host` string (its Name.local), `addresses` string[] (IPv4 now), `port` int, `cert` string (its TLS certificate, DER in base64)}?, `bluetooth` {`id` string (the Bluetooth LE service it advertises)}? | Connection accepted. Keep the token. `wifi`: where this laptop listens on the network; `bluetooth`: the service to find it by (both Mac Desk only; left out otherwise). Keep them to reach the laptop that way next time, and forget each when a welcome comes without it. |
 | `denied` | `reason` `pair` \| `token` \| `version` | Connection not accepted. `pair`: needs pairing. |
 | `windows` | `items` WinItem[] | The taskbar windows. Sent on pairing and whenever it changes. |
 | `apps` | `items` AppItem[] | Reply to `apps_get`. |

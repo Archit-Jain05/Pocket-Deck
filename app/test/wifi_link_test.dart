@@ -61,9 +61,11 @@ void main() {
   group('cable and Wi-Fi together', () {
     late Store store;
     late List<String> closed; // the links let go, by name
+    late List<String> btTried; // where Bluetooth was asked to go
     setUp(() {
       store = Store(File('unused'));
       closed = [];
+      btTried = [];
     });
     const here = WifiInfo(host: 'Mac.local', addresses: ['192.168.1.5'], port: 47322, cert: 'AAAA');
 
@@ -80,7 +82,10 @@ void main() {
             wifiTried?.add(w.host);
             return wifi!();
           },
-          bluetooth: (address) async => FakeLink('bt'),
+          bluetooth: (address) async {
+            btTried.add(address);
+            return FakeLink('bt');
+          },
         );
 
     test("Wi-Fi isn't tried until the Mac has said where it is", () async {
@@ -105,13 +110,26 @@ void main() {
       expect((await open(usb: () => after(0, 'usb', fails: true), wifi: () => after(0, 'wifi', fails: true)) as FakeLink).name, 'bt');
     });
 
-    test('where the Mac is on the network is kept between runs', () async {
+    test("an iPhone falls back to the Mac's Bluetooth service; a device picked on Android comes first", () async {
+      const mac = '6F1A8F2E-0000-4000-8000-000000000001';
+      store.bluetooth = mac;
+      expect((await open(usb: () => after(0, 'usb', fails: true)) as FakeLink).name, 'bt');
+      store.btAddress = 'AA:BB';
+      await open(usb: () => after(0, 'usb', fails: true));
+      expect(btTried, [mac, 'AA:BB']);
+    });
+
+    test('where the Mac is on the network and over Bluetooth is kept between runs', () async {
       final dir = await Directory.systemTemp.createTemp();
       addTearDown(() => dir.delete(recursive: true));
-      final s = Store(File('${dir.path}/store.json'))..wifi = here;
+      final s = Store(File('${dir.path}/store.json'))
+        ..wifi = here
+        ..bluetooth = 'ABCD';
       await s.save();
-      final again = (await Store.load(s.file)).wifi!;
+      final loaded = await Store.load(s.file);
+      final again = loaded.wifi!;
       expect([again.host, ...again.addresses, again.port, again.cert], [here.host, ...here.addresses, here.port, here.cert]);
+      expect(loaded.bluetooth, 'ABCD');
     });
   });
 }

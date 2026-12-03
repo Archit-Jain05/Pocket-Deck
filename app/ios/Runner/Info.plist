@@ -69,6 +69,8 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<false/>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>PocketDeck reaches your Mac over Bluetooth when there's no cable and no shared Wi-Fi.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>PocketDeck reaches your Mac over Wi-Fi when the cable isn't plugged in.</string>
 </dict>

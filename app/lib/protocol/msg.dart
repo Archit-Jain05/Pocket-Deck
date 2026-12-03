@@ -43,6 +43,7 @@ sealed class Msg {
             laptop: j['laptop'] as String,
             token: j['token'] as String,
             wifi: j['wifi'] == null ? null : WifiInfo.fromJson(j['wifi'] as Map<String, Object?>),
+            bluetooth: (j['bluetooth'] as Map<String, Object?>?)?['id'] as String?,
           ),
         'denied' => Denied(j['reason'] as String),
         'windows' => Windows([for (final i in j['items'] as List) WinItem.fromJson(i as Map<String, Object?>)]),
@@ -194,16 +195,19 @@ class MouseCmd extends Msg {
 // Laptop → phone
 
 class Welcome extends Msg {
-  const Welcome({required this.v, required this.laptop, required this.token, this.wifi});
+  const Welcome({required this.v, required this.laptop, required this.token, this.wifi, this.bluetooth});
   final int v;
   final String laptop, token;
 
   /// Where a laptop that listens on the network can be reached (Mac Desk).
   final WifiInfo? wifi;
+
+  /// The Bluetooth LE service a Mac advertises, to find it by when there's no cable or Wi-Fi.
+  final String? bluetooth;
   @override
   String get t => 'welcome';
   @override
-  Map<String, Object?> get fields => {'v': v, 'laptop': laptop, 'token': token, 'wifi': ?wifi?.toJson()};
+  Map<String, Object?> get fields => {'v': v, 'laptop': laptop, 'token': token, 'wifi': ?wifi?.toJson(), if (bluetooth != null) 'bluetooth': {'id': bluetooth}};
 }
 
 /// The laptop on the network: its name (Name.local), its addresses when it

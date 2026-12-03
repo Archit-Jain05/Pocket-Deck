@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var server = TcpServer(hub: hub)
     private lazy var usb = UsbmuxLink(hub: hub)
     private lazy var wifi = WifiServer(hub: hub)
+    private lazy var bluetooth = BluetoothServer(hub: hub)
     private var item: NSStatusItem!
     private var codeWindow: CodeWindow?
 
@@ -28,6 +29,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } catch {
             NSLog("PocketDeck: no Wi-Fi link: \(error)") // the cable still works
         }
+        bluetooth.start()
+        hub.bluetooth = { [weak self] in self?.bluetooth.info() }
 
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "square.grid.2x2", accessibilityDescription: "PocketDeck")
@@ -51,8 +54,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         let n = hub.connected
-        let w = hub.connectedOverNetwork
-        let over = w == 0 ? "" : w == n ? " over Wi-Fi" : " (\(w) over Wi-Fi)"
+        let ways = [("Wi-Fi", hub.connected(where: { $0.id.hasPrefix("wifi-") })), ("Bluetooth", hub.connected(where: { $0.id.hasPrefix("bt-") }))].filter { $0.1 > 0 }
+        let over = ways.count == 1 && ways[0].1 == n ? " over \(ways[0].0)" : ways.isEmpty ? "" : " (" + ways.map { "\($0.1) over \($0.0)" }.joined(separator: ", ") + ")"
         menu.addItem(withTitle: (n == 0 ? "No device connected" : n == 1 ? "1 device connected" : "\(n) devices connected") + over, action: nil, keyEquivalent: "")
         if !AXIsProcessTrusted() {
             menu.addItem(withTitle: "Allow Accessibility…", action: #selector(openAccessibility), keyEquivalent: "").target = self

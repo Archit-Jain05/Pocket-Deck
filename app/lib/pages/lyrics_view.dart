@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderAbstractViewport;
+import 'package:flutter/rendering.dart' show RenderAbstractViewport, ScrollDirection;
 
 import '../look/look.dart';
 import '../lyrics.dart';
@@ -12,8 +12,9 @@ import '../weather.dart' show Fetch;
 
 /// The words of what's playing. Timed lyrics roll like film credits: the line
 /// being sung large, glowing and centred, the rest smaller and fading away
-/// above and below; tapping one plays the song from that line. Untimed ones
-/// scroll by hand.
+/// above and below; tapping one plays the song from that line. They can be
+/// scrolled by hand to any line (all of them readable meanwhile), and left
+/// alone for a moment they glide back to the song. Untimed ones just scroll.
 class LyricsView extends StatefulWidget {
   const LyricsView({super.key, required this.session, required this.media, required this.fetch});
   final Session session;
@@ -27,6 +28,7 @@ class LyricsView extends StatefulWidget {
 class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateMixin {
   static const _lead = 0.3; // seconds: show a line just as it starts to be sung
   static const _long = 34; // characters: more than about two rows' worth
+  static const _browseFor = Duration(seconds: 3); // after a scroll by hand, before following the song again
   late final Timer _tick;
   Lyrics? _words;
   var _looking = true;
@@ -34,6 +36,10 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
   var _ask = 0; // only the latest song's answer counts
   var _keys = <GlobalKey>[]; // one per line, to bring it to the middle
   Object? _placed; // the line and height last centred
+
+  // Scrolled by hand: the roll stays where it was put until left alone for a moment.
+  var _browsing = false;
+  Timer? _backToSong;
 
   // The roll glides between lines by hand: a scroll view animating itself
   // ignores taps while it moves, and the lines are there to be tapped.
@@ -61,6 +67,8 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
     super.didUpdateWidget(oldWidget);
     if ('${oldWidget.media.title}\n${oldWidget.media.artist}' != _key) {
       _release();
+      _browsing = false;
+      _backToSong?.cancel();
       _find();
     } else {
       // Word from the laptop that it's there now ends the wait.
@@ -73,6 +81,7 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
   void dispose() {
     _tick.cancel();
     _letGo?.cancel();
+    _backToSong?.cancel();
     _glide.dispose();
     _scroll.dispose();
     super.dispose();
@@ -82,10 +91,31 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
     if (_scroll.hasClients) _scroll.jumpTo(_from + (_to - _from) * Curves.easeInOutCubic.transform(_glide.value));
   }
 
+  /// A finger on the roll: it stops following the song. Let go, it waits a moment, then glides back.
+  bool _onScroll(UserScrollNotification n) {
+    _backToSong?.cancel();
+    if (n.direction != ScrollDirection.idle) {
+      _glide.stop();
+      if (!_browsing) setState(() => _browsing = true);
+    } else if (_browsing) {
+      _backToSong = Timer(_browseFor, () {
+        if (mounted) setState(_followAgain);
+      });
+    }
+    return false;
+  }
+
+  void _followAgain() {
+    _browsing = false;
+    _backToSong?.cancel();
+    _placed = const Object(); // not where it is now, and not a first placing: glide there
+  }
+
   /// Plays the song from line [i], which is shown as sung straight away.
   void _jump(int i) {
     final at = _words!.lines[i].at;
     widget.session.send(MediaSeek(at));
+    _followAgain();
     _letGo?.cancel();
     // A player that ignores it says nothing: show where the song really is again.
     _letGo = Timer(const Duration(seconds: 3), () {
@@ -151,7 +181,7 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
   /// Brings the line being sung to the middle, after this frame has laid it out.
   void _centre(int line, double height, Duration over) {
     final place = (_key, line, height);
-    if (place == _placed) return;
+    if (_browsing || place == _placed) return;
     final first = _placed == null;
     _placed = place;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -189,7 +219,8 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
         key: _keys[i],
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: AnimatedOpacity(
-          opacity: now ? 1 : (away == 1 ? 0.45 : 0.2),
+          // while scrolled by hand every line is readable, to pick one
+          opacity: now ? 1 : (_browsing ? 0.7 : (away == 1 ? 0.45 : 0.2)),
           duration: over,
           child: AnimatedScale(
             scale: now ? 1 : 0.68, // laid out full size, so nothing reflows as it grows
@@ -232,13 +263,16 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
         colors: [Color(0x00000000), Color(0xFF000000), Color(0xFF000000), Color(0x00000000)],
         stops: [0, 0.24, 0.76, 1],
       ).createShader(r),
-      child: SingleChildScrollView(
-        key: ValueKey(_key),
-        controller: _scroll,
-        physics: const NeverScrollableScrollPhysics(),
-        // room for the first and last lines to reach the middle
-        padding: EdgeInsets.symmetric(vertical: half),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (var i = 0; i < words.lines.length; i++) line(i)]),
+      child: NotificationListener<UserScrollNotification>(
+        onNotification: _onScroll,
+        child: SingleChildScrollView(
+          key: ValueKey(_key),
+          controller: _scroll,
+          physics: const BouncingScrollPhysics(),
+          // room for the first and last lines to reach the middle
+          padding: EdgeInsets.symmetric(vertical: half),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (var i = 0; i < words.lines.length; i++) line(i)]),
+        ),
       ),
     );
   }
