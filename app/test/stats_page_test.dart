@@ -76,7 +76,7 @@ void main() {
 
   testWidgets('shows every metric', (tester) async {
     await show(tester);
-    for (final text in ['37%', '71°', '50%', '84%', '3.8 GHz', '12.9 / 25.8 GB', '365 / 448 GB', '10.0 Mb/s', '0.7 Mb/s', '2300 rpm', '143 · 7.0 ms', '92% · 68° · 45 W']) {
+    for (final text in ['37%', '71°', '50%', '84%', '3.8 GHz', '12.9 / 25.8 GB', '10.0 Mb/s', '0.7 Mb/s', '2300 rpm', '143 · 7.0 ms', '92% · 68° · 45 W']) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
     expect(find.textContaining('Charging'), findsOneWidget);

@@ -27,7 +27,7 @@ class StatsPage extends StatelessWidget {
           final game = session.game.value;
           final history = session.statsHistory;
           final main = [_cpu(s, sys, history), _memory(s, history)];
-          final side = _Side(s, sys, game?.state == 'started' ? game!.name : null);
+          final side = _Side(s, sys, game?.state == 'started' ? game!.name : null, history);
           return Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
             child: LayoutBuilder(builder: (context, box) {
@@ -114,7 +114,8 @@ class _Band extends StatelessWidget {
 /// The smaller readings, top to bottom; shrunk to fit when there are many disks
 /// or fans, so nothing scrolls.
 class _Side extends StatelessWidget {
-  const _Side(this.s, this.sys, this.game);
+  const _Side(this.s, this.sys, this.game, this.history);
+  final List<Stats> history;
   final Stats s;
   final SystemStats sys;
   final String? game;
@@ -135,8 +136,7 @@ class _Side extends StatelessWidget {
             width: box.maxWidth,
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: [
               _Pair('GPU', sys.gpuAsleep ? 'Asleep' : [percent(s.gpu), if (s.gpuTemp != null) '${s.gpuTemp!.round()}°', if (sys.gpuPower != null) '${sys.gpuPower!.round()} W'].join(' · ')),
-              if (sys.disks.isEmpty) const _Pair('Disk', dash),
-              for (final d in sys.disks) _Meter(d.name, '${(d.used / 1e9).round()} / ${(d.total / 1e9).round()} GB', d.total == 0 ? null : d.used / d.total),
+              _NetGraph(history),
               _Pair('Down', '${megabits(s.down)} Mb/s'),
               _Pair('Up', '${megabits(s.up)} Mb/s'),
               _Meter(
@@ -186,4 +186,27 @@ class _Meter extends StatelessWidget {
         Bar(part, color: color),
         if (detail != null) Text(detail!, style: Theme.of(context).textTheme.bodySmall!.copyWith(color: C.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
       ]);
+}
+
+/// The last minute of the network: download in blue over upload in violet, on one scale.
+class _NetGraph extends StatelessWidget {
+  const _NetGraph(this.history);
+  final List<Stats> history;
+
+  @override
+  Widget build(BuildContext context) {
+    final down = [for (final h in history) h.down * 8 / 1e6], up = [for (final h in history) h.up * 8 / 1e6];
+    // both lines share the taller one's scale
+    final floor = [1.0, ...down, ...up].reduce((a, b) => a > b ? a : b);
+    return SizedBox(
+      height: 56,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.line), bottom: BorderSide(color: C.line))),
+        child: Stack(fit: StackFit.expand, children: [
+          History(values: up, color: C.violet, floor: floor),
+          History(values: down, color: C.accent, floor: floor),
+        ]),
+      ),
+    );
+  }
 }
