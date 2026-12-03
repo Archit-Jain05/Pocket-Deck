@@ -340,30 +340,15 @@ class _Base extends CustomPainter {
     _platter(canvas);
   }
 
-  /// The platter's thick machined rim, as on a DJ deck: brushed metal catching
-  /// the light, with two rows of strobe dots round it.
+  /// The platter's shadow. The machined rim and the mat turn with the record (see [_Strobe]).
   void _platter(Canvas canvas) {
     const c = Turntable.centre, rim = Turntable.rim;
-    final all = Rect.fromCircle(center: c, radius: rim);
     canvas.drawCircle(
         c,
         rim + 1.6,
         Paint()
           ..color = const Color(0xB0000000)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2));
-    canvas.drawCircle(
-        c,
-        rim,
-        Paint()
-          ..shader = const SweepGradient(
-            colors: [Color(0xFF3A3C41), Color(0xFF17181B), Color(0xFF55575E), Color(0xFF1A1B1F), Color(0xFF45474D), Color(0xFF141518), Color(0xFF3A3C41)],
-            stops: [0, 0.16, 0.36, 0.52, 0.68, 0.85, 1],
-          ).createShader(all));
-    canvas.drawCircle(c, rim - 0.4, _line(const Color(0xFF9A9DA4), 0.8)); // the bevel
-    // the groove the progress ring runs in, and the mat the record sits on
-    canvas.drawCircle(c, rim - 8, _line(const Color(0xFF6C6F76), 0.7));
-    canvas.drawCircle(c, Turntable.ring + 0.8, _fill(const Color(0xFF0B0B0D)));
-    canvas.drawCircle(c, Turntable.ring, _line(const Color(0x1AFFFFFF), 1.2));
   }
 
   @override
@@ -392,7 +377,7 @@ class _SpotifyMark extends CustomPainter {
   bool shouldRepaint(_SpotifyMark old) => false;
 }
 
-/// The strobe dots round the platter's rim. They turn with the record.
+/// The platter's machined rim and its strobe dots. They turn with the record.
 class _Strobe extends CustomPainter {
   const _Strobe();
 
@@ -400,6 +385,28 @@ class _Strobe extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final unit = size.width / (2 * (Turntable.rim + 2));
     final c = size.center(Offset.zero);
+    const rim = Turntable.rim;
+    // the machined metal, its bevel and the groove: all turn, so the light on it moves
+    canvas.save();
+    canvas.translate(c.dx, c.dy);
+    canvas.scale(unit);
+    canvas.translate(-Turntable.centre.dx, -Turntable.centre.dy);
+    const centre = Turntable.centre;
+    final all = Rect.fromCircle(center: centre, radius: rim);
+    canvas.drawCircle(
+        centre,
+        rim,
+        Paint()
+          ..shader = const SweepGradient(
+            colors: [Color(0xFF3A3C41), Color(0xFF17181B), Color(0xFF55575E), Color(0xFF1A1B1F), Color(0xFF45474D), Color(0xFF141518), Color(0xFF3A3C41)],
+            stops: [0, 0.16, 0.36, 0.52, 0.68, 0.85, 1],
+          ).createShader(all));
+    canvas.drawCircle(centre, rim - 0.4, _line(const Color(0xFF9A9DA4), 0.8)); // the bevel
+    canvas.drawCircle(centre, rim - 8, _line(const Color(0xFF6C6F76), 0.7)); // the groove
+    // the mat the record sits on
+    canvas.drawCircle(centre, Turntable.ring + 0.8, _fill(const Color(0xFF0B0B0D)));
+    canvas.drawCircle(centre, Turntable.ring, _line(const Color(0x1AFFFFFF), 1.2));
+    canvas.restore();
     final light = _fill(const Color(0xFFD9DCE3)), dim = _fill(const Color(0xFF6A6D75));
     for (final (radius, dot, count) in const [(Turntable.rim - 2.6, 1.05, 168), (Turntable.rim - 5.8, 1.35, 120)]) {
       for (var i = 0; i < count; i++) {
