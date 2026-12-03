@@ -28,6 +28,9 @@ class Store {
   /// The Bluetooth device to fall back to when there's no cable, and its name.
   String? btAddress, btName;
 
+  /// The laptop on Wi-Fi, as it said over the cable (Mac Desk).
+  WifiInfo? wifi;
+
   /// Names under the icons on pinned tiles (off: bigger icons, no names).
   final showAppLabels = ValueNotifier(false);
 
@@ -62,6 +65,11 @@ class Store {
       s.trackpadSpeed.value = ((j['trackpadSpeed'] as num?)?.toDouble() ?? 1).clamp(0.5, 2.5);
       s.place = Place.fromJson(j['place']);
       try {
+        if (j['wifi'] case final Map<String, Object?> w) s.wifi = WifiInfo.fromJson(w);
+      } on TypeError {
+        // unreadable: learnt again on the cable
+      }
+      try {
         final layout = j['layout'];
         if (layout is Map<String, Object?>) s.layout = Layout.fromJson(layout);
         if (s.layout?.pages.isEmpty ?? false) s.layout = null;
@@ -81,7 +89,7 @@ class Store {
   /// Saves what's here now. Saves run one after another in the order asked
   /// (callers often don't wait), so the last one asked for is what's kept.
   Future<void> save() {
-    final json = jsonEncode({'token': token, 'device': device, 'btAddress': btAddress, 'btName': btName, 'showAppLabels': showAppLabels.value, 'stayBright': stayBright.value, 'trackpadSpeed': trackpadSpeed.value, 'pagesOpen': pagesOpen.value, 'showLyrics': showLyrics.value, 'cassette': cassette.value, 'layout': layout?.toJson(), 'place': place?.toJson()});
+    final json = jsonEncode({'token': token, 'device': device, 'btAddress': btAddress, 'btName': btName, 'showAppLabels': showAppLabels.value, 'stayBright': stayBright.value, 'trackpadSpeed': trackpadSpeed.value, 'pagesOpen': pagesOpen.value, 'showLyrics': showLyrics.value, 'cassette': cassette.value, 'layout': layout?.toJson(), 'place': place?.toJson(), 'wifi': wifi?.toJson()});
     return _saving = _saving.catchError((Object _) {}).then((_) => _write(json));
   }
 
@@ -200,8 +208,9 @@ class Session {
       return;
     }
     switch (m) {
-      case Welcome(:final laptop, :final token):
+      case Welcome(:final laptop, :final token, :final wifi):
         store.token = token;
+        store.wifi = wifi; // only the laptop that just answered: none if it doesn't listen on the network
         unawaited(store.save());
         this.laptop.value = laptop;
         _everConnected = true;

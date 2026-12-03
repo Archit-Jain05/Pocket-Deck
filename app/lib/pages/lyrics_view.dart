@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 
 import '../look/look.dart';
 import '../lyrics.dart';
@@ -11,7 +12,8 @@ import '../weather.dart' show Fetch;
 
 /// The words of what's playing. Timed lyrics roll like film credits: the line
 /// being sung large, glowing and centred, the rest smaller and fading away
-/// above and below. Untimed ones scroll by hand.
+/// above and below; tapping one plays the song from that line. Untimed ones
+/// scroll by hand.
 class LyricsView extends StatefulWidget {
   const LyricsView({super.key, required this.session, required this.media, required this.fetch});
   final Session session;
@@ -22,7 +24,7 @@ class LyricsView extends StatefulWidget {
   State<LyricsView> createState() => _LyricsViewState();
 }
 
-class _LyricsViewState extends State<LyricsView> {
+class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateMixin {
   static const _lead = 0.3; // seconds: show a line just as it starts to be sung
   static const _long = 34; // characters: more than about two rows' worth
   late final Timer _tick;
@@ -32,6 +34,17 @@ class _LyricsViewState extends State<LyricsView> {
   var _ask = 0; // only the latest song's answer counts
   var _keys = <GlobalKey>[]; // one per line, to bring it to the middle
   Object? _placed; // the line and height last centred
+
+  // The roll glides between lines by hand: a scroll view animating itself
+  // ignores taps while it moves, and the lines are there to be tapped.
+  final _scroll = ScrollController();
+  late final _glide = AnimationController(vsync: this)..addListener(_glideStep);
+  var _from = 0.0, _to = 0.0;
+
+  // A line tapped: shown as sung until the laptop says the song has moved there.
+  int? _held;
+  double? _heldAt;
+  Timer? _letGo;
 
   MediaState get m => widget.media;
   String get _key => '${m.title}\n${m.artist}';
@@ -47,8 +60,11 @@ class _LyricsViewState extends State<LyricsView> {
   void didUpdateWidget(LyricsView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if ('${oldWidget.media.title}\n${oldWidget.media.artist}' != _key) {
+      _release();
       _find();
     } else {
+      // Word from the laptop that it's there now ends the wait.
+      if (_heldAt case final at? when (m.position - at).abs() < 2.5) _release();
       _line = _now();
     }
   }
@@ -56,7 +72,37 @@ class _LyricsViewState extends State<LyricsView> {
   @override
   void dispose() {
     _tick.cancel();
+    _letGo?.cancel();
+    _glide.dispose();
+    _scroll.dispose();
     super.dispose();
+  }
+
+  void _glideStep() {
+    if (_scroll.hasClients) _scroll.jumpTo(_from + (_to - _from) * Curves.easeInOutCubic.transform(_glide.value));
+  }
+
+  /// Plays the song from line [i], which is shown as sung straight away.
+  void _jump(int i) {
+    final at = _words!.lines[i].at;
+    widget.session.send(MediaSeek(at));
+    _letGo?.cancel();
+    // A player that ignores it says nothing: show where the song really is again.
+    _letGo = Timer(const Duration(seconds: 3), () {
+      _release();
+      _follow();
+    });
+    setState(() {
+      _held = i;
+      _heldAt = at;
+      _line = i;
+    });
+  }
+
+  void _release() {
+    _letGo?.cancel();
+    _letGo = null;
+    _held = _heldAt = null;
   }
 
   Future<void> _find() async {
@@ -77,7 +123,7 @@ class _LyricsViewState extends State<LyricsView> {
     });
   }
 
-  int _now() => _words == null || !_words!.synced ? -1 : lineAt(_words!.lines, positionNow(m, widget.session.mediaAge.elapsed) + _lead);
+  int _now() => _words == null || !_words!.synced ? -1 : _held ?? lineAt(_words!.lines, positionNow(m, widget.session.mediaAge.elapsed) + _lead);
 
   void _follow() {
     final line = _now();
@@ -109,10 +155,19 @@ class _LyricsViewState extends State<LyricsView> {
     final first = _placed == null;
     _placed = place;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || line >= _keys.length) return;
-      if (_keys[line].currentContext case final c?) {
-        Scrollable.ensureVisible(c, alignment: 0.5, duration: first ? Duration.zero : over, curve: Curves.easeInOutCubic);
-      }
+      if (!mounted || line >= _keys.length || !_scroll.hasClients) return;
+      final box = _keys[line].currentContext?.findRenderObject();
+      final viewport = box == null ? null : RenderAbstractViewport.maybeOf(box);
+      if (box == null || viewport == null) return;
+      final p = _scroll.position;
+      final to = viewport.getOffsetToReveal(box, 0.5).offset.clamp(p.minScrollExtent, p.maxScrollExtent);
+      _glide.stop();
+      if (first || over == Duration.zero) return _scroll.jumpTo(to);
+      _from = p.pixels;
+      _to = to;
+      _glide
+        ..duration = over
+        ..forward(from: 0);
     });
   }
 
@@ -124,6 +179,7 @@ class _LyricsViewState extends State<LyricsView> {
     if (_keys.length != words.lines.length) _keys = [for (final _ in words.lines) GlobalKey()];
     final at = _line;
     final half = height / 2;
+    final seek = m.canSeek;
     _centre(at < 0 ? 0 : at, height, over);
     final style = Theme.of(context).textTheme.headlineSmall!.copyWith(fontSize: size, height: 1.15, fontWeight: FontWeight.w700, letterSpacing: -0.3);
     Widget line(int i) {
@@ -139,16 +195,26 @@ class _LyricsViewState extends State<LyricsView> {
             scale: now ? 1 : 0.68, // laid out full size, so nothing reflows as it grows
             duration: over,
             curve: Curves.easeOutCubic,
-            child: Text(
-              words.lines[i].text,
-              textAlign: TextAlign.center,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: style.copyWith(
-                // a long line is set a little smaller, so its neighbours still show
-                fontSize: words.lines[i].text.length > _long ? size * 0.8 : size,
-                color: now ? const Color(0xFFFFFFFF) : const Color(0xFFC9D4EA),
-                shadows: now ? [Shadow(color: C.accent.withValues(alpha: 0.65), blurRadius: 24), const Shadow(color: Color(0xCC000000), blurRadius: 6, offset: Offset(0, 2))] : null,
+            // Only the words take the tap: beside them, full screen's tap-to-leave still works.
+            child: Center(
+              child: Semantics(
+                button: seek,
+                onTapHint: seek ? 'play from this line' : null,
+                child: GestureDetector(
+                  onTap: seek ? () => _jump(i) : null,
+                  child: Text(
+                    words.lines[i].text,
+                    textAlign: TextAlign.center,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: style.copyWith(
+                      // a long line is set a little smaller, so its neighbours still show
+                      fontSize: words.lines[i].text.length > _long ? size * 0.8 : size,
+                      color: now ? const Color(0xFFFFFFFF) : const Color(0xFFC9D4EA),
+                      shadows: now ? [Shadow(color: C.accent.withValues(alpha: 0.65), blurRadius: 24), const Shadow(color: Color(0xCC000000), blurRadius: 6, offset: Offset(0, 2))] : null,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -168,6 +234,7 @@ class _LyricsViewState extends State<LyricsView> {
       ).createShader(r),
       child: SingleChildScrollView(
         key: ValueKey(_key),
+        controller: _scroll,
         physics: const NeverScrollableScrollPhysics(),
         // room for the first and last lines to reach the middle
         padding: EdgeInsets.symmetric(vertical: half),

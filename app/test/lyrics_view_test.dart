@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketdeck/pages/media_page.dart';
 import 'package:pocketdeck/pages/turntable.dart';
+import 'package:pocketdeck/protocol/msg.dart';
 
 import 'fake_session.dart';
 import 'media_fakes.dart';
@@ -83,6 +84,42 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(colourOf(tester, 'Weightless line three'), now);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('tapping a line plays from there: it shows as sung at once, and stays while the laptop catches up', (tester) async {
+    session.store.showLyrics.value = true;
+    session.media.value = media(state: 'paused', position: 42);
+    await open(tester, size: const Size(900, 900)); // the lines either side in full view
+    await tester.pump(const Duration(milliseconds: 400));
+    final sung = colourOf(tester, 'Weightless line two');
+    await tester.tap(find.text('Weightless line one'));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(session.sent.whereType<MediaSeek>().single.position, 1);
+    expect(colourOf(tester, 'Weightless line one'), sung);
+    await tester.pump(const Duration(seconds: 1)); // the old position doesn't pull it back
+    expect(colourOf(tester, 'Weightless line one'), sung);
+    session.media.value = media(state: 'paused', position: 1); // the laptop: it's there
+    await tester.pump(const Duration(seconds: 4));
+    expect(colourOf(tester, 'Weightless line one'), sung);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets("a player that ignores the seek gets its own place back; one that can't seek isn't offered it", (tester) async {
+    session.store.showLyrics.value = true;
+    session.media.value = media(state: 'paused', position: 42);
+    await open(tester, size: const Size(900, 900)); // the lines either side in full view
+    await tester.pump(const Duration(milliseconds: 400));
+    final sung = colourOf(tester, 'Weightless line two');
+    await tester.tap(find.text('Weightless line one'));
+    await tester.pump(const Duration(seconds: 4));
+    expect(colourOf(tester, 'Weightless line two'), sung);
+    session.sent.clear();
+    session.media.value = media(state: 'paused', position: 42, canSeek: false);
+    await tester.pump();
+    await tester.tap(find.text('Weightless line one'), warnIfMissed: false);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(session.sent.whereType<MediaSeek>(), isEmpty);
     await tester.pumpWidget(const SizedBox());
   });
 

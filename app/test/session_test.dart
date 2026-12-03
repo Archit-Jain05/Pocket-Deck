@@ -89,6 +89,18 @@ void main() {
     expect(session.pairFailed.value, isFalse);
   });
 
+  test('a welcome keeps where that laptop is on Wi-Fi, and one without forgets it', () async {
+    session.start();
+    await settle();
+    const mac = WifiInfo(host: 'MacBook-Pro.local', addresses: ['192.168.0.239'], port: 47322, cert: 'AAAA');
+    links.single.receive(const Welcome(v: 1, laptop: 'MacBook Pro', token: 'tok', wifi: mac));
+    await settle();
+    expect(store.wifi?.host, 'MacBook-Pro.local');
+    links.single.receive(const Welcome(v: 1, laptop: 'LOQ', token: 'tok')); // a laptop that doesn't listen on the network
+    await settle();
+    expect(store.wifi, isNull);
+  });
+
   test('welcome stores the token and connects', () async {
     session.start();
     await settle();

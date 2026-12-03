@@ -4,7 +4,7 @@ Newline-delimited UTF-8 JSON, both directions. One message per line. Every messa
 
 - A line longer than 1 048 576 bytes is a protocol error and closes the connection.
 - Until a connection has sent a valid `hello` (with a known token) or `pair`, only `hello` and `pair` are read; everything else is ignored.
-- Links: TCP `127.0.0.1:47321` (over USB via `adb reverse`), or Bluetooth RFCOMM service `6f1a8f2e-3b7c-4d5a-9e21-5c7b0d4e8a13`.
+- Links: TCP `127.0.0.1:47321` (over USB via `adb reverse`), or Bluetooth RFCOMM service `6f1a8f2e-3b7c-4d5a-9e21-5c7b0d4e8a13`. Mac Desk also listens on Wi-Fi: TLS on port 47322 with its own self-signed certificate, which the phone learns from `welcome`'s `wifi` over the cable and is the only one it accepts there. `pair` is refused over Wi-Fi: pairing takes the cable.
 
 Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0..100 for CPU and GPU %, °C for temperatures. A figure the laptop can't read is `null`.
 
@@ -21,7 +21,8 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 | `volume` | `op` `up` \| `down` \| `mute` \| `set`, `level` 0..1? | Master volume. `level` only with `set`. |
 | `icon_get` | `key` string | Ask for an icon by key. |
 | `mouse` | `op` `move` \| `scroll` \| `zoom` \| `left` \| `right` \| `down` \| `up` \| `switch` \| `switch_end` \| `switch_cancel`, `dx` int, `dy` int | The trackpad. `move`: pixels. `scroll`: wheel units (120 a notch). `zoom`: `dy` wheel units with Ctrl held. `switch`: open the window switcher (Alt held) and move one window, back if `dx` < 0; `switch_end` picks it, `switch_cancel` closes it. Distances are clamped to 2000; a held button is released after 10 s of silence. |
-| `claude_start` | `id` string, `resume` bool | Open Claude Code in a new terminal on the laptop: `resume` reopens the listed session, otherwise a new one starts in its folder. |
+| `claude_start` | `id` string, `resume` bool | Open Claude Code in a new terminal on the laptop: `resume` reopens the listed session (if it's `open`, its terminal tab comes to the front instead), otherwise a new one starts in its folder. |
+| `claude_close` | `id` string | End a listed session that's `open`: Claude Code quits and its terminal tab closes, as if closed by hand; the conversation stays saved and listed. |
 | `claude_switch` | `number` int | `cswap switch` to a listed account. |
 | `repo_open` | `id` string | Open a listed repository's GitHub page in the laptop's browser. |
 | `apps_get` | — | Ask for the app list. |
@@ -39,17 +40,17 @@ Units: bytes for memory, bytes per second for network, 0..1 for volume levels, 0
 
 | `t` | Fields | Meaning |
 |---|---|---|
-| `welcome` | `v` int, `laptop` string, `token` string | Connection accepted. Keep the token. |
+| `welcome` | `v` int, `laptop` string, `token` string, `wifi` {`host` string (its Name.local), `addresses` string[] (IPv4 now), `port` int, `cert` string (its TLS certificate, DER in base64)}? | Connection accepted. Keep the token. `wifi`: where this laptop listens on the network (Mac Desk only; left out otherwise); keep it to reach the laptop there next time, and forget it when a welcome comes without one. |
 | `denied` | `reason` `pair` \| `token` \| `version` | Connection not accepted. `pair`: needs pairing. |
 | `windows` | `items` WinItem[] | The taskbar windows. Sent on pairing and whenever it changes. |
 | `apps` | `items` AppItem[] | Reply to `apps_get`. |
 | `icon` | `key` string, `png` base64 | 256×256 PNG. Reply to `icon_get`. Artwork (`art:` keys) is a JPEG, and is sent unasked just before the `media_state` that names a new one. |
 | `volume_state` | `level` 0..1, `muted` bool | Sent on pairing and whenever it changes. |
 | `game` | `state` `started` \| `ended`, `name` string, `pid` int | A game started or ended. |
-| `stats` | `cpu` %, `gpu` %?, `cpuTemp` °C?, `gpuTemp` °C?, `ramUsed` bytes, `ramTotal` bytes, `down` B/s, `up` B/s, `fps`? | Every second while subscribed. |
+| `stats` | `cpu` %, `gpu` %?, `cpuTemp` °C?, `gpuTemp` °C?, `ramUsed` bytes, `ramTotal` bytes, `down` B/s, `up` B/s, `fps`?, `fpsNote` string? (left out unless a game is on with no `fps`: why, as the Mac says it) | Every second while subscribed. |
 | `system` | see below | The rest of the system, after each `stats` while a phone is subscribed. |
 | `system_state` | `wifi` bool?, `network` string?, `bluetooth` bool?, `brightness` 0..100?, `micMuted` bool?, `powerMode` 0..2?, `batterySaver` bool? | While subscribed: at once, every 2 s and after each `system_set`. `null`: the laptop can't offer it (`network`: no Wi-Fi network joined). Volume and its mute stay on `volume` / `volume_state`. `batterySaver` can only be read. Airplane mode, night light and Do Not Disturb have no supported Windows API, so they aren't here. |
-| `claude` | `sessions` {`id`, `name`}[] (at most 200) | While `claude` is subscribed (`widget_sub`), when it changes: most recently used first, then keeping their places. Only titles cross the link, no paths or chat text. |
+| `claude` | `sessions` {`id`, `name`, `open` bool? (running in a terminal now; left out when not, or when the laptop can't tell)}[] (at most 200) | While `claude` is subscribed (`widget_sub`), when it changes: most recently used first, then keeping their places. Only titles cross the link, no paths or chat text. |
 | `github` | `available`, `login`, `total`, `followers`, `repoCount`, `from` (date), `weeks` string[] (7 levels `0`–`4`, Sunday first, `.` = no day), `repos` {`id`, `name`, `private`, `stars`, `language`?, `color`?, `pushedAt`?}[] (at most 100) | While `github` is subscribed; read with the GitHub CLI at most every 10 minutes. No tokens or addresses cross the link. |
 | `error` | `message` string | Something the phone asked for failed. Shown to the user. |
 | `commands` | `items` CommandItem[] | Reply to `commands_get`. |

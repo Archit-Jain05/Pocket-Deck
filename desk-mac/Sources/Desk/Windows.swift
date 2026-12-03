@@ -48,7 +48,7 @@ final class WindowList {
     func apply(_ hwnd: Int, op: String) throws -> Bool {
         guard let (w, app) = elements[hwnd] else { return false }
         switch op {
-        case "front": front(w, app)
+        case "front": Self.front(w, app)
         case "minimise": AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanTrue)
         case "toggle":
             let minimised = (attribute(w, kAXMinimizedAttribute) as Bool?) ?? false
@@ -56,7 +56,7 @@ final class WindowList {
             if app.isActive && !minimised && focused.map({ CFEqual($0, w) }) == true {
                 AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanTrue)
             } else {
-                front(w, app)
+                Self.front(w, app)
             }
         case "close":
             if let button: AXUIElement = attribute(w, kAXCloseButtonAttribute) {
@@ -68,7 +68,7 @@ final class WindowList {
     }
 
     /// Unminimised, raised, and its app brought to the front.
-    private func front(_ w: AXUIElement, _ app: NSRunningApplication) {
+    static func front(_ w: AXUIElement, _ app: NSRunningApplication) {
         AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
         AXUIElementPerformAction(w, kAXRaiseAction as CFString)
         AXUIElementSetAttributeValue(w, kAXMainAttribute as CFString, kCFBooleanTrue)

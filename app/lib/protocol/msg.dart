@@ -38,7 +38,12 @@ sealed class Msg {
         'apps_get' => const AppsGet(),
         'mouse' => MouseCmd(op: j['op'] as String, dx: j['dx'] as int? ?? 0, dy: j['dy'] as int? ?? 0),
         'stats_sub' => StatsSub(j['on'] as bool),
-        'welcome' => Welcome(v: j['v'] as int, laptop: j['laptop'] as String, token: j['token'] as String),
+        'welcome' => Welcome(
+            v: j['v'] as int,
+            laptop: j['laptop'] as String,
+            token: j['token'] as String,
+            wifi: j['wifi'] == null ? null : WifiInfo.fromJson(j['wifi'] as Map<String, Object?>),
+          ),
         'denied' => Denied(j['reason'] as String),
         'windows' => Windows([for (final i in j['items'] as List) WinItem.fromJson(i as Map<String, Object?>)]),
         'apps' => Apps([for (final i in j['items'] as List) AppItem.fromJson(i as Map<String, Object?>)]),
@@ -55,6 +60,7 @@ sealed class Msg {
             down: _d(j['down']),
             up: _d(j['up']),
             fps: _dn(j['fps']),
+            fpsNote: j['fpsNote'] as String?,
           ),
         'system' => SystemStats.fromJson(j),
         'error' => ErrorMsg(j['message'] as String),
@@ -188,13 +194,33 @@ class MouseCmd extends Msg {
 // Laptop → phone
 
 class Welcome extends Msg {
-  const Welcome({required this.v, required this.laptop, required this.token});
+  const Welcome({required this.v, required this.laptop, required this.token, this.wifi});
   final int v;
   final String laptop, token;
+
+  /// Where a laptop that listens on the network can be reached (Mac Desk).
+  final WifiInfo? wifi;
   @override
   String get t => 'welcome';
   @override
-  Map<String, Object?> get fields => {'v': v, 'laptop': laptop, 'token': token};
+  Map<String, Object?> get fields => {'v': v, 'laptop': laptop, 'token': token, 'wifi': ?wifi?.toJson()};
+}
+
+/// The laptop on the network: its name (Name.local), its addresses when it
+/// said so, the port, and its TLS certificate (DER, base64), the only one the
+/// phone accepts there.
+class WifiInfo {
+  const WifiInfo({required this.host, required this.addresses, required this.port, required this.cert});
+  final String host, cert;
+  final List<String> addresses;
+  final int port;
+  factory WifiInfo.fromJson(Map<String, Object?> j) => WifiInfo(
+        host: j['host'] as String,
+        addresses: (j['addresses'] as List).cast<String>(),
+        port: j['port'] as int,
+        cert: j['cert'] as String,
+      );
+  Map<String, Object?> toJson() => {'host': host, 'addresses': addresses, 'port': port, 'cert': cert};
 }
 
 /// [reason] is pair, token or version.
@@ -268,9 +294,13 @@ class Stats extends Msg {
     required this.down,
     required this.up,
     this.fps,
+    this.fpsNote,
   });
   final double cpu;
   final double? gpu, cpuTemp, gpuTemp, fps;
+
+  /// Why there's no frame rate while a game is on, from a laptop that can say.
+  final String? fpsNote;
   final int ramUsed, ramTotal;
   final double down, up;
   @override
@@ -286,6 +316,7 @@ class Stats extends Msg {
         'down': down,
         'up': up,
         'fps': fps,
+        'fpsNote': ?fpsNote,
       };
 }
 

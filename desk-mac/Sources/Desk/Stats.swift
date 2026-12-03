@@ -7,13 +7,19 @@ final class StatsSampler {
     private var lastTicks: (busy: UInt64, total: UInt64)?
     private var lastBytes: (down: UInt64, up: UInt64, at: Date)?
 
-    func sample() -> [String: Any] {
+    /// The `stats` message; the GPU and temperatures come from the sensors,
+    /// the frame rate from the frame counter, and `fpsNote` says why there's
+    /// no frame rate while a game is on.
+    func sample(gpu: Double?, cpuTemp: Double?, gpuTemp: Double?, fps: Double?, fpsNote: String?) -> [String: Any] {
         let (used, total) = memory()
         let (down, up) = network()
-        return [
-            "t": "stats", "cpu": cpu(), "gpu": NSNull(), "cpuTemp": NSNull(), "gpuTemp": NSNull(),
-            "ramUsed": used, "ramTotal": total, "down": down, "up": up, "fps": NSNull(),
+        func or(_ v: Double?) -> Any { v.map { ($0 * 10).rounded() / 10 } ?? NSNull() }
+        var m: [String: Any] = [
+            "t": "stats", "cpu": cpu(), "gpu": or(gpu), "cpuTemp": or(cpuTemp), "gpuTemp": or(gpuTemp),
+            "ramUsed": used, "ramTotal": total, "down": down, "up": up, "fps": or(fps),
         ]
+        if let fpsNote { m["fpsNote"] = fpsNote }
+        return m
     }
 
     /// Busy share of all cores since the last sample, 0–100.

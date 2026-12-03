@@ -4,8 +4,9 @@ import Testing
 
 final class FakeConn: Connection {
     let id: String
+    let overNetwork: Bool
     var sent: [Msg] = []
-    init(_ id: String) { self.id = id }
+    init(_ id: String, overNetwork: Bool = false) { self.id = id; self.overNetwork = overNetwork }
     func send(_ m: Msg) { sent.append(m) }
     func close() {}
 }
@@ -48,6 +49,29 @@ func tempFile() -> URL { FileManager.default.temporaryDirectory.appendingPathCom
         #expect(a.sent.count == 1)
         #expect(a.sent[0]["reason"] as? String == "pair")
         #expect(handler.commands.isEmpty)
+    }
+
+    @Test func overTheNetworkAPairedPhoneGetsInButANewOneCantPair() {
+        let code = pairing.open()
+        let wifi = FakeConn("wifi", overNetwork: true)
+        hub.onLine(wifi, #"{"t":"pair","code":"\#(code)","device":"iPhone"}"#)
+        #expect(wifi.sent.map { $0["t"] as? String } == ["denied"]) // the right code, but pairing takes the cable
+        let cable = FakeConn("cable")
+        hub.onLine(cable, #"{"t":"pair","code":"\#(code)","device":"iPhone"}"#)
+        let token = cable.sent[0]["token"] as! String
+        let back = FakeConn("wifi2", overNetwork: true)
+        hub.onLine(back, #"{"t":"hello","v":1,"device":"iPhone","token":"\#(token)"}"#)
+        #expect(back.sent[0]["t"] as? String == "welcome")
+    }
+
+    @Test func welcomeSaysWhereTheMacIsOnTheNetworkWhenItListensThere() {
+        let a = FakeConn("a")
+        hub.onLine(a, #"{"t":"pair","code":"\#(pairing.open())","device":"iPhone"}"#)
+        #expect(a.sent[0]["wifi"] == nil)
+        hub.wifi = { ["host": "Mac.local", "addresses": ["192.168.1.5"], "port": 47322, "cert": "AAAA"] }
+        let b = FakeConn("b")
+        hub.onLine(b, #"{"t":"hello","v":1,"device":"iPhone","token":"\#(a.sent[0]["token"] as! String)"}"#)
+        #expect((b.sent[0]["wifi"] as? Msg)?["host"] as? String == "Mac.local")
     }
 
     @Test func theRightCodePairsAndTheTokenWorksNextTime() {
@@ -210,6 +234,23 @@ extension PairingStore {
 }
 
 @Suite struct ClaudeTests {
+    @Test func onlyAShellIsHungUpToCloseTheTab() {
+        #expect(["-zsh", "zsh", "bash", "fish"].allSatisfy(ClaudeSessions.isShell))
+        #expect(!["stable", "Terminal", "tmux", "node", "claude", "login", ""].contains(where: ClaudeSessions.isShell))
+    }
+
+    @Test func openSessionsAreTheInteractiveOnesStillRunning() {
+        let a = "5d54f340-eb79-465f-8698-fed061f4cc04", b = "57c474a7-ccbc-4c64-aafa-7ce0eff8de17", c = "9b285f4c-0000-4000-8000-000000000001"
+        let files = [
+            #"{"pid":1641,"sessionId":"\#(a)","cwd":"/x","kind":"interactive","status":"busy"}"#, // open
+            #"{"pid":39597,"sessionId":"\#(b)","kind":"bg"}"#, // in the background: no terminal
+            #"{"pid":777,"sessionId":"\#(c)","kind":"interactive"}"#, // its process has gone
+            #"{"pid":12,"sessionId":"not a session"}"#,
+            "{cut off",
+        ].map { Data($0.utf8) }
+        #expect(ClaudeSessions.running(files, isClaude: { $0 != 777 }) == [a: 1641])
+    }
+
     @Test func yourNameBeatsClaudesTitle() {
         let lines = [
             #"{"type":"ai-title","aiTitle":"Fix   the\nbuild"}"#,
@@ -284,5 +325,76 @@ extension PairingStore {
         #expect(SpotifyAuth.isClientId("0123456789abcdef0123456789abcdef") && !SpotifyAuth.isClientId("nope"))
         #expect(SpotifyAuth.isTrack("spotify:track:4uLU6hMCjMI75M1A2tKUQC"))
         #expect(!SpotifyAuth.isTrack("spotify:local:Artist:Album:Song:200") && !SpotifyAuth.isTrack("spotify:track:x&uris=y"))
+    }
+}
+
+@Suite struct GameDetectorTests {
+    let t0 = Date(timeIntervalSince1970: 1_000_000)
+    let steam = "/Users/me/Library/Application Support/Steam/steamapps/common"
+
+    func detector(always: Set<String> = [], never: Set<String> = GameRules.defaultNever) -> GameDetector {
+        GameDetector(rules: GameRules(folders: [steam], always: always, never: never))
+    }
+
+    func app(_ id: String, pid: Int32 = 42, path: String = "/Applications/X.app", category: String? = nil, covers: Bool = false) -> FrontApp {
+        FrontApp(pid: pid, id: id, name: "Game \(pid)", path: path, category: category, coversScreen: covers)
+    }
+
+    /// Feeds the same front app for `seconds`, one sample a second; the events that came out.
+    func run(_ d: GameDetector, _ front: FrontApp?, from: Int = 0, seconds: Int, gpu: Double? = nil, running: Set<Int32> = [42]) -> [GameEvent] {
+        (from..<(from + seconds)).compactMap { d.sample(GameSample(at: t0.addingTimeInterval(TimeInterval($0)), front: front, gpuLoad: gpu, running: running)) }
+    }
+
+    @Test func aGameByItsCategoryStartsAfterThreeSecondsInFront() {
+        let d = detector()
+        let g = app("com.larian.bg3", category: "public.app-category.role-playing-games")
+        #expect(run(d, g, seconds: 3).isEmpty)
+        #expect(run(d, g, from: 3, seconds: 1) == [GameEvent(state: "started", name: "Game 42", pid: 42)])
+        #expect(d.current?.state == "started")
+    }
+
+    @Test func steamFoldersAndMarkedAppsCountWhateverTheirCategory() {
+        #expect(detector().isCandidate(app("x", path: steam + "/Hades/Hades.app"), gpuLoad: 0))
+        #expect(detector(always: ["com.me.thing"]).isCandidate(app("com.me.thing"), gpuLoad: 0))
+        #expect(!detector().isCandidate(app("com.apple.Notes", category: "public.app-category.productivity"), gpuLoad: 0))
+    }
+
+    @Test func fullScreenWithABusyGpuCountsButBrowsersNever() {
+        let d = detector()
+        #expect(d.isCandidate(app("com.unknown.port", covers: true), gpuLoad: 75))
+        #expect(!d.isCandidate(app("com.unknown.port", covers: true), gpuLoad: 30))
+        #expect(!d.isCandidate(app("com.unknown.port", covers: false), gpuLoad: 99))
+        #expect(!d.isCandidate(app("com.google.Chrome", covers: true), gpuLoad: 99))
+    }
+
+    @Test func goingToTheBackgroundDoesNotEndItQuittingDoes() {
+        let d = detector()
+        let g = app("com.larian.bg3", category: "public.app-category.games")
+        _ = run(d, g, seconds: 4)
+        #expect(run(d, app("com.apple.finder", pid: 7), from: 4, seconds: 5).isEmpty)
+        #expect(run(d, nil, from: 9, seconds: 1, running: []) == [GameEvent(state: "ended", name: "Game 42", pid: 42)])
+        #expect(d.current == nil)
+    }
+
+    @Test func switchingAwayBeforeItSettlesStartsNothing() {
+        let d = detector()
+        let g = app("com.larian.bg3", category: "public.app-category.games")
+        _ = run(d, g, seconds: 2)
+        _ = run(d, app("com.apple.finder", pid: 7), from: 2, seconds: 1)
+        #expect(run(d, g, from: 3, seconds: 3).isEmpty) // the clock starts again
+    }
+
+    @Test func markingItNotAGameEndsIt() {
+        let d = detector(never: [])
+        let g = app("com.larian.bg3", category: "public.app-category.games")
+        _ = run(d, g, seconds: 4)
+        d.rules.never.insert("com.larian.bg3")
+        #expect(run(d, g, from: 4, seconds: 1).first?.state == "ended")
+        #expect(run(d, g, from: 5, seconds: 5).isEmpty)
+    }
+
+    @Test func theMessageIsTheProtocols() {
+        let m = GameEvent(state: "started", name: "Hades", pid: 9).json
+        #expect(m["t"] as? String == "game" && m["name"] as? String == "Hades" && m["pid"] as? Int == 9)
     }
 }

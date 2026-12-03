@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketdeck/layout.dart';
 import 'package:pocketdeck/pages/claude_page.dart';
 import 'package:pocketdeck/pages/deck_view.dart';
+import 'package:pocketdeck/pages/tile.dart';
 import 'package:pocketdeck/protocol/msg.dart';
 
 import 'fake_session.dart';
@@ -41,6 +42,33 @@ void main() {
     await tester.tap(find.byTooltip('New session in the same folder as Chat 1'));
     await tester.pump();
     expect([for (final s in session.sent.whereType<ClaudeStart>()) (s.id, s.resume)], [('s2', true), ('s1', false)]);
+  });
+
+  testWidgets('an open session is outlined; tapping it goes to it, and its × closes it after asking', (tester) async {
+    session.widgets.claude.value = const ClaudeState([ClaudeSession(id: 's1', name: 'Chat 1', open: true), ClaudeSession(id: 's2', name: 'Chat 2')]);
+    await show(tester);
+    final tiles = tester.widgetList<DeckTile>(find.byType(DeckTile)).toList();
+    expect([for (final t in tiles) t.active], [true, false]);
+    expect(find.byTooltip('Close Chat 2'), findsNothing); // only an open one can be closed
+
+    await tester.tap(find.text('Chat 1'));
+    await tester.pump();
+    expect(find.text('Switching to Chat 1 on the laptop'), findsOneWidget);
+    expect(session.sent.whereType<ClaudeStart>().single.resume, isTrue); // the laptop goes to it rather than opening another
+
+    await tester.tap(find.byTooltip('Close Chat 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(session.sent.whereType<ClaudeClose>(), isEmpty);
+
+    await tester.tap(find.byTooltip('Close Chat 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Close it'));
+    await tester.pumpAndSettle();
+    expect(session.sent.whereType<ClaudeClose>().single.id, 's1');
+    // A new one in the same folder is still a tap away, in the other corner.
+    expect(find.byTooltip('New session in the same folder as Chat 1'), findsOneWidget);
   });
 
   testWidgets('two rows fill the page and every other session scrolls into view', (tester) async {

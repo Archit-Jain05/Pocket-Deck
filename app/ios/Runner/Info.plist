@@ -69,5 +69,7 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<false/>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>PocketDeck reaches your Mac over Wi-Fi when the cable isn't plugged in.</string>
 </dict>
 </plist>

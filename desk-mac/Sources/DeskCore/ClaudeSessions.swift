@@ -68,6 +68,28 @@ public enum ClaudeSessions {
         return all.filter { $0.continuedIn.map { !listed.contains($0) } ?? true }.map(\.session)
     }
 
+    /// A terminal's shell, by its process name (a login shell's starts with "-").
+    public static func isShell(_ name: String) -> Bool {
+        let bare = name.hasPrefix("-") ? String(name.dropFirst()) : name
+        return ["zsh", "bash", "fish", "sh", "dash", "ksh", "tcsh", "csh", "nu", "xonsh", "elvish"].contains(bare)
+    }
+
+    /// The sessions open in a terminal now, from Claude Code's own register
+    /// (~/.claude/sessions/<pid>.json, one per running Claude): session id →
+    /// its process. Background sessions have no terminal and aren't counted;
+    /// a file whose process is gone, or is no longer Claude, is skipped.
+    public static func running(_ files: [Data], isClaude: (Int32) -> Bool) -> [String: Int32] {
+        var out: [String: Int32] = [:]
+        for data in files {
+            guard let j = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                  let pid = (j["pid"] as? NSNumber)?.int32Value, pid > 1,
+                  let id = j["sessionId"] as? String, isSessionId(id),
+                  (j["kind"] as? String ?? "interactive") == "interactive", isClaude(pid) else { continue }
+            out[id] = pid
+        }
+        return out
+    }
+
     public static func isSessionId(_ s: String) -> Bool {
         UUID(uuidString: s) != nil && s.count == 36
     }

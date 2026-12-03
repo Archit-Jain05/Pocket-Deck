@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var handler = Handler(hub: hub)
     private lazy var server = TcpServer(hub: hub)
     private lazy var usb = UsbmuxLink(hub: hub)
+    private lazy var wifi = WifiServer(hub: hub)
     private var item: NSStatusItem!
     private var codeWindow: CodeWindow?
 
@@ -21,6 +22,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         handler.start()
         do { try server.start() } catch { NSLog("PocketDeck: can't listen on 47321: \(error)") }
         usb.start()
+        do {
+            try wifi.start()
+            hub.wifi = { [weak self] in self?.wifi.info() }
+        } catch {
+            NSLog("PocketDeck: no Wi-Fi link: \(error)") // the cable still works
+        }
 
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "square.grid.2x2", accessibilityDescription: "PocketDeck")
@@ -44,7 +51,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         let n = hub.connected
-        menu.addItem(withTitle: n == 0 ? "No device connected" : n == 1 ? "1 device connected" : "\(n) devices connected", action: nil, keyEquivalent: "")
+        let w = hub.connectedOverNetwork
+        let over = w == 0 ? "" : w == n ? " over Wi-Fi" : " (\(w) over Wi-Fi)"
+        menu.addItem(withTitle: (n == 0 ? "No device connected" : n == 1 ? "1 device connected" : "\(n) devices connected") + over, action: nil, keyEquivalent: "")
         if !AXIsProcessTrusted() {
             menu.addItem(withTitle: "Allow Accessibility…", action: #selector(openAccessibility), keyEquivalent: "").target = self
         }
@@ -56,6 +65,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(.separator())
         menu.addItem(withTitle: "Pair a device…", action: #selector(pair), keyEquivalent: "").target = self
+        if !FrameCounter.allowed {
+            menu.addItem(withTitle: "Turn on Game FPS…", action: #selector(turnOnFps), keyEquivalent: "").target = self
+        }
+        if let app = handler.games.lastFront {
+            menu.addItem(withTitle: "\(app.name) is a game", action: #selector(markGame), keyEquivalent: "").target = self
+            menu.addItem(withTitle: "\(app.name) isn't a game", action: #selector(markNotGame), keyEquivalent: "").target = self
+        }
         if handler.spotifyLikes.connected {
             menu.addItem(withTitle: "Disconnect Spotify likes", action: #selector(disconnectSpotify), keyEquivalent: "").target = self
         } else {
@@ -79,6 +95,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func connectSpotify() { handler.spotifyLikes.connect() }
+    @objc private func markGame() { handler.games.mark(isGame: true) }
+    @objc private func markNotGame() { handler.games.mark(isGame: false) }
+
+    /// The game stats page's FPS counts the game's frames on screen, which
+    /// macOS allows only with Screen Recording. Asked once; after that, the
+    /// setting is in System Settings.
+    @objc private func turnOnFps() {
+        NSApp.activate(ignoringOtherApps: true)
+        let a = NSAlert()
+        a.messageText = "Show game FPS on the phone"
+        a.informativeText = "PocketDeck counts how often a game's window shows a new frame. macOS only lets it see the window with Screen Recording turned on. Nothing is recorded or kept: it counts frames, at a tiny size, while a game is on and the phone's Game stats page is open.\n\nAfter turning it on, quit PocketDeck and open it again."
+        a.addButton(withTitle: "Continue")
+        a.addButton(withTitle: "Cancel")
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        if !CGRequestScreenCaptureAccess() {
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+        }
+    }
     @objc private func disconnectSpotify() { handler.spotifyLikes.disconnect() }
 
     @objc private func pair() {

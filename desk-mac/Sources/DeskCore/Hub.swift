@@ -23,8 +23,14 @@ public enum Protocol {
 /// A phone's connection, whatever carries it.
 public protocol Connection: AnyObject {
     var id: String { get }
+    /// Over the network (Wi-Fi) rather than the cable or this Mac itself.
+    var overNetwork: Bool { get }
     func send(_ m: Msg)
     func close()
+}
+
+public extension Connection {
+    var overNetwork: Bool { false }
 }
 
 public protocol CommandHandler: AnyObject {
@@ -44,6 +50,8 @@ public final class Hub {
     public weak var handler: CommandHandler?
     /// A device just paired with the code (the menu bar closes its code window).
     public var onNewPairing: ((String) -> Void)?
+    /// Where this Mac listens on the network and its certificate, for `welcome`; nil when it doesn't.
+    public var wifi: (() -> Msg?)?
 
     public init(pairing: PairingStore, laptop: String) {
         self.pairing = pairing
@@ -55,6 +63,7 @@ public final class Hub {
 
     public var subscribers: Int { clients.values.filter { $0.1.paired && $0.1.subscribed }.count }
     public var connected: Int { clients.values.filter { $0.1.paired }.count }
+    public var connectedOverNetwork: Int { clients.values.filter { $0.1.paired && $0.0.overNetwork }.count }
 
     public func onLine(_ c: Connection, _ line: String) {
         guard let m = Protocol.parse(line), let t = m["t"] as? String else { return }
@@ -72,7 +81,8 @@ public final class Hub {
                     c.send(["t": "denied", "reason": m["token"] is String ? "token" : "pair"])
                 }
             case "pair":
-                if let code = m["code"] as? String, let device = m["device"] as? String,
+                // Only over the cable: a code can't be guessed at from across the network.
+                if !c.overNetwork, let code = m["code"] as? String, let device = m["device"] as? String,
                    let token = pairing.tryPair(code: code, device: device) {
                     accept(c, client, token)
                     onNewPairing?(device)
@@ -94,7 +104,9 @@ public final class Hub {
 
     private func accept(_ c: Connection, _ client: Client, _ token: String) {
         client.paired = true
-        c.send(["t": "welcome", "v": Protocol.version, "laptop": laptop, "token": token])
+        var welcome: Msg = ["t": "welcome", "v": Protocol.version, "laptop": laptop, "token": token]
+        if let wifi = wifi?() { welcome["wifi"] = wifi }
+        c.send(welcome)
         handler?.onPaired(c)
     }
 
@@ -105,5 +117,10 @@ public final class Hub {
     /// Sends to every paired connection.
     public func broadcast(_ m: Msg) {
         for (c, client) in clients.values where client.paired { c.send(m) }
+    }
+
+    /// To the paired phones that asked for stats.
+    public func toSubscribers(_ m: Msg) {
+        for (c, client) in clients.values where client.paired && client.subscribed { c.send(m) }
     }
 }

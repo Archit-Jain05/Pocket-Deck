@@ -38,14 +38,16 @@ final class TcpServer {
 /// One phone over any NWConnection: lines in to the hub, messages out as lines.
 final class LineConnection: Connection {
     let id: String
+    let overNetwork: Bool
     private let conn: NWConnection
     private let framer = LineFramer()
     private weak var hub: Hub?
     private var finished = false
     var onFinished: (() -> Void)?
 
-    init(id: String, conn: NWConnection, hub: Hub) {
+    init(id: String, conn: NWConnection, hub: Hub, overNetwork: Bool = false) {
         self.id = id
+        self.overNetwork = overNetwork
         self.conn = conn
         self.hub = hub
     }

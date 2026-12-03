@@ -8,6 +8,7 @@ import 'package:pocketdeck/pages/clock_page.dart';
 import 'package:pocketdeck/pages/lyrics_screen.dart';
 import 'package:pocketdeck/pages/media_page.dart';
 import 'package:pocketdeck/pages/turntable.dart';
+import 'package:pocketdeck/protocol/msg.dart';
 import 'package:pocketdeck/session.dart';
 
 import 'fake_session.dart';
@@ -69,7 +70,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('it follows the next song, and a tap leaves it', (tester) async {
+  testWidgets('it follows the next song, and a tap beside the words leaves it', (tester) async {
     session.media.value = media(state: 'paused', position: 42);
     await open(tester);
     await tester.tap(find.byTooltip('Full screen lyrics'));
@@ -78,11 +79,23 @@ void main() {
     await settle(tester);
     expect(find.text('Next one line two'), findsOneWidget);
     expect(find.text('Next one'), findsOneWidget);
-    await tester.tapAt(const Offset(400, 200));
+    await tester.tapAt(Offset(24, tester.getCenter(find.text('Next one line two')).dy)); // level with the line, beside it
     await tester.pumpAndSettle();
     expect(find.byType(LyricsScreen), findsNothing);
     expect(session.sent, isEmpty);
     expect(session.store.showLyrics.value, isFalse); // the page is as you left it
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('full screen, a tap on a line plays from there and stays', (tester) async {
+    session.media.value = media(state: 'paused', position: 42);
+    await open(tester);
+    await tester.tap(find.byTooltip('Full screen lyrics'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Weightless line two'));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(LyricsScreen), findsOneWidget);
+    expect(session.sent.whereType<MediaSeek>().single.position, 40);
     await tester.pumpWidget(const SizedBox());
   });
 

@@ -44,7 +44,20 @@ final class Widgets {
             guard let id = m["id"] as? String, let chat = sessions?.first(where: { $0.id == id }) else {
                 return fail("That session isn't on the Mac's list any more.")
             }
-            if let problem = Claude.start(folder: chat.folder, resume: m["resume"] as? Bool == true ? chat.id : nil) { fail(problem) }
+            let resume = m["resume"] as? Bool == true
+            // Open already: to its tab, not a second copy in a new one.
+            if resume, let pid = Claude.running()[chat.id] {
+                if let problem = Claude.focus(pid: pid) { fail(problem) }
+                return
+            }
+            if let problem = Claude.start(folder: chat.folder, resume: resume ? chat.id : nil) { fail(problem) }
+        case "claude_close":
+            guard let id = m["id"] as? String, sessions?.contains(where: { $0.id == id }) == true else {
+                return fail("That session isn't on the Mac's list any more.")
+            }
+            guard let pid = Claude.running()[id] else { return tick() } // already closed: the list catches up
+            if let problem = Claude.close(pid: pid) { fail(problem) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.tick() }
         case "repo_open":
             guard let id = m["id"] as? String, let page = pages[id], let url = URL(string: page) else {
                 return fail("That repository isn't on the Mac's list any more.")
@@ -71,7 +84,12 @@ final class Widgets {
         }
         if wanted.contains("claude") {
             if !sessionsFetching && Date().timeIntervalSince(sessionsAt) >= 30 { fetchSessions() }
-            if let sessions { send("claude", ["t": "claude", "sessions": sessions.map { ["id": $0.id, "name": $0.name] }]) }
+            let open = Claude.running() // a few small files: read each round, so the phone sees one close at once
+            if let sessions {
+                send("claude", ["t": "claude", "sessions": sessions.map { s -> Msg in
+                    open[s.id] == nil ? ["id": s.id, "name": s.name] : ["id": s.id, "name": s.name, "open": true]
+                }])
+            }
         }
         if wanted.contains("batteries") {
             send("batteries", batteries.message { [weak self] in self?.tick() })

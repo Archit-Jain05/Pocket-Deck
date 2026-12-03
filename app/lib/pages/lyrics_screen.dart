@@ -39,7 +39,7 @@ class _LyricsScreenState extends State<LyricsScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFF000000),
       body: Semantics(
-        label: 'Full screen lyrics. Tap to go back',
+        label: 'Full screen lyrics. Tap a line to play from there, or beside the words to go back',
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => Navigator.pop(context),

@@ -12,6 +12,7 @@ import 'link/bt_link.dart';
 import 'link/open_link.dart';
 import 'link/tcp_link.dart';
 import 'link/usb_listen.dart';
+import 'link/wifi_link.dart';
 import 'look/burn_in.dart';
 import 'look/look.dart';
 import 'pages/clock_page.dart';
@@ -31,7 +32,7 @@ Future<void> main() async {
 
   // On an iPhone the computer connects in over the cable; Android connects out through adb.
   final usb = Platform.isIOS ? UsbListen().accept : TcpLink.connect;
-  final session = Session(open: () => openLink(store, usb: usb, bluetooth: BtLink.connect), store: store);
+  final session = Session(open: () => openLink(store, usb: usb, wifi: WifiLink.connect, bluetooth: BtLink.connect), store: store);
   // While the app is on screen the device doesn't sleep or lock itself.
   unawaited(WakelockPlus.enable());
   session.start();

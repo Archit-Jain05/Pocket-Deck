@@ -30,6 +30,27 @@ void main() {
     expect(Msg.parse('{"t":"media_like","liked":false}'), isA<MediaLike>().having((m) => m.liked, 'liked', false));
   });
 
+  test("Mac Desk's additions travel only when it sends them: fpsNote, an open session, claude_close", () {
+    const plain = '{"t":"claude","sessions":[{"id":"a","name":"A"}]}';
+    expect(Msg.parse(plain).encode(), plain);
+    const open = '{"t":"claude","sessions":[{"id":"a","name":"A","open":true}]}';
+    expect((Msg.parse(open) as ClaudeState).sessions.single.open, isTrue);
+    expect(Msg.parse(open).encode(), open);
+    const close = '{"t":"claude_close","id":"a"}';
+    expect(Msg.parse(close).encode(), close);
+    const note = '{"t":"stats","cpu":1.0,"gpu":null,"cpuTemp":null,"gpuTemp":null,"ramUsed":1,"ramTotal":2,"down":0.0,"up":0.0,"fps":null,"fpsNote":"Turn it on"}';
+    expect((Msg.parse(note) as Stats).fpsNote, 'Turn it on');
+    expect(Msg.parse(note).encode(), note);
+  });
+
+  test("a Mac's welcome says where it is on Wi-Fi; one without leaves it out", () {
+    const line = '{"t":"welcome","v":1,"laptop":"MacBook Pro","token":"tok","wifi":{"host":"MacBook-Pro.local","addresses":["192.168.0.239"],"port":47322,"cert":"AAAA"}}';
+    final w = (Msg.parse(line) as Welcome).wifi!;
+    expect([w.host, ...w.addresses, w.port, w.cert], ['MacBook-Pro.local', '192.168.0.239', 47322, 'AAAA']);
+    expect(jsonDecode(Msg.parse(line).encode()), jsonDecode(line));
+    expect(jsonDecode(const Welcome(v: 1, laptop: 'LOQ', token: 't').encode()), isNot(contains('wifi')));
+  });
+
   test('type may come after other fields', () {
     expect(Msg.parse('{"id":"a1","t":"launch"}'), isA<Launch>().having((m) => m.id, 'id', 'a1'));
   });

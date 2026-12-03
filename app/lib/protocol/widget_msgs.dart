@@ -8,6 +8,7 @@ final _widgetTypes = <String, Msg Function(Map<String, Object?>)>{
   'batteries': (j) => Batteries(pulse: j['pulse'] as bool, items: _list(j['items'], DeviceBattery.fromJson)),
   'claude': (j) => ClaudeState(_list(j['sessions'], ClaudeSession.fromJson)),
   'claude_start': (j) => ClaudeStart(j['id'] as String, resume: j['resume'] as bool),
+  'claude_close': (j) => ClaudeClose(j['id'] as String),
   'claude_switch': (j) => ClaudeSwitch(j['number'] as int),
   'github': (j) => GitHubState(
         available: j['available'] as bool,
@@ -65,10 +66,23 @@ class ClaudeState extends Msg {
 }
 
 class ClaudeSession {
-  const ClaudeSession({required this.id, required this.name});
+  const ClaudeSession({required this.id, required this.name, this.open = false});
   final String id, name;
-  factory ClaudeSession.fromJson(Map<String, Object?> j) => ClaudeSession(id: j['id'] as String, name: j['name'] as String);
-  Map<String, Object?> toJson() => {'id': id, 'name': name};
+
+  /// Running in a terminal on the laptop now (a laptop that can tell says so).
+  final bool open;
+  factory ClaudeSession.fromJson(Map<String, Object?> j) => ClaudeSession(id: j['id'] as String, name: j['name'] as String, open: j['open'] as bool? ?? false);
+  Map<String, Object?> toJson() => {'id': id, 'name': name, if (open) 'open': true};
+}
+
+/// End a listed session that's open on the laptop; its conversation stays saved.
+class ClaudeClose extends Msg {
+  const ClaudeClose(this.id);
+  final String id;
+  @override
+  String get t => 'claude_close';
+  @override
+  Map<String, Object?> get fields => {'id': id};
 }
 
 /// Open a listed repository's page in the laptop's browser.

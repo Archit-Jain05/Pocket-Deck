@@ -9,6 +9,8 @@ final class Handler: CommandHandler {
     private let mouse = Mouse()
     private let volume = Volume()
     private let stats = StatsSampler()
+    private let sensors = Sensors()
+    private(set) lazy var games = GameWatch(hub: hub)
     private lazy var widgets = Widgets(hub: hub)
     private let media = NowPlaying()
     /// The window list as last sent. Commands may only name these.
@@ -34,10 +36,7 @@ final class Handler: CommandHandler {
     func start() {
         media.start()
         timers.append(Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.watchWindows() })
-        timers.append(Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            guard let self, self.hub.subscribers > 0 else { return }
-            self.hub.broadcast(self.stats.sample())
-        })
+        timers.append(Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.everySecond() })
     }
 
     func onPaired(_ c: Connection) {
@@ -47,6 +46,27 @@ final class Handler: CommandHandler {
             c.send(["t": "icon", "key": key, "png": jpeg.base64EncodedString()])
         }
         c.send(media.current)
+        if let game = games.current { c.send(game.json) }
+    }
+
+    /// Whether a game is on, every second; and while a phone watches the
+    /// stats, `stats` and then `system` to the phones watching.
+    private func everySecond() {
+        let watched = hub.subscribers > 0
+        let (gpu, cpuTemp, gpuTemp) = watched ? sensors.stats() : (sensors.gpuLoad(), nil, nil)
+        games.tick(gpuLoad: gpu, watched: watched)
+        guard watched else { return }
+        // Counted only while the game is in front: in the background it draws little or nothing.
+        let inFront = games.current.map { $0.pid == NSWorkspace.shared.frontmostApplication?.processIdentifier } ?? false
+        let frames = inFront ? games.frames.count() : nil
+        var note: String?
+        if games.current != nil && frames == nil {
+            note = !FrameCounter.allowed ? "Turn on Game FPS in PocketDeck's menu on the Mac" : inFront ? nil : "FPS shows while the game is in front"
+        }
+        hub.toSubscribers(stats.sample(gpu: gpu, cpuTemp: cpuTemp, gpuTemp: gpuTemp, fps: frames?.fps, fpsNote: note))
+        var system = sensors.system()
+        if let slowest = frames?.slowestMs { system["frameMsMax"] = (slowest * 10).rounded() / 10 }
+        hub.toSubscribers(system)
     }
 
     func onCommand(from c: Connection, _ m: Msg) {
@@ -112,7 +132,7 @@ final class Handler: CommandHandler {
         case "commands_get":
             c.send(["t": "commands", "items": [Any]()])
 
-        case "widget_sub", "claude_switch", "claude_start", "repo_open":
+        case "widget_sub", "claude_switch", "claude_start", "claude_close", "repo_open":
             widgets.on(c, m)
 
         case "system_sub":
