@@ -402,7 +402,16 @@ class _Strobe extends CustomPainter {
             stops: [0, 0.16, 0.36, 0.52, 0.68, 0.85, 1],
           ).createShader(all));
     canvas.drawCircle(centre, rim - 0.4, _line(const Color(0xFF9A9DA4), 0.8)); // the bevel
-    canvas.drawCircle(centre, rim - 8, _line(const Color(0xFF6C6F76), 0.7)); // the groove
+    // the grooves: two fine rings, and the notches cut round the edge like a deck's
+    // strobe marks: few, wide and all alike, so turning shows without shimmer
+    canvas.drawCircle(centre, rim - 8, _line(const Color(0xFF6C6F76), 0.7));
+    canvas.drawCircle(centre, rim - 3, _line(const Color(0x66000000), 0.8));
+    final notch = _line(const Color(0xFF0E0F11), 1.5)..strokeCap = StrokeCap.butt;
+    const notches = 90;
+    for (var i = 0; i < notches; i++) {
+      final a = i * 2 * math.pi / notches, d = Offset(math.cos(a), math.sin(a));
+      canvas.drawLine(centre + d * (rim - 7.2), centre + d * (rim - 4.2), notch);
+    }
     // the mat the record sits on
     canvas.drawCircle(centre, Turntable.ring + 0.8, _fill(const Color(0xFF0B0B0D)));
     canvas.drawCircle(centre, Turntable.ring, _line(const Color(0x1AFFFFFF), 1.2));
