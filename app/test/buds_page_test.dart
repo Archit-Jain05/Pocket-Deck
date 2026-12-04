@@ -55,9 +55,26 @@ void main() {
     expect(subs(), [true, true, false]);
   });
 
+  testWidgets('the three noise buttons send the mode to the laptop', (tester) async {
+    await show(tester, const BudsState(name: 'Buds', connected: true, left: 90, right: 90));
+    session.sent.clear();
+    for (final name in ['Noise cancelling', 'Ambient sound', 'Off']) {
+      await tester.tap(find.text(name));
+      await tester.pump();
+    }
+    expect([for (final m in session.sent.whereType<BudsCmd>()) (m.op, m.value)], [('noise', 1), ('noise', 2), ('noise', 0)]);
+  });
+
+  testWidgets('tells you when another program has the buds', (tester) async {
+    await show(tester, const BudsState(name: 'Buds', connected: true, busy: true));
+    expect(find.textContaining('Close it on the laptop'), findsOneWidget);
+    expect(find.text('Off'), findsNothing); // no buttons that could not work
+  });
+
   test('the messages read and write as the laptop sends them', () {
     final m = Msg.parse('{"t":"buds_state","name":"Buds2","connected":true,"left":90,"right":null,"case":50,"leftPlace":"ear","rightPlace":"case"}') as BudsState;
     expect((m.left, m.right, m.caseLevel, m.rightPlace), (90, null, 50, 'case'));
     expect(const BudsSub(true).encode(), '{"t":"buds_sub","on":true}');
+    expect(const BudsCmd('noise', 2).encode(), '{"t":"buds_set","op":"noise","value":2}');
   });
 }

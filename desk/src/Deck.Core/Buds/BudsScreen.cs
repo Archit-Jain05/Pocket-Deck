@@ -4,6 +4,9 @@ namespace Deck.Core;
 public interface IBuds
 {
     Task<BudsState> ReadAsync();
+
+    /// 0 off, 1 noise cancelling, 2 ambient sound. Throws if the buds can't be reached.
+    Task SetNoiseAsync(int mode);
 }
 
 /// The phones looking at the Buds page: they get `buds_state` every few
@@ -14,6 +17,9 @@ public sealed class BudsScreen(IBuds buds)
 
     readonly SemaphoreSlim _turn = new(1, 1);
     readonly HashSet<IConnection> _viewers = [];
+
+    /// The only thing a phone may change, and the values it may give.
+    public static bool Allowed(string op, int value) => op == "noise" && value is >= 0 and <= 2;
 
     public async Task OnAsync(IConnection from, Msg m)
     {
@@ -28,6 +34,14 @@ public sealed class BudsScreen(IBuds buds)
                     break;
                 case BudsSub:
                     _viewers.Remove(from);
+                    break;
+                case BudsCmd c when !Allowed(c.Op, c.Value):
+                    await from.SendAsync(new Error("That isn't something the buds can be set to."));
+                    break;
+                case BudsCmd c:
+                    try { await buds.SetNoiseAsync(c.Value); }
+                    catch (Exception) { await from.SendAsync(new Error("The laptop couldn't reach the buds.")); }
+                    await SendAsync([.. _viewers]);
                     break;
             }
         }

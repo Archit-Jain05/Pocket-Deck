@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../look/look.dart';
 import '../protocol/msg.dart';
@@ -21,6 +22,7 @@ class _BudsPageState extends State<BudsPage> {
   Session get session => widget.session;
   late final AppLifecycleListener _lifecycle;
   var _hidden = false;
+  int? _noise; // the mode last asked for: the buds don't tell us which they are in
 
   @override
   void initState() {
@@ -52,6 +54,8 @@ class _BudsPageState extends State<BudsPage> {
     super.dispose();
   }
 
+  static const _modes = [(1, 'Noise cancelling', LucideIcons.audioWaveform), (2, 'Ambient sound', LucideIcons.ear), (0, 'Off', LucideIcons.volumeX)];
+
   static String _where(String? place) => switch (place) {
     'ear' => 'in ear',
     'out' => 'out',
@@ -65,6 +69,7 @@ class _BudsPageState extends State<BudsPage> {
     builder: (context, buds, _) {
       if (buds == null) return const EmptyNote('Waiting for the laptop…');
       if (!buds.connected) return const EmptyNote('No Galaxy Buds are connected to the laptop');
+      if (buds.busy) return const EmptyNote("Another program, probably Samsung's Galaxy Buds app, is using the buds. Close it on the laptop.");
       String label(String side, String? place) => _where(place).isEmpty ? side : '$side · ${_where(place)}';
       final t = Theme.of(context).textTheme;
       return Padding(
@@ -87,6 +92,26 @@ class _BudsPageState extends State<BudsPage> {
                   Expanded(
                     child: BatteryTile(DeviceBattery(name: 'Case', level: buds.caseLevel, kind: 'bluetooth', charging: false)),
                   ),
+                ],
+              ),
+            ),
+            SizedBox(
+              height: 88,
+              child: Row(
+                spacing: 8,
+                children: [
+                  for (final (mode, name, icon) in _modes)
+                    Expanded(
+                      child: DeckTile(
+                        icon: Icon(icon, size: 32, color: C.text),
+                        label: name,
+                        active: _noise == mode,
+                        onTap: () {
+                          setState(() => _noise = mode);
+                          session.send(BudsCmd('noise', mode));
+                        },
+                      ),
+                    ),
                 ],
               ),
             ),

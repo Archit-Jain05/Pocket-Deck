@@ -5,6 +5,16 @@ sealed class FakeBuds : IBuds
     public int Reads;
     public BudsState State = new("Buds2", true, 80, 75, null, "ear", "case");
 
+    public List<int> Noise { get; } = [];
+    public bool FailSets;
+
+    public Task SetNoiseAsync(int mode)
+    {
+        if (FailSets) throw new IOException();
+        Noise.Add(mode);
+        return Task.CompletedTask;
+    }
+
     public Task<BudsState> ReadAsync()
     {
         Reads++;
@@ -72,5 +82,32 @@ public class BudsTests
     [Fact] public void The_messages_go_over_the_wire_by_name() {
         Assert.Contains("\"t\":\"buds_state\"", Protocol.Serialize(_buds.State));
         Assert.IsType<BudsSub>(Protocol.Parse("{\"t\":\"buds_sub\",\"on\":true}"));
+    }
+
+    [Fact] public void A_noise_command_is_framed_as_the_buds_app_does() {
+        // Sent to a Galaxy Buds2, which answered both.
+        Assert.Equal(Hex("FD04007801D191DD"), GalaxyBuds.NoiseControl(1));
+        Assert.Equal(Hex("FD04007802B2A1DD"), GalaxyBuds.NoiseControl(2));
+        Assert.Equal(Hex("FD04007800F081DD"), GalaxyBuds.NoiseControl(0));
+    }
+
+    [Fact] public async Task A_phone_can_set_the_noise_mode_and_gets_the_state_after() {
+        var screen = new BudsScreen(_buds);
+        await screen.OnAsync(_phone, new BudsSub(true));
+        _phone.Sent.Clear();
+        await screen.OnAsync(_phone, new BudsCmd("noise", 2));
+        Assert.Equal([2], _buds.Noise);
+        Assert.Equal([_buds.State], _phone.Sent);
+    }
+
+    [Fact] public async Task Anything_else_is_refused_and_a_failure_is_told() {
+        var screen = new BudsScreen(_buds);
+        await screen.OnAsync(_phone, new BudsCmd("noise", 3));
+        await screen.OnAsync(_phone, new BudsCmd("volume", 1));
+        Assert.Empty(_buds.Noise);
+        Assert.Equal(2, _phone.Sent.OfType<Error>().Count());
+        _buds.FailSets = true;
+        await screen.OnAsync(_phone, new BudsCmd("noise", 1));
+        Assert.Equal(3, _phone.Sent.OfType<Error>().Count());
     }
 }

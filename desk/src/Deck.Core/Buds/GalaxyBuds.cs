@@ -41,6 +41,30 @@ public static class GalaxyBuds
         return new BudsReading(Percent(p[2]), Percent(p[3]), p[7] is >= 2 and <= 100 ? p[7] : null, Place(p[6] & 0xF), Place(p[6] >> 4));
     }
 
+    /// A message to the buds: 0xFD, the length of what follows, the id and payload,
+    /// their CRC-16 (CCITT, low byte first), 0xDD.
+    public static byte[] Frame(byte id, params byte[] payload)
+    {
+        byte[] body = [id, .. payload];
+        var crc = Crc(body);
+        var length = body.Length + 2;
+        return [Start, (byte)(length & 0xFF), (byte)(length >> 8), .. body, (byte)(crc & 0xFF), (byte)(crc >> 8), End];
+    }
+
+    /// 0 off, 1 noise cancelling, 2 ambient sound.
+    public static byte[] NoiseControl(int mode) => Frame(0x78, (byte)mode);
+
+    static ushort Crc(ReadOnlySpan<byte> data)
+    {
+        ushort crc = 0;
+        foreach (var b in data)
+        {
+            crc ^= (ushort)(b << 8);
+            for (var i = 0; i < 8; i++) crc = (ushort)((crc & 0x8000) != 0 ? (crc << 1) ^ 0x1021 : crc << 1);
+        }
+        return crc;
+    }
+
     static int? Percent(byte b) => b <= 100 ? b : null;
 
     // The left bud's place is the low nibble, the right's the high one.

@@ -73,6 +73,7 @@ sealed class Msg {
         'system_set' => SystemCmd(j['op'] as String, j['value'] as int),
         'system_state' => SystemState.fromJson(j),
         'buds_sub' => BudsSub(j['on'] as bool),
+        'buds_set' => BudsCmd(j['op'] as String, j['value'] as int),
         'buds_state' => BudsState.fromJson(j),
         'media_state' => MediaState.fromJson(j),
         'media_seek' => MediaSeek(_d(j['position'])),

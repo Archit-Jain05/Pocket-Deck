@@ -18,6 +18,7 @@ namespace Deck.Core;
 [JsonDerivedType(typeof(SystemCmd), "system_set")]
 [JsonDerivedType(typeof(SystemState), "system_state")]
 [JsonDerivedType(typeof(BudsSub), "buds_sub")]
+[JsonDerivedType(typeof(BudsCmd), "buds_set")]
 [JsonDerivedType(typeof(BudsState), "buds_state")]
 [JsonDerivedType(typeof(Welcome), "welcome")]
 [JsonDerivedType(typeof(Denied), "denied")]

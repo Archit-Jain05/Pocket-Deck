@@ -41,7 +41,7 @@ public sealed class Handler(WindowEnumerator windows, WindowCommands windowComma
                 await system.OnAsync(from, m);
                 break;
 
-            case BudsSub:
+            case BudsSub or BudsCmd:
                 await buds.OnAsync(from, m);
                 break;
 
