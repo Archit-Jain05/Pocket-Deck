@@ -32,7 +32,7 @@ Future<int?> pickPage(BuildContext context, List<DeckPage> pages, int current, I
 final dialKeys = ValueNotifier<void Function(int)?>(null);
 
 /// The angle between one page and the next along the rim.
-const _step = 0.72;
+const _step = 0.84;
 
 class _Dial extends StatefulWidget {
   const _Dial({required this.pages, required this.current, required this.icon});
@@ -132,7 +132,7 @@ class _DialState extends State<_Dial> with SingleTickerProviderStateMixin {
                   right: 0,
                   top: 16,
                   child: Center(
-                    child: Text('Go to a page', style: t.bodySmall!.copyWith(color: C.muted)),
+                    child: Text('Go to a page', style: t.bodyLarge!.copyWith(color: C.muted)),
                   ),
                 ),
                 // the cross, near the middle of the half-disc: leave without choosing
@@ -171,9 +171,9 @@ class _DialState extends State<_Dial> with SingleTickerProviderStateMixin {
     final t = Theme.of(context).textTheme;
     final p = widget.pages[_page(i)], on = i == _round;
     final a = (i - _pos.value) * _step;
-    final style = on ? t.headlineSmall!.copyWith(color: C.text, fontWeight: FontWeight.w600) : t.titleMedium!.copyWith(color: C.muted);
-    final arc = _ArcName(widget.icon(p.kind), p.title, style, on ? C.accent : C.muted, on ? 28 : 20);
-    const height = 64.0;
+    final style = on ? t.headlineLarge!.copyWith(color: C.text, fontWeight: FontWeight.w600) : t.titleLarge!.copyWith(color: C.muted);
+    final arc = _ArcName(widget.icon(p.kind), p.title, style, on ? C.accent : C.muted, on ? 40 : 26);
+    const height = 80.0;
     final width = arc.width + 32;
     return Positioned(
       left: radius + ring * math.sin(a) - width / 2,
