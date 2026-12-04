@@ -17,17 +17,20 @@ void main() {
 
   setUp(() => time = DateTime(2026, 12, 1, 15, 5, 30));
 
-  Widget clock({bool h24 = true, FakeSession? session}) => host(Builder(
-        builder: (context) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: h24),
-          child: ClockPage(
-              session: session ?? FakeSession(),
-              now: () {
-                builds++;
-                return time;
-              }),
+  Widget clock({bool h24 = true, FakeSession? session}) => host(
+    Builder(
+      builder: (context) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: h24),
+        child: ClockPage(
+          session: session ?? FakeSession(),
+          now: () {
+            builds++;
+            return time;
+          },
         ),
-      ));
+      ),
+    ),
+  );
 
   /// Moves the fake wall clock and the test's timers together.
   Future<void> pass(WidgetTester tester, Duration d) async {
@@ -81,7 +84,11 @@ void main() {
 
   testWidgets('with animations off, the new minute just shows', (tester) async {
     time = DateTime(2026, 12, 1, 15, 5, 59);
-    await tester.pumpWidget(Builder(builder: (context) => MediaQuery(data: const MediaQueryData(disableAnimations: true), child: clock())));
+    await tester.pumpWidget(
+      Builder(
+        builder: (context) => MediaQuery(data: const MediaQueryData(disableAnimations: true), child: clock()),
+      ),
+    );
     await pass(tester, const Duration(seconds: 1));
     expect(find.text('05'), findsNothing);
     expect(find.text('06'), findsOneWidget);
@@ -92,13 +99,10 @@ void main() {
     testWidgets('every colour $name weather is a blue, readable on black', (tester) async {
       final session = FakeSession()..laptop.value = 'LOQ';
       session.store.place = place;
-      await tester.pumpWidget(host(ClockPage(
-          session: session, fetch: (_) async => '{"current":{"temperature_2m":1},"daily":{"temperature_2m_max":[1,2]}}')));
+      await tester.pumpWidget(host(ClockPage(session: session, fetch: (_) async => '{"current":{"temperature_2m":1},"daily":{"temperature_2m_max":[1,2]}}')));
       await tester.pump();
       expect(find.text('1°'), place == null ? findsNothing : findsOneWidget);
-      final colours = <Color>{
-        for (final icon in tester.widgetList<Icon>(find.byType(Icon))) icon.color!,
-      };
+      final colours = <Color>{for (final icon in tester.widgetList<Icon>(find.byType(Icon))) icon.color!};
       for (final text in tester.widgetList<RichText>(find.byType(RichText))) {
         text.text.visitChildren((span) {
           if (span.style?.color case final c?) colours.add(c);
@@ -201,7 +205,14 @@ void main() {
   testWidgets('on the clock the bar slides away, and a tap leaves it away', (tester) async {
     useLandscapePhone(tester);
     final session = FakeSession();
-    await tester.pumpWidget(host(DeckView(session: session, layout: Layout([DeckPage(id: 'c', kind: PageKind.clock, title: 'Clock'), DeckPage(id: 'p', kind: PageKind.pinned, title: 'Pinned')]))));
+    await tester.pumpWidget(
+      host(
+        DeckView(
+          session: session,
+          layout: Layout([DeckPage(id: 'c', kind: PageKind.clock, title: 'Clock'), DeckPage(id: 'p', kind: PageKind.pinned, title: 'Pinned')]),
+        ),
+      ),
+    );
     await tester.pump(const Duration(seconds: 1));
     double bar() => tester.getSize(find.byKey(const ValueKey('deck-bar'))).height;
     expect(bar(), 0);
@@ -214,10 +225,7 @@ void main() {
   testWidgets('left alone the clock dims; a game still switches to stats and back', (tester) async {
     useLandscapePhone(tester);
     final session = FakeSession()..state.value = LinkState.connected;
-    session.store.layout = Layout([
-      DeckPage(id: 'c', kind: PageKind.clock, title: 'Clock'),
-      DeckPage(id: 's', kind: PageKind.stats, title: 'Game stats'),
-    ]);
+    session.store.layout = Layout([DeckPage(id: 'c', kind: PageKind.clock, title: 'Clock'), DeckPage(id: 's', kind: PageKind.stats, title: 'Game stats')]);
     await tester.pumpWidget(PocketDeck(session: session));
     await tester.pump(const Duration(minutes: 3));
     expect(find.byKey(const Key('burn-in-veil')), findsOneWidget);
@@ -251,10 +259,13 @@ void main() {
       final session = FakeSession()
         ..store.clockFace.value = face
         ..store.place = place;
-      session.widgets.batteries.value = const Batteries(pulse: true, items: [
-        DeviceBattery(name: 'Phone', level: 80, kind: 'phone', charging: true),
-        DeviceBattery(name: 'Buds', level: 40, kind: 'earbuds', charging: false),
-      ]);
+      session.widgets.batteries.value = const Batteries(
+        pulse: true,
+        items: [
+          DeviceBattery(name: 'Phone', level: 80, kind: 'phone', charging: true),
+          DeviceBattery(name: 'Buds', level: 40, kind: 'earbuds', charging: false),
+        ],
+      );
       session.controls.value = const SystemState(wifi: true, network: 'Home', bluetooth: true, micMuted: false, batterySaver: false);
       session.stats.value = const Stats(cpu: 37, gpu: 50, cpuTemp: 71, gpuTemp: 60, ramUsed: 8000000000, ramTotal: 16000000000, down: 0, up: 0, fps: null);
       await tester.pumpWidget(host(ClockPage(session: session, now: () => time, fetch: (_) async => forecast)));
@@ -298,6 +309,36 @@ void main() {
       expect(ClockLook.of('digital', looks['digital']).colour, const Color(0xFFFF5A6E));
       expect(ClockLook.of('digital', looks['digital']).hours, '24');
       expect(find.text('15:05'), findsOneWidget);
+    });
+
+    testWidgets('a custom colour: the rainbow swatch opens hue, strength and brightness sliders that change the face as you drag', (tester) async {
+      final session = await show(tester, 'digital');
+      await tester.longPress(find.byType(ClockPage));
+      await tester.pumpAndSettle();
+      await tester.fling(find.byType(PageView), const Offset(0, -300), 1500); // up: its colour
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Custom colour'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.bySemanticsLabel('Hue'), findsOneWidget);
+      expect(find.bySemanticsLabel('Strength'), findsOneWidget);
+      expect(find.bySemanticsLabel('Brightness'), findsOneWidget);
+      Color colour() => ClockLook.of('digital', session.store.clockLooks['digital']).colour;
+      final before = colour();
+      // drag the hue strip a long way along: a different colour, and the face above shows it
+      await tester.drag(find.bySemanticsLabel('Hue'), const Offset(300, 0));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(colour(), isNot(before));
+      final hue = HSVColor.fromColor(colour()).hue;
+      // darker: brightness down to nothing
+      await tester.drag(find.bySemanticsLabel('Brightness'), const Offset(-600, 0));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(HSVColor.fromColor(colour()).value, lessThan(0.2));
+      expect(hue, isNot(HSVColor.fromColor(before).hue));
+      // the tick goes back to the swatches, which now show the custom colour as chosen
+      await tester.tap(find.byTooltip('Back to the colours'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.bySemanticsLabel('Custom colour in use'), findsOneWidget);
+      expect(find.bySemanticsLabel('Hue'), findsNothing);
     });
 
     testWidgets('the weather face: the temperature, the sky, high and low, and a ring per device', (tester) async {

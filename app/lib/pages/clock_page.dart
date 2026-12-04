@@ -11,6 +11,7 @@ import '../weather.dart';
 import '../protocol/msg.dart';
 import 'city_picker.dart';
 import 'clock_faces.dart';
+import 'colour_slider.dart';
 import 'clock_look.dart';
 import 'flip_card.dart';
 import 'system_page.dart' show SystemWatch;
@@ -75,6 +76,7 @@ class _ClockPageState extends State<ClockPage> {
     HapticFeedback.heavyImpact();
     setState(() {
       _layer = 0;
+      _custom = false;
       _editing = PageController(initialPage: faces.keys.toList().indexOf(_current), viewportFraction: 0.8);
     });
     _arm(widget.now());
@@ -91,17 +93,24 @@ class _ClockPageState extends State<ClockPage> {
     _tick();
   }
 
-  void _setLook(String face, ClockLook look) {
+  void _setLook(String face, ClockLook look, {bool save = true}) {
     setState(() => _store.clockLooks[face] = look.toJson());
-    _store.save();
+    if (save) _store.save();
   }
+
+  // The custom colour sliders (instead of the swatches), and the colour they are making.
+  var _custom = false;
+  var _hsv = const HSVColor.fromAHSV(1, 210, 0.6, 1);
 
   void _swipeLayer(DragEndDetails d) {
     final v = d.primaryVelocity ?? 0, layers = _layers(_shown).length;
     final to = v < -150 ? _layer + 1 : (v > 150 ? _layer - 1 : _layer);
     if (to == _layer || to < 0 || to >= layers) return;
     buzz();
-    setState(() => _layer = to);
+    setState(() {
+      _layer = to;
+      _custom = false;
+    });
   }
 
   late final AppLifecycleListener _lifecycle;
@@ -275,7 +284,10 @@ class _ClockPageState extends State<ClockPage> {
                     itemCount: faces.length,
                     onPageChanged: (_) {
                       buzz();
-                      setState(() => _layer = 0);
+                      setState(() {
+                        _layer = 0;
+                        _custom = false;
+                      });
                     },
                     itemBuilder: (context, i) {
                       final id = faces.keys.elementAt(i);
@@ -350,37 +362,119 @@ class _ClockPageState extends State<ClockPage> {
     );
   }
 
+  Widget _swatch(Color c, bool selected, String label, VoidCallback onTap) => Semantics(
+    button: true,
+    selected: selected,
+    label: label,
+    child: GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: c,
+          shape: BoxShape.circle,
+          border: Border.all(color: selected ? C.text : Colors.transparent, width: 3),
+        ),
+      ),
+    ),
+  );
+
+  void _openCustom(ClockLook look) {
+    buzz();
+    setState(() {
+      _hsv = HSVColor.fromColor(look.colour);
+      _custom = true;
+    });
+  }
+
+  /// Hue, strength and brightness, each a strip to drag along: the face above
+  /// changes as you go, and the colour is kept when you let go.
+  Widget _customColour(String face, ClockLook look) {
+    final t = Theme.of(context).textTheme;
+    void set(HSVColor c, {bool save = false}) {
+      _hsv = c;
+      _setLook(face, look.copyWith(colour: c.toColor()), save: save);
+    }
+
+    void keep() => _store.save();
+    final hue = [for (var h = 0; h <= 360; h += 60) HSVColor.fromAHSV(1, h.toDouble(), 1, 1).toColor()];
+    return Row(
+      spacing: 16,
+      children: [
+        Text('Colour', style: t.titleSmall),
+        Expanded(
+          child: ColourSlider(label: 'Hue', value: _hsv.hue / 360, colours: hue, onChanged: (v) => set(_hsv.withHue(v * 360)), onEnd: keep),
+        ),
+        Expanded(
+          child: ColourSlider(
+            label: 'Strength',
+            value: _hsv.saturation,
+            colours: [_hsv.withSaturation(0).toColor(), _hsv.withSaturation(1).toColor()],
+            onChanged: (v) => set(_hsv.withSaturation(v)),
+            onEnd: keep,
+          ),
+        ),
+        Expanded(
+          child: ColourSlider(label: 'Brightness', value: _hsv.value, colours: [_hsv.withValue(0).toColor(), _hsv.withValue(1).toColor()], onChanged: (v) => set(_hsv.withValue(v)), onEnd: keep),
+        ),
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: _hsv.toColor(),
+            shape: BoxShape.circle,
+            border: Border.all(color: C.text, width: 3),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Back to the colours',
+          style: roundButton().copyWith(fixedSize: const WidgetStatePropertyAll(Size.square(36)), minimumSize: const WidgetStatePropertyAll(Size.square(36))),
+          icon: const Icon(LucideIcons.check, size: 18),
+          onPressed: () {
+            keep();
+            setState(() => _custom = false);
+          },
+        ),
+      ],
+    );
+  }
+
   /// One of a face's settings: its name and the face's own, or the choices.
   Widget _setting(BuildContext context, String face, String layer) {
     final t = Theme.of(context).textTheme;
     final look = _look(face);
     switch (layer) {
       case 'colour':
+        if (_custom) return _customColour(face, look);
         final colours = [faces[face]!.colour, ...palette.where((c) => c != faces[face]!.colour)];
+        final inUse = colours.contains(look.colour);
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
             spacing: 16,
             children: [
               Text('Colour', style: t.titleSmall),
-              for (final c in colours)
-                Semantics(
-                  button: true,
-                  selected: c == look.colour,
-                  label: 'Colour ${c.toARGB32().toRadixString(16)}',
-                  child: GestureDetector(
-                    onTap: () => _setLook(face, look.copyWith(colour: c)),
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: c,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: c == look.colour ? C.text : Colors.transparent, width: 3),
-                      ),
+              // a custom colour already chosen shows too, selected
+              if (!inUse) _swatch(look.colour, true, 'Custom colour in use', () => _openCustom(look)),
+              for (final c in colours) _swatch(c, c == look.colour, 'Colour ${c.toARGB32().toRadixString(16)}', () => _setLook(face, look.copyWith(colour: c))),
+              // any colour at all: the rainbow swatch opens the sliders
+              Semantics(
+                button: true,
+                label: 'Custom colour',
+                child: GestureDetector(
+                  onTap: () => _openCustom(look),
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: SweepGradient(colors: [Color(0xFFFF453A), Color(0xFFFFD60A), Color(0xFF34C759), Color(0xFF64D2FF), Color(0xFF4F8CFF), Color(0xFFBF5AF2), Color(0xFFFF453A)]),
                     ),
+                    child: const Icon(LucideIcons.pipette, size: 18, color: Colors.black),
                   ),
                 ),
+              ),
             ],
           ),
         );
