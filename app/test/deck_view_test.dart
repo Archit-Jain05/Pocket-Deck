@@ -137,11 +137,15 @@ void main() {
 
   testWidgets('an icon per page jumps straight to it', (tester) async {
     useLandscapePhone(tester);
-    await tester.pumpWidget(host(DeckView(session: FakeSession(), layout: Layout.initial())));
+    final session = FakeSession();
+    await tester.pumpWidget(host(DeckView(session: session, layout: Layout.initial())));
     await showPages(tester);
-    await tester.tap(find.byTooltip('Go to Now playing')); // there even with nothing playing
+    expect(find.byTooltip('Go to Now playing'), findsNothing); // no player open
+    session.media.value = const MediaState(state: 'paused', title: 'Song', artist: 'Band', app: 'Spotify', position: 0, duration: 0, canSeek: false);
     await tester.pumpAndSettle();
-    expect(find.text('Nothing is playing'), findsOneWidget);
+    await tester.tap(find.byTooltip('Go to Now playing')); // a paused player is enough
+    await tester.pumpAndSettle();
+    expect(find.text('Now playing'), findsOneWidget);
     await tester.tap(find.byTooltip('Go to Game stats'));
     await tester.pumpAndSettle();
     expect(find.text('Game stats'), findsOneWidget);

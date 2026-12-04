@@ -29,23 +29,23 @@ class StatsPage extends StatelessWidget {
           final main = [_cpu(s, sys, history), _memory(s, history)];
           final side = _Side(s, sys, game?.state == 'started' ? game!.name : null, history);
           return Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: LayoutBuilder(builder: (context, box) {
               final wide = box.maxWidth > box.maxHeight;
               // Drawn for a phone; a bigger screen shows the same thing, larger.
               final base = wide ? const Size(832, 336) : const Size(376, 600);
               final scale = math.max(1.0, math.min(box.maxWidth / base.width, box.maxHeight / base.height));
-              final bands = Column(spacing: 12, children: [for (final b in main) Expanded(child: b)]);
+              final bands = Column(spacing: 16, children: [for (final b in main) Expanded(child: b)]);
               return FittedBox(
                 child: SizedBox.fromSize(
                   size: box.biggest / scale,
                   child: wide
-                      ? Row(spacing: 20, children: [
+                      ? Row(spacing: 24, children: [
                           Expanded(flex: 3, child: bands),
                           const VerticalDivider(width: 1, color: C.line),
                           Expanded(flex: 2, child: side),
                         ])
-                      : Column(spacing: 12, children: [
+                      : Column(spacing: 16, children: [
                           Expanded(flex: 5, child: bands),
                           const Divider(height: 1, color: C.line),
                           Expanded(flex: 4, child: side),
@@ -134,7 +134,7 @@ class _Side extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: SizedBox(
             width: box.maxWidth,
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: [
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [
               _Pair('GPU', sys.gpuAsleep ? 'Asleep' : [percent(s.gpu), if (s.gpuTemp != null) '${s.gpuTemp!.round()}°', if (sys.gpuPower != null) '${sys.gpuPower!.round()} W'].join(' · ')),
               _NetGraph(history),
               _Pair('Down', '${megabits(s.down)} Mb/s'),
@@ -165,7 +165,7 @@ class _Pair extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme.bodyMedium!;
-    return Row(spacing: 12, children: [
+    return Row(spacing: 16, children: [
       Expanded(child: Text(label, style: t.copyWith(color: accent ? C.accent : C.muted), maxLines: 1, overflow: TextOverflow.ellipsis)),
       Text(value, style: mono(t, weight: 500), maxLines: 1),
     ]);
@@ -181,7 +181,7 @@ class _Meter extends StatelessWidget {
   final String? detail;
 
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 3, children: [
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [
         _Pair(label, value),
         Bar(part, color: color),
         if (detail != null) Text(detail!, style: Theme.of(context).textTheme.bodySmall!.copyWith(color: C.muted), maxLines: 1, overflow: TextOverflow.ellipsis),

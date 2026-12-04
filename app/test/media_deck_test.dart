@@ -186,8 +186,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('with nothing playing the media page is still there, last, to start the music from', (tester) async {
+  testWidgets('with every player closed there is no media page', (tester) async {
     await open(tester);
+    for (var i = 0; i < 4; i++) {
+      await swipeOn(tester);
+    }
+    on('Game stats');
+    expect(find.text('Now playing'), findsNothing);
+  });
+
+  testWidgets('a paused player keeps the media page, to start the music from', (tester) async {
+    await open(tester);
+    await play(tester, 'paused');
     for (var i = 0; i < 4; i++) {
       await swipeOn(tester);
     }
@@ -197,29 +207,25 @@ void main() {
     expect(session.sent.whereType<Media>().map((m) => m.op), ['playpause']);
   });
 
-  testWidgets('it can be swiped to whether or not something plays', (tester) async {
+  testWidgets('closing the player takes the media page away, a moment later', (tester) async {
     await open(tester);
     await play(tester);
-    await swipeBack(tester);
-    on('Game stats');
-    await swipeOn(tester);
     on('Now playing');
-    await swipeBack(tester);
-    await play(tester, 'stopped');
+    await play(tester, 'stopped'); // the player closed
+    on('Now playing'); // not yet: it may only be between tracks
     await wait(tester, 6);
-    on('Game stats');
-    await swipeOn(tester);
-    on('Now playing');
+    on('Pinned'); // back where it came from
+    expect(find.byTooltip('Go to Now playing'), findsNothing);
   });
 
-  testWidgets('stopping while you came back to it yourself stays on it', (tester) async {
+  testWidgets('closing the player while you came back to it yourself lands on the page before', (tester) async {
     await open(tester);
     await play(tester);
     await swipeBack(tester);
     await swipeOn(tester); // back on Now playing by hand
     await play(tester, 'stopped');
     await wait(tester, 6);
-    on('Now playing');
+    on('Game stats');
   });
 
   testWidgets('the media page cannot be removed or added again', (tester) async {

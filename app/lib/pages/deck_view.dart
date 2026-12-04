@@ -37,7 +37,7 @@ class DeckView extends StatefulWidget {
 }
 
 class DeckViewState extends State<DeckView> {
-  final _controller = PageController();
+  var _controller = PageController();
   final page = ValueNotifier(0);
   late Layout layout = widget.layout..addMediaPage();
   final _switch = GameSwitch();
@@ -52,10 +52,19 @@ class DeckViewState extends State<DeckView> {
   final pinnedEditing = ValueNotifier(false);
   int? _gamePid;
 
-  /// The pages to swipe between: Now playing (the last) only while something plays.
-  /// Every page; Now playing (always last) stays even with nothing playing,
-  /// so it can be opened to start the music.
-  List<DeckPage> get _shown => layout.pages;
+  /// The pages to swipe between. Now playing (always last) is there only while
+  /// the laptop has a media session: playing or paused, in any player. With every
+  /// player closed it is gone.
+  List<DeckPage> get _shown => _mediaActive ? layout.pages : [for (final p in layout.pages) if (p.kind != PageKind.media) p];
+
+  /// Whether the laptop has a media session at all (a closed player leaves none),
+  /// or had one a moment ago: a player between tracks can drop it briefly.
+  bool get _mediaActive {
+    final m = session.media.value;
+    return _playback.on || (m != null && (m.state != 'stopped' || m.app.isNotEmpty || m.title.isNotEmpty));
+  }
+
+  var _mediaWas = false;
 
   Session get session => widget.session;
   bool get _gameOn => session.game.value?.state == 'started';
@@ -82,14 +91,50 @@ class DeckViewState extends State<DeckView> {
   }
 
   void _onMedia() {
-    if (mounted) _playback.update(session.media.value?.state ?? 'stopped');
+    if (!mounted) return;
+    _playback.update(session.media.value?.state ?? 'stopped');
+    _refreshMedia();
+  }
+
+  /// Shows or hides Now playing as the session comes and goes.
+  void _refreshMedia() {
+    if (!mounted) return;
+    final active = _mediaActive;
+    if (active != _mediaWas) {
+      _mediaWas = active;
+      // On the page that just went away: the one before it.
+      _newPager(math.min(page.value, math.max(0, _shown.length - 1)));
+    }
+  }
+
+  /// A fresh pager for a new number of pages, starting on [at]: an old one
+  /// doesn't notice a page added out of sight.
+  void _newPager(int at) {
+    final old = _controller;
+    setState(() => _controller = PageController(initialPage: at));
+    page.value = at;
+    WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
   }
 
   void _mediaStarted() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_playback.on) return;
-      _goToMedia();
+    _whenPagerHas(layout.mediaIndex, () {
+      if (mounted && _playback.on) _goToMedia();
     });
+  }
+
+  /// Runs [then] once the pager can reach page [index]: a page that has just come
+  /// back takes the pager a frame or two to learn of.
+  void _whenPagerHas(int index, VoidCallback then, [int tries = 5]) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final p = _controller.hasClients ? _controller.position : null;
+      if (tries > 0 && (p == null || !p.hasContentDimensions || p.maxScrollExtent + 1 < index * p.viewportDimension)) {
+        _whenPagerHas(index, then, tries - 1);
+      } else {
+        then();
+      }
+    });
+    WidgetsBinding.instance.scheduleFrame();
   }
 
   void _goToMedia() {
@@ -103,6 +148,7 @@ class DeckViewState extends State<DeckView> {
   /// Back to where the switch to media came from, unless you moved since.
   void _mediaStopped() {
     if (_mediaSwitch.ended(current: page.value) case final to?) jumpTo(to);
+    _refreshMedia();
   }
 
   void _onGame() {
@@ -158,9 +204,7 @@ class DeckViewState extends State<DeckView> {
     final edited = await editPages(context, layout, appLabels: session.store.showAppLabels, onSettingChanged: () => session.store.save());
     if (edited == null || !mounted) return;
     setState(() => layout = edited..addMediaPage());
-    final last = math.max(0, _shown.length - 1);
-    if (page.value > last) _controller.jumpToPage(last);
-    page.value = math.min(page.value, last);
+    _newPager(math.min(page.value, math.max(0, _shown.length - 1)));
     _save();
   }
 
@@ -333,11 +377,20 @@ class DeckViewState extends State<DeckView> {
           ),
         ),
         Expanded(
-          child: PageView(
-            controller: _controller,
-            onPageChanged: _onPage,
-            children: [for (final p in _shown) _page(p)],
-          ),
+          child: Builder(builder: (context) {
+            final shown = _shown;
+            return PageView.builder(
+              key: ValueKey(_controller),
+              controller: _controller,
+              onPageChanged: _onPage,
+              itemCount: shown.length,
+              findChildIndexCallback: (key) {
+                final i = shown.indexWhere((p) => ValueKey(p.id) == key);
+                return i < 0 ? null : i;
+              },
+              itemBuilder: (context, i) => _page(shown[i]),
+            );
+          }),
         ),
       ]),
     );
