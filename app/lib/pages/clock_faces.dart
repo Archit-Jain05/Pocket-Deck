@@ -441,7 +441,7 @@ class DialFace extends StatelessWidget {
         // a little in from the dial, so the temperature sits clear of it
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.only(left: 32),
+            padding: const EdgeInsets.only(left: 72),
             child: _WeatherBlock(d, height: box.maxHeight),
           ),
         ),
