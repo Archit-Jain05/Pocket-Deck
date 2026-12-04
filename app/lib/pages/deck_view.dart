@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../edit/edit_pages.dart';
@@ -83,6 +84,7 @@ class DeckViewState extends State<DeckView> {
     session.state.addListener(_onState);
     session.media.addListener(_onMedia);
     session.store.clockFace.addListener(_syncStats);
+    _keys.setMethodCallHandler(_onKey);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _onGame();
       _onMedia();
@@ -92,6 +94,18 @@ class DeckViewState extends State<DeckView> {
   bool get _onClock {
     final shown = _shown, at = page.value;
     return at < shown.length && shown[at].kind == PageKind.clock;
+  }
+
+  /// The phone's volume keys, while the app is open: a page back or on (MainActivity.kt).
+  static const _keys = MethodChannel('deck/keys');
+
+  Future<void> _onKey(MethodCall call) async {
+    if (call.method != 'page' || !mounted || !_controller.hasClients) return;
+    final to = page.value + (call.arguments as int);
+    if (to < 0 || to >= _shown.length) return;
+    buzz();
+    // yours, as a swipe would be: the switches leave you there
+    await _controller.animateToPage(to, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
   }
 
   /// Moves to a page without the user swiping (the game and media switches use this).
@@ -252,6 +266,7 @@ class DeckViewState extends State<DeckView> {
     session.state.removeListener(_onState);
     session.media.removeListener(_onMedia);
     session.store.clockFace.removeListener(_syncStats);
+    _keys.setMethodCallHandler(null);
     _playback.dispose();
     _controller.dispose();
     page.dispose();

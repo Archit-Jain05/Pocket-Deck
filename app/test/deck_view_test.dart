@@ -187,4 +187,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Taskbar'), findsOneWidget);
   });
+
+  testWidgets('the volume keys turn the pages, and stop at the ends', (tester) async {
+    useLandscapePhone(tester);
+    final session = FakeSession();
+    await tester.pumpWidget(host(DeckView(session: session, layout: Layout.initial())));
+    Future<void> key(int step) async {
+      // not awaited: the reply comes once the page has turned, which needs the frames below
+      tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'deck/keys',
+        const StandardMethodCodec().encodeMethodCall(MethodCall('page', step)),
+        (_) {},
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await key(1);
+    expect(find.text('Taskbar'), findsOneWidget);
+    await key(1);
+    expect(find.text('Game stats'), findsOneWidget);
+    await key(-1);
+    expect(find.text('Taskbar'), findsOneWidget);
+    await key(-1);
+    await key(-1); // already the first
+    expect(find.text('Pinned'), findsOneWidget);
+  });
 }
