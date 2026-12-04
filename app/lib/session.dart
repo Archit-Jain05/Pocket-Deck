@@ -153,6 +153,7 @@ class Session {
   final game = ValueNotifier<Game?>(null);
   final volume = ValueNotifier<VolumeState?>(null);
   final controls = ValueNotifier<SystemState?>(null);
+  final buds = ValueNotifier<BudsState?>(null);
 
   final media = ValueNotifier<MediaState?>(null);
 
@@ -257,6 +258,8 @@ class Session {
         system.value = m;
       case SystemState():
         controls.value = m;
+      case BudsState():
+        buds.value = m;
       case MediaState():
         mediaAge.reset();
         media.value = m;

@@ -24,8 +24,9 @@ static class Program
         using var mouse = new Mouse();
         using var media = new MediaWatch();
         var system = new SystemScreen(new WindowsControls());
+        var buds = new BudsScreen(new BudsSource());
         var terminalTabs = new WindowsTerminalTabs();
-        var handler = new Handler(new WindowEnumerator(icons, terminalTabs), new WindowCommands(terminalTabs), icons, new StartMenuScanner(), volume, mouse, system) { NowPlaying = media };
+        var handler = new Handler(new WindowEnumerator(icons, terminalTabs), new WindowCommands(terminalTabs), icons, new StartMenuScanner(), volume, mouse, system, buds) { NowPlaying = media };
         var hub = new Hub(pairing, handler, Environment.MachineName);
         if (volume is not null) volume.Changed += (level, muted) => _ = hub.BroadcastAsync(new VolumeState(level, muted));
         // A new cover goes out just before the state that names it, so no phone has to ask.
@@ -45,6 +46,7 @@ static class Program
         handler.Widgets = new WidgetService(new PulseSources(), hub.IsOpen, TimeProvider.System);
         _ = handler.Widgets.RunAsync(stop.Token);
         _ = handler.WatchWindowsAsync(hub, stop.Token);
+        _ = Task.Run(() => buds.RunAsync(stop.Token)); // its reads wait on Bluetooth
         _ = Task.Run(() => system.RunAsync(stop.Token)); // off the UI thread: its reads can block
         using var presentMon = new PresentMonRunner(settings.PresentMonPath);
         using var games = new GameWatch(hub, handler, new ForegroundProbe(), presentMon, settings);

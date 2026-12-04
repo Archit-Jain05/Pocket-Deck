@@ -4,6 +4,7 @@ import 'dart:convert';
 part 'system_msg.dart';
 part 'workflow_msg.dart';
 part 'controls_msg.dart';
+part 'buds_msg.dart';
 part 'widget_msgs.dart';
 
 sealed class Msg {
@@ -71,6 +72,8 @@ sealed class Msg {
         'system_sub' => SystemSub(j['on'] as bool),
         'system_set' => SystemCmd(j['op'] as String, j['value'] as int),
         'system_state' => SystemState.fromJson(j),
+        'buds_sub' => BudsSub(j['on'] as bool),
+        'buds_state' => BudsState.fromJson(j),
         'media_state' => MediaState.fromJson(j),
         'media_seek' => MediaSeek(_d(j['position'])),
         'media_like' => MediaLike(j['liked'] as bool),

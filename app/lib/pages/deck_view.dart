@@ -17,6 +17,7 @@ import 'clock_page.dart';
 import 'ai_limits_page.dart';
 import 'batteries_page.dart';
 import 'custom_page.dart';
+import 'buds_page.dart';
 import 'github_page.dart';
 import 'media_page.dart';
 import 'page_wheel.dart';
@@ -260,6 +261,7 @@ class DeckViewState extends State<DeckView> {
     PageKind.todo => TodoPage(key: ValueKey(p.id), session: widget.session),
     PageKind.claude => ClaudePage(key: ValueKey(p.id), session: widget.session),
     PageKind.github => GitHubPage(key: ValueKey(p.id), session: widget.session),
+    PageKind.buds => BudsPage(key: ValueKey(p.id), session: widget.session),
   };
 
   /// The page wheel, from the title: the chosen page, as yours (the switches leave you there).

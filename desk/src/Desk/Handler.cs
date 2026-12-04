@@ -7,7 +7,7 @@ using WindowsMsg = Deck.Core.Windows;
 namespace Desk;
 
 /// Commands from paired devices.
-public sealed class Handler(WindowEnumerator windows, WindowCommands windowCommands, IconCache icons, StartMenuScanner startMenu, Volume? volume, Mouse mouse, SystemScreen system) : ICommandHandler
+public sealed class Handler(WindowEnumerator windows, WindowCommands windowCommands, IconCache icons, StartMenuScanner startMenu, Volume? volume, Mouse mouse, SystemScreen system, BudsScreen buds) : ICommandHandler
 {
     /// The window list as last sent to the phones. Commands may only name these.
     public volatile IReadOnlyList<WinItem> LastWindows = [];
@@ -39,6 +39,10 @@ public sealed class Handler(WindowEnumerator windows, WindowCommands windowComma
 
             case SystemSub or SystemCmd:
                 await system.OnAsync(from, m);
+                break;
+
+            case BudsSub:
+                await buds.OnAsync(from, m);
                 break;
 
             case WidgetMsg widget when Widgets is not null:

@@ -45,7 +45,7 @@ class BatteriesPage extends StatelessWidget {
                   Expanded(
                     child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [
                       for (var i = from; i < from + _columns; i++)
-                        Expanded(child: i < items.length ? _Battery(items[i]) : const SizedBox.shrink()),
+                        Expanded(child: i < items.length ? BatteryTile(items[i]) : const SizedBox.shrink()),
                     ]),
                   ),
                 if (!batteries.pulse)
@@ -58,8 +58,9 @@ class BatteriesPage extends StatelessWidget {
       );
 }
 
-class _Battery extends StatelessWidget {
-  const _Battery(this.item);
+/// One ring tile: a device's battery.
+class BatteryTile extends StatelessWidget {
+  const BatteryTile(this.item, {super.key});
   final DeviceBattery item;
 
   @override
