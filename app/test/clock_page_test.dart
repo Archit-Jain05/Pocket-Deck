@@ -196,7 +196,7 @@ void main() {
     expect(saved.pages[saved.pages.length - 2].kind, PageKind.clock); // before Now playing, always last
   });
 
-  testWidgets('on the clock the bar slides away; a tap on the clock brings it back for a moment', (tester) async {
+  testWidgets('on the clock the bar slides away, and a tap leaves it away', (tester) async {
     useLandscapePhone(tester);
     final session = FakeSession();
     await tester.pumpWidget(host(DeckView(session: session, layout: Layout([DeckPage(id: 'c', kind: PageKind.clock, title: 'Clock'), DeckPage(id: 'p', kind: PageKind.pinned, title: 'Pinned')]))));
@@ -205,9 +205,6 @@ void main() {
     expect(bar(), 0);
     await tester.tapAt(const Offset(400, 250));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(bar(), greaterThan(0));
-    await tester.pump(const Duration(seconds: 5));
     await tester.pump(const Duration(milliseconds: 400));
     expect(bar(), 0);
   });

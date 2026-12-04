@@ -88,24 +88,9 @@ class DeckViewState extends State<DeckView> {
     });
   }
 
-  /// The clock's bar, shown for a moment after a tap on the clock.
-  final _peek = ValueNotifier(false);
-  Timer? _peekTimer;
-  (Offset, Duration)? _down;
-
   bool get _onClock {
     final shown = _shown, at = page.value;
     return at < shown.length && shown[at].kind == PageKind.clock;
-  }
-
-  /// A plain tap on the clock (not a swipe, not the editor's long press) shows the bar.
-  void _maybePeek(PointerUpEvent e) {
-    final down = _down;
-    if (!_onClock || down == null) return;
-    if ((e.position - down.$1).distance > 12 || e.timeStamp - down.$2 > const Duration(milliseconds: 350)) return;
-    _peek.value = true;
-    _peekTimer?.cancel();
-    _peekTimer = Timer(const Duration(seconds: 4), () => _peek.value = false);
   }
 
   /// Moves to a page without the user swiping (the game and media switches use this).
@@ -216,7 +201,6 @@ class DeckViewState extends State<DeckView> {
 
   void _onPage(int i) {
     page.value = i;
-    _peek.value = false;
     pinnedEditing.value = false;
     if (!_jumping) {
       _switch.userMoved(i);
@@ -335,8 +319,6 @@ class DeckViewState extends State<DeckView> {
     session.media.removeListener(_onMedia);
     session.store.clockFace.removeListener(_syncStats);
     _playback.dispose();
-    _peekTimer?.cancel();
-    _peek.dispose();
     _controller.dispose();
     page.dispose();
     pinnedEditing.dispose();
@@ -348,19 +330,18 @@ class DeckViewState extends State<DeckView> {
     final t = Theme.of(context).textTheme;
     return SafeArea(
       // One slim bar on top (page icons · title · buttons), so the tiles get the height.
-      // The clock has the whole screen: its bar slides away, and a tap on it
-      // brings the bar back for a few seconds.
+      // The clock has the whole screen: its bar slides away there, and stays away.
       child: Column(
         children: [
           ListenableBuilder(
-            listenable: Listenable.merge([page, _peek]),
+            listenable: page,
             builder: (context, bar) => ClipRect(
               child: AnimatedAlign(
                 key: const ValueKey('deck-bar'),
                 duration: const Duration(milliseconds: 240),
                 curve: Curves.easeOutCubic,
                 alignment: Alignment.bottomCenter,
-                heightFactor: _onClock && !_peek.value ? 0 : 1,
+                heightFactor: _onClock ? 0 : 1,
                 child: bar,
               ),
             ),
@@ -447,25 +428,21 @@ class DeckViewState extends State<DeckView> {
             ),
           ),
           Expanded(
-            child: Listener(
-              onPointerDown: (e) => _down = (e.position, e.timeStamp),
-              onPointerUp: _maybePeek,
-              child: Builder(
-                builder: (context) {
-                  final shown = _shown;
-                  return PageView.builder(
-                    key: ValueKey(_controller),
-                    controller: _controller,
-                    onPageChanged: _onPage,
-                    itemCount: shown.length,
-                    findChildIndexCallback: (key) {
-                      final i = shown.indexWhere((p) => ValueKey(p.id) == key);
-                      return i < 0 ? null : i;
-                    },
-                    itemBuilder: (context, i) => _page(shown[i]),
-                  );
-                },
-              ),
+            child: Builder(
+              builder: (context) {
+                final shown = _shown;
+                return PageView.builder(
+                  key: ValueKey(_controller),
+                  controller: _controller,
+                  onPageChanged: _onPage,
+                  itemCount: shown.length,
+                  findChildIndexCallback: (key) {
+                    final i = shown.indexWhere((p) => ValueKey(p.id) == key);
+                    return i < 0 ? null : i;
+                  },
+                  itemBuilder: (context, i) => _page(shown[i]),
+                );
+              },
             ),
           ),
         ],
