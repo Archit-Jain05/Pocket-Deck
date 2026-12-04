@@ -186,6 +186,18 @@ void main() {
       expect(find.textContaining('Pulse'), findsNothing);
     });
 
+    testWidgets('the rings are green, amber when low and red when very low, as on the desktop', (tester) async {
+      session.widgets.batteries.value = const Batteries(pulse: true, items: [
+        DeviceBattery(name: 'Fine', level: 80, kind: 'laptop', charging: false),
+        DeviceBattery(name: 'Low', level: 15, kind: 'phone', charging: false),
+        DeviceBattery(name: 'Empty', level: 5, kind: 'earbuds', charging: false),
+        DeviceBattery(name: 'Charging', level: 5, kind: 'mouse', charging: true),
+      ]);
+      await tester.pumpWidget(host(BatteriesPage(session: session)));
+      final colours = [for (final r in tester.widgetList<CircularProgressIndicator>(find.byType(CircularProgressIndicator))) r.color];
+      expect(colours, [C.good, C.watch, C.error, C.good]);
+    });
+
     testWidgets('without Pulse it says so and still shows the laptop', (tester) async {
       session.widgets.batteries.value = const Batteries(pulse: false, items: [DeviceBattery(name: 'This laptop', level: 80, kind: 'laptop', charging: false)]);
       await tester.pumpWidget(host(BatteriesPage(session: session)));

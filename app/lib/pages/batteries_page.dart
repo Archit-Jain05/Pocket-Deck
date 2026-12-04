@@ -18,8 +18,8 @@ IconData batteryIcon(String kind) => switch (kind) {
       _ => LucideIcons.bluetooth,
     };
 
-/// Blue, unless it's running low off the charger (as the desktop widget).
-Color batteryColor(int level, bool charging) => charging || level > 20 ? C.accent : (level > 10 ? C.watch : C.error);
+/// Green, unless it's running low off the charger (as the desktop widget).
+Color batteryColor(int level, bool charging) => charging || level > 20 ? C.good : (level > 10 ? C.watch : C.error);
 
 /// The laptop's and its devices' batteries as ring tiles, four to a row, two
 /// rows at most. No scrolling.
@@ -85,7 +85,7 @@ class _Battery extends StatelessWidget {
                           strokeAlign: BorderSide.strokeAlignInside,
                           strokeCap: StrokeCap.round,
                           color: batteryColor(level ?? 0, item.charging),
-                          backgroundColor: C.edge.withValues(alpha: 0.4),
+                          backgroundColor: const Color(0xFF2C2C2E), // a neutral track, so the green stands out
                         ),
                       ),
                       Icon(batteryIcon(item.kind), size: 40, color: C.text),
@@ -97,7 +97,7 @@ class _Battery extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            if (item.charging) Semantics(label: 'Charging', child: const Icon(LucideIcons.zap, size: 16, color: C.accent)),
+            if (item.charging) Semantics(label: 'Charging', child: const Icon(LucideIcons.zap, size: 16, color: C.good)),
             Text(level == null ? '—' : '$level%', style: t.titleLarge!.copyWith(fontWeight: FontWeight.w600, fontFeatures: tnum)),
           ]),
           Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall!.copyWith(color: C.muted)),

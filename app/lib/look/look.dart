@@ -19,6 +19,7 @@ class C {
   static const muted = Color(0xFFB2B2BC); // 9.9:1 on black
   static const accent = Color(0xFF2F95FF); // blue: good, and the main action
   static const onAccent = Color(0xFF000000);
+  static const good = Color(0xFF34C759); // green: a healthy battery
   static const watch = Color(0xFFFFB300); // amber: getting close
   static const error = Color(0xFFFF3347); // red: over
   static const compare = Color(0xFFB9C6E0);
