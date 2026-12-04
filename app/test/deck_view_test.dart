@@ -120,7 +120,8 @@ void main() {
   /// Taps a name on the dial: once to turn it to the bottom, and again to go.
   Future<void> pick(WidgetTester tester, String title) async {
     for (var i = 0; i < 2 && find.bySemanticsLabel('Open $title').evaluate().isEmpty; i++) {
-      await tester.tap(find.bySemanticsLabel(title), warnIfMissed: false);
+      // a few pages come round on both sides, so the same name can show twice
+      await tester.tap(find.bySemanticsLabel(title).first, warnIfMissed: false);
       await tester.pumpAndSettle();
     }
     expect(find.bySemanticsLabel('Open $title'), findsOneWidget); // turned to the bottom
@@ -158,10 +159,33 @@ void main() {
     await tester.pumpWidget(host(DeckView(session: session, layout: Layout.initial())));
     await openWheel(tester);
     final before = clicks;
-    await tester.timedDragFrom(const Offset(445, 150), const Offset(-408, 0), const Duration(milliseconds: 400)); // sideways, two names on
+    await tester.timedDragFrom(const Offset(445, 150), const Offset(-300, 0), const Duration(milliseconds: 400)); // sideways, two names on
     await tester.pumpAndSettle();
     expect(clicks - before, 2);
     expect(find.bySemanticsLabel('Open Game stats'), findsOneWidget);
+  });
+
+  testWidgets('the dial goes round without end: past the last page comes the first, and back', (tester) async {
+    useLandscapePhone(tester);
+    final session = FakeSession();
+    await tester.pumpWidget(host(DeckView(session: session, layout: Layout.initial()))); // Pinned, Taskbar, Game stats
+    await openWheel(tester);
+    // one name back from the first: round to the last
+    await tester.timedDragFrom(const Offset(300, 150), const Offset(202, 0), const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Open Game stats'), findsOneWidget);
+    // and on past the last: round to the first again
+    await tester.timedDragFrom(const Offset(600, 150), const Offset(-202, 0), const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Open Pinned'), findsOneWidget);
+    // many turns in one direction keep going
+    await tester.timedDragFrom(const Offset(800, 150), const Offset(-606, 0), const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    final chosen = find.bySemanticsLabel(RegExp(r'^Open '));
+    expect(chosen, findsOneWidget); // however far it went, one name is at the bottom
+    await tester.tap(chosen);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Cancel'), findsNothing); // and it opens that page
   });
 
   testWidgets('the cross in the middle of the dial cancels: back on the page you were on', (tester) async {
@@ -169,7 +193,7 @@ void main() {
     final session = FakeSession();
     await tester.pumpWidget(host(DeckView(session: session, layout: Layout.initial())));
     await openWheel(tester);
-    await tester.tap(find.bySemanticsLabel('Taskbar'), warnIfMissed: false); // turned, but not chosen
+    await tester.tap(find.bySemanticsLabel('Taskbar').first, warnIfMissed: false); // turned, but not chosen
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Cancel'));
     await tester.pumpAndSettle();

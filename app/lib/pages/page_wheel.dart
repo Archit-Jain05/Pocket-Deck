@@ -41,19 +41,21 @@ class _Dial extends StatefulWidget {
 }
 
 class _DialState extends State<_Dial> with SingleTickerProviderStateMixin {
-  // Where the dial is, in pages (fractional while it turns); its spin and settle.
+  // Where the dial is, in pages (fractional while it turns, and going on without
+  // end: past the last page comes the first again); its spin and settle.
   late final _pos = AnimationController.unbounded(vsync: this, value: widget.current.toDouble());
-  late var _at = widget.current;
-  int get _last => widget.pages.length - 1;
+  late var _round = widget.current; // the name at the bottom, counted without wrapping
+  int get _n => widget.pages.length;
+  int _page(int i) => i % _n; // Dart's % is never negative here
 
   @override
   void initState() {
     super.initState();
     _pos.addListener(() {
-      final at = _pos.value.round().clamp(0, _last);
-      if (at != _at) {
+      final at = _pos.value.round();
+      if (at != _round) {
         buzz(); // a click as each name passes the bottom
-        setState(() => _at = at);
+        setState(() => _round = at);
       }
     });
   }
@@ -67,8 +69,8 @@ class _DialState extends State<_Dial> with SingleTickerProviderStateMixin {
   void _turnTo(int i) => _pos.animateTo(i.toDouble(), duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
 
   void _tap(int i) {
-    if (i == _at) {
-      Navigator.pop(context, i);
+    if (i == _round) {
+      Navigator.pop(context, _page(i));
     } else {
       _turnTo(i);
     }
@@ -86,9 +88,9 @@ class _DialState extends State<_Dial> with SingleTickerProviderStateMixin {
       alignment: Alignment.topCenter,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onHorizontalDragUpdate: (d) => _pos.value = (_pos.value - d.delta.dx / perPage).clamp(-0.4, _last + 0.4),
+        onHorizontalDragUpdate: (d) => _pos.value -= d.delta.dx / perPage,
         // let go: it carries on a little with the flick, and settles on a name
-        onHorizontalDragEnd: (d) => _turnTo((_pos.value - (d.primaryVelocity ?? 0) / perPage * 0.18).round().clamp(0, _last)),
+        onHorizontalDragEnd: (d) => _turnTo((_pos.value - (d.primaryVelocity ?? 0) / perPage * 0.18).round()),
         onVerticalDragEnd: (d) {
           if ((d.primaryVelocity ?? 0) < -300) Navigator.pop(context); // up, as it came
         },
@@ -126,7 +128,9 @@ class _DialState extends State<_Dial> with SingleTickerProviderStateMixin {
                     onPressed: () => Navigator.pop(context),
                   ),
                 ),
-                for (var i = 0; i <= _last; i++)
+                // the names within sight, counted from where the dial is: the same page
+                // can come round on both sides when there are only a few
+                for (var i = _pos.value.floor() - 3; i <= _pos.value.ceil() + 3; i++)
                   if (((i - _pos.value) * _step).abs() < 1.5) _name(context, i, radius, ring),
               ],
             ),
@@ -140,7 +144,7 @@ class _DialState extends State<_Dial> with SingleTickerProviderStateMixin {
   /// straight down, the icon and each letter turned to follow the curve.
   Widget _name(BuildContext context, int i, double radius, double ring) {
     final t = Theme.of(context).textTheme;
-    final p = widget.pages[i], on = i == _at;
+    final p = widget.pages[_page(i)], on = i == _round;
     final a = (i - _pos.value) * _step;
     final style = on ? t.headlineSmall!.copyWith(color: C.text, fontWeight: FontWeight.w600) : t.titleMedium!.copyWith(color: C.muted);
     final arc = _ArcName(widget.icon(p.kind), p.title, style, on ? C.accent : C.muted, on ? 28 : 20);
