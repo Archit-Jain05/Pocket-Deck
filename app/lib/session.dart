@@ -112,7 +112,7 @@ class Session {
     required this.open,
     required this.store,
     this.retry = const Duration(seconds: 2),
-    this.iconTimeout = const Duration(seconds: 3),
+    this.iconTimeout = const Duration(seconds: 15), // Bluetooth is slow
   }) {
     stats.addListener(() {
       final s = stats.value;
@@ -238,6 +238,7 @@ class Session {
         if (key.startsWith('art:')) _icons.removeWhere((k, _) => k.startsWith('art:'));
         _icons[key] = bytes;
         _iconArrived.remove(key)?.complete(bytes);
+        _keepIcon(key, bytes);
       case VolumeState():
         volume.value = m;
       case Game():
@@ -265,10 +266,31 @@ class Session {
     send(Pair(code: code, device: store.device));
   }
 
-  /// A 64×64 PNG from the laptop, cached; null if it doesn't arrive in time.
+  /// Icons kept on the phone between runs, so they are asked for once: over
+  /// Bluetooth each takes a while to come. Artwork changes too often to keep.
+  /// ponytail: kept forever; an app whose icon changes keeps the old one until
+  /// the app's data is cleared.
+  File? _iconFile(String key) =>
+      key.startsWith('art:') || !RegExp(r'^[A-Za-z0-9_.-]+$').hasMatch(key) ? null : File('${store.file.parent.path}/icons/$key.png');
+
+  void _keepIcon(String key, Uint8List bytes) {
+    final f = _iconFile(key);
+    if (f == null) return;
+    f.parent.create(recursive: true).then((_) => f.writeAsBytes(bytes)).ignore();
+  }
+
+  /// An icon PNG from the laptop, cached in memory and on the phone; null if it doesn't arrive in time.
   Future<Uint8List?> icon(String key) {
     final have = _icons[key];
     if (have != null) return SynchronousFuture(have);
+    final kept = _iconFile(key);
+    if (kept != null && kept.existsSync()) {
+      try {
+        return SynchronousFuture(_icons[key] = kept.readAsBytesSync());
+      } on FileSystemException {
+        // unreadable: ask the laptop again
+      }
+    }
     return _iconWaits[key] ??= () async {
       final arrived = _iconArrived[key] = Completer<Uint8List?>();
       send(IconGet(key));

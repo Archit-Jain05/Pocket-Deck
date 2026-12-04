@@ -173,6 +173,20 @@ void main() {
     expect(await session.icon('never'), isNull);
   });
 
+  test('icons are kept on the phone: the next run shows them without asking the laptop', () async {
+    session.start();
+    await settle();
+    final pending = session.icon('k2');
+    await settle();
+    links.single.receive(IconMsg(key: 'k2', png: base64Encode([4, 5, 6])));
+    expect(await pending, [4, 5, 6]);
+    await settle(); // written in the background
+    final next = make()..start();
+    await settle();
+    expect(await next.icon('k2'), [4, 5, 6]);
+    expect(links.last.sent.whereType<IconGet>(), isEmpty);
+  });
+
   test('messages from the laptop update their notifiers', () async {
     session.start();
     await settle();
