@@ -229,6 +229,18 @@ void main() {
     expect(find.byType(ClockPage), findsOneWidget);
   });
 
+  testWidgets('the dimmed clock sits exactly where the clock page does, even beside the camera', (tester) async {
+    useLandscapePhone(tester);
+    tester.view.padding = const FakeViewPadding(left: 120); // the camera's cut-out on its side
+    final session = FakeSession()..state.value = LinkState.connected;
+    session.store.layout = Layout([DeckPage(id: 'c', kind: PageKind.clock, title: 'Clock')]);
+    await tester.pumpWidget(PocketDeck(session: session));
+    await tester.pump(const Duration(minutes: 3));
+    final clocks = find.byType(ClockPage);
+    expect(clocks, findsNWidgets(2));
+    expect(tester.getRect(clocks.at(1)), tester.getRect(clocks.at(0)));
+  });
+
   group('faces', () {
     const forecast = '{"current":{"temperature_2m":14.2,"weather_code":3},"daily":{"temperature_2m_max":[19,18],"temperature_2m_min":[11,10]}}';
 

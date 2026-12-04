@@ -95,7 +95,8 @@ class PocketDeckState extends State<PocketDeck> {
         builder: (context, child) => PressBuzz(
           child: BurnInGuard(
             keepBright: keepBright,
-            idleScreen: Material(type: MaterialType.transparency, child: ClockPage(session: session)),
+            // In the same safe area as the deck's clock page, so waking it doesn't shift it.
+            idleScreen: Material(type: MaterialType.transparency, child: SafeArea(child: ClockPage(session: session))),
             child: child!,
           ),
         ),
