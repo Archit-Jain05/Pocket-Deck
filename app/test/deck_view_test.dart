@@ -117,14 +117,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Taps a name on the wheel: once to turn it to the middle, and again to go.
+  /// Taps a name on the dial: once to turn it to the bottom, and again to go.
   Future<void> pick(WidgetTester tester, String title) async {
     for (var i = 0; i < 2 && find.bySemanticsLabel('Open $title').evaluate().isEmpty; i++) {
-      await tester.tap(find.text(title).last, warnIfMissed: false);
+      await tester.tap(find.bySemanticsLabel(title), warnIfMissed: false);
       await tester.pumpAndSettle();
     }
-    expect(find.bySemanticsLabel('Open $title'), findsOneWidget); // turned to the middle
-    await tester.tap(find.text(title).last);
+    expect(find.bySemanticsLabel('Open $title'), findsOneWidget); // turned to the bottom
+    await tester.tap(find.bySemanticsLabel('Open $title'));
     await tester.pumpAndSettle();
   }
 
@@ -138,7 +138,7 @@ void main() {
     expect(find.bySemanticsLabel('Now playing'), findsNothing); // no player open
     await pick(tester, 'Game stats');
     expect(find.text('Game stats'), findsOneWidget);
-    expect(find.bySemanticsLabel('Open Game stats'), findsNothing); // the wheel has gone up
+    expect(find.bySemanticsLabel('Open Game stats'), findsNothing); // the dial has gone up
     session.media.value = const MediaState(state: 'paused', title: 'Song', artist: 'Band', app: 'Spotify', position: 0, duration: 0, canSeek: false);
     await tester.pumpAndSettle();
     await openWheel(tester);
@@ -158,7 +158,7 @@ void main() {
     await tester.pumpWidget(host(DeckView(session: session, layout: Layout.initial())));
     await openWheel(tester);
     final before = clicks;
-    await tester.timedDragFrom(const Offset(500, 200), const Offset(0, -105), const Duration(milliseconds: 400)); // up two names
+    await tester.timedDragFrom(const Offset(445, 150), const Offset(-408, 0), const Duration(milliseconds: 400)); // sideways, two names on
     await tester.pumpAndSettle();
     expect(clicks - before, 2);
     expect(find.bySemanticsLabel('Open Game stats'), findsOneWidget);
@@ -169,7 +169,7 @@ void main() {
     final session = FakeSession();
     await tester.pumpWidget(host(DeckView(session: session, layout: Layout.initial())));
     await openWheel(tester);
-    await tester.tapAt(const Offset(440, 405)); // below the wheel
+    await tester.tapAt(const Offset(20, 300)); // beside the dial
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('Open Pinned'), findsNothing);
     expect(find.text('Pinned'), findsOneWidget);

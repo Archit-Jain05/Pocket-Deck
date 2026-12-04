@@ -5,15 +5,16 @@ import 'package:flutter/material.dart';
 import '../layout.dart';
 import '../look/look.dart';
 
-/// The pages on a wheel that drops down from the top: the names run round a
-/// curve, the one in the middle large. Spin it, then tap a name (or the one in
-/// the middle) to go there. Tapping outside it puts it away.
-/// Gives the chosen page's index, or null.
+/// The pages on a dial that drops down from the top edge of the screen: a
+/// half-disc hanging from the middle of the top, the names fanned along its
+/// rim and the chosen one at the bottom of the arc, large. Spin it sideways,
+/// then tap a name (or the large one) to go there. Tapping outside, or
+/// swiping it up, puts it away. Gives the chosen page's index, or null.
 Future<int?> pickPage(BuildContext context, List<DeckPage> pages, int current, IconData Function(PageKind) icon) => showGeneralDialog<int>(
   context: context,
   barrierDismissible: true,
-  barrierLabel: 'Close the page wheel',
-  barrierColor: Colors.black54,
+  barrierLabel: 'Close the page dial',
+  barrierColor: Colors.black, // the whole screen goes black behind the names
   transitionDuration: const Duration(milliseconds: 320),
   transitionBuilder: (context, a, _, child) {
     final t = CurvedAnimation(parent: a, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
@@ -22,26 +23,24 @@ Future<int?> pickPage(BuildContext context, List<DeckPage> pages, int current, I
       child: child,
     );
   },
-  pageBuilder: (context, _, _) => _Wheel(pages: pages, current: current, icon: icon),
+  pageBuilder: (context, _, _) => _Dial(pages: pages, current: current, icon: icon),
 );
 
-class _Wheel extends StatefulWidget {
-  const _Wheel({required this.pages, required this.current, required this.icon});
+/// The angle between one page and the next along the rim.
+const _step = 0.72;
+
+class _Dial extends StatefulWidget {
+  const _Dial({required this.pages, required this.current, required this.icon});
   final List<DeckPage> pages;
   final int current;
   final IconData Function(PageKind) icon;
 
   @override
-  State<_Wheel> createState() => _WheelState();
+  State<_Dial> createState() => _DialState();
 }
 
-const _extent = 50.0;
-
-/// The arc's radius for a wheel this tall.
-double _radius(double height) => height * 0.75;
-
-class _WheelState extends State<_Wheel> with SingleTickerProviderStateMixin {
-  // Where the wheel is, in pages (fractional while it turns); its spin and settle.
+class _DialState extends State<_Dial> with SingleTickerProviderStateMixin {
+  // Where the dial is, in pages (fractional while it turns); its spin and settle.
   late final _pos = AnimationController.unbounded(vsync: this, value: widget.current.toDouble());
   late var _at = widget.current;
   int get _last => widget.pages.length - 1;
@@ -52,7 +51,7 @@ class _WheelState extends State<_Wheel> with SingleTickerProviderStateMixin {
     _pos.addListener(() {
       final at = _pos.value.round().clamp(0, _last);
       if (at != _at) {
-        buzz(); // a click as each name passes the middle
+        buzz(); // a click as each name passes the bottom
         setState(() => _at = at);
       }
     });
@@ -66,14 +65,6 @@ class _WheelState extends State<_Wheel> with SingleTickerProviderStateMixin {
 
   void _turnTo(int i) => _pos.animateTo(i.toDouble(), duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
 
-  void _drag(DragUpdateDetails d) => _pos.value = (_pos.value - d.delta.dy / _extent).clamp(-0.4, _last + 0.4);
-
-  /// Lets go: it carries on a little with the flick, and settles on a name.
-  void _release(DragEndDetails d) {
-    final v = d.primaryVelocity ?? 0;
-    _turnTo((_pos.value - v / _extent * 0.18).round().clamp(0, _last));
-  }
-
   void _tap(int i) {
     if (i == _at) {
       Navigator.pop(context, i);
@@ -86,102 +77,75 @@ class _WheelState extends State<_Wheel> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final size = MediaQuery.sizeOf(context);
-    final height = size.height * 0.86;
-    final left = math.max(120.0, size.width * 0.18);
+    // the half-disc: as wide as the screen allows, and no taller than most of it
+    final radius = math.min(size.width / 2, size.height * 0.98);
+    final ring = radius * 0.7; // the names' circle
+    final perPage = ring * _step; // how far a finger goes to turn one page
     return Align(
       alignment: Alignment.topCenter,
-      child: Material(
-        color: const Color(0xFF0E0F12),
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(32)),
-        clipBehavior: Clip.antiAlias,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onHorizontalDragUpdate: (d) => _pos.value = (_pos.value - d.delta.dx / perPage).clamp(-0.4, _last + 0.4),
+        // let go: it carries on a little with the flick, and settles on a name
+        onHorizontalDragEnd: (d) => _turnTo((_pos.value - (d.primaryVelocity ?? 0) / perPage * 0.18).round().clamp(0, _last)),
+        onVerticalDragEnd: (d) {
+          if ((d.primaryVelocity ?? 0) < -300) Navigator.pop(context); // up, as it came
+        },
         child: SizedBox(
-          width: size.width,
-          height: height,
-          child: SafeArea(
-            bottom: false,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onVerticalDragUpdate: _drag,
-              onVerticalDragEnd: _release,
-              child: LayoutBuilder(
-                builder: (context, box) => AnimatedBuilder(
-                  animation: _pos,
-                  builder: (context, _) {
-                    final r = _radius(height), mid = box.maxHeight / 2;
-                    return Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        // the arc the names run round
-                        Positioned.fill(child: CustomPaint(painter: _Arc(height))),
-                        Positioned(
-                          left: 32,
-                          top: 16,
-                          child: Text('Go to a page', style: t.bodySmall!.copyWith(color: C.muted)),
-                        ),
-                        for (var i = 0; i <= _last; i++)
-                          if ((i - _pos.value).abs() < mid / _extent + 1)
-                            () {
-                              final p = widget.pages[i], on = i == _at;
-                              // where this name is on the arc: off to the left, and turned, as it leaves the middle
-                              final y = (i - _pos.value) * _extent;
-                              final a = math.asin((y / r).clamp(-1.0, 1.0));
-                              return Positioned(
-                                left: left - (r - math.sqrt(math.max(0, r * r - y * y))),
-                                top: mid + y - _extent / 2,
-                                height: _extent,
-                                right: 0,
-                                // turned first, so a tap anywhere on the turned name reaches it
-                                child: Transform.rotate(
-                                  angle: a,
-                                  alignment: Alignment.centerLeft,
-                                  child: Opacity(
-                                    opacity: (1 - y.abs() / (r * 1.3)).clamp(0.2, 1.0),
-                                    child: Semantics(
-                                      button: true,
-                                      selected: on,
-                                      label: on ? 'Open ${p.title}' : p.title,
-                                      excludeSemantics: true,
-                                      child: GestureDetector(
-                                        behavior: HitTestBehavior.opaque,
-                                        onTap: () => _tap(i),
-                                        child: Row(
-                                          spacing: 16,
-                                          children: [
-                                            Icon(widget.icon(p.kind), size: on ? 28 : 20, color: on ? C.accent : C.muted),
-                                            Flexible(
-                                              child: Text(
-                                                p.title,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: on ? t.headlineMedium!.copyWith(color: C.text, fontWeight: FontWeight.w600) : t.titleMedium!.copyWith(color: C.muted),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              );
-                            }(),
-                        // a small handle at the bottom edge
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 10,
-                          child: Center(
-                            child: Container(
-                              width: 48,
-                              height: 4,
-                              decoration: BoxDecoration(color: C.line, borderRadius: BorderRadius.circular(2)),
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
+          width: radius * 2,
+          height: radius,
+          child: AnimatedBuilder(
+            animation: _pos,
+            builder: (context, _) => Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 16,
+                  child: Center(
+                    child: Text('Go to a page', style: t.bodySmall!.copyWith(color: C.muted)),
+                  ),
                 ),
-              ),
+                for (var i = 0; i <= _last; i++)
+                  if (((i - _pos.value) * _step).abs() < 1.5) _name(context, i, radius, ring),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// One name on the rim, its letters bent along the circle: at its angle from
+  /// straight down, the icon and each letter turned to follow the curve.
+  Widget _name(BuildContext context, int i, double radius, double ring) {
+    final t = Theme.of(context).textTheme;
+    final p = widget.pages[i], on = i == _at;
+    final a = (i - _pos.value) * _step;
+    final style = on ? t.headlineSmall!.copyWith(color: C.text, fontWeight: FontWeight.w600) : t.titleMedium!.copyWith(color: C.muted);
+    final arc = _ArcName(widget.icon(p.kind), p.title, style, on ? C.accent : C.muted, on ? 28 : 20);
+    const height = 64.0;
+    final width = arc.width + 32;
+    return Positioned(
+      left: radius + ring * math.sin(a) - width / 2,
+      top: ring * math.cos(a) - height / 2,
+      width: width,
+      height: height,
+      child: Transform.rotate(
+        angle: -a, // the sides rise, as the rim does
+        child: Opacity(
+          opacity: (1 - a.abs() / 1.8).clamp(0.25, 1.0),
+          child: Semantics(
+            button: true,
+            selected: on,
+            label: on ? 'Open ${p.title}' : p.title,
+            excludeSemantics: true,
+            child: GestureDetector(
+              key: ValueKey('page-name-$i'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _tap(i),
+              child: CustomPaint(painter: _ArcPainter(arc, ring), size: Size(width, height)),
             ),
           ),
         ),
@@ -190,26 +154,51 @@ class _WheelState extends State<_Wheel> with SingleTickerProviderStateMixin {
   }
 }
 
-/// A thin arc on the left, bowing towards the names.
-class _Arc extends CustomPainter {
-  const _Arc(this.height);
-  final double height;
+/// An icon and a title laid out as glyphs, each to be drawn on the circle.
+class _ArcName {
+  _ArcName(IconData icon, String title, TextStyle style, Color iconColour, double iconSize) {
+    TextPainter glyph(String text, TextStyle s) => TextPainter(
+      text: TextSpan(text: text, style: s),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    glyphs.add(glyph(String.fromCharCode(icon.codePoint), TextStyle(fontFamily: icon.fontFamily, package: icon.fontPackage, fontSize: iconSize, color: iconColour, height: 1)));
+    gaps.add(16);
+    for (final c in title.characters) {
+      glyphs.add(glyph(c, style));
+      gaps.add(0);
+    }
+    gaps.removeLast();
+    gaps[0] = 16; // between the icon and the first letter
+    width = glyphs.fold(0.0, (sum, g) => sum + g.width) + gaps.fold(0.0, (sum, g) => sum + g);
+  }
+
+  final glyphs = <TextPainter>[];
+  final gaps = <double>[]; // after each glyph
+  late final double width;
+}
+
+class _ArcPainter extends CustomPainter {
+  const _ArcPainter(this.arc, this.ring);
+  final _ArcName arc;
+  final double ring;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final r = _radius(height);
-    canvas.drawArc(
-      Rect.fromCircle(center: Offset(math.max(120, size.width * 0.18) - r - 24, size.height / 2), radius: r),
-      -math.pi / 2.4,
-      2 * math.pi / 2.4,
-      false,
-      Paint()
-        ..color = C.muted.withValues(alpha: 0.45)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5,
-    );
+    // The circle's middle is straight above this box, [ring] away.
+    final cx = size.width / 2, cy = size.height / 2 - ring;
+    var at = -arc.width / 2;
+    for (final (i, g) in arc.glyphs.indexed) {
+      final mid = at + g.width / 2, psi = mid / ring;
+      canvas
+        ..save()
+        ..translate(cx + ring * math.sin(psi), cy + ring * math.cos(psi))
+        ..rotate(-psi);
+      g.paint(canvas, Offset(-g.width / 2, -g.height / 2));
+      canvas.restore();
+      at += g.width + (i < arc.gaps.length ? arc.gaps[i] : 0);
+    }
   }
 
   @override
-  bool shouldRepaint(_Arc old) => old.height != height;
+  bool shouldRepaint(_ArcPainter old) => true; // cheap, and the dial turns
 }

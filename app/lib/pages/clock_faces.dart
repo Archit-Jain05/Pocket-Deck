@@ -197,16 +197,16 @@ class _Ring extends StatelessWidget {
             child: b == null
                 ? null
                 : LayoutBuilder(
-                    builder: (context, box) => Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Icon(batteryIcon(b.kind), size: box.maxWidth * 0.36, color: C.text),
-                        if (b.charging)
-                          Positioned(
-                            top: box.maxWidth * 0.04,
-                            child: Icon(LucideIcons.zap, size: box.maxWidth * 0.16, color: C.text),
-                          ),
-                      ],
+                    // inside the ring, clear of its stroke: the bolt stacked over the device
+                    builder: (context, box) => Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: box.maxWidth * 0.02,
+                        children: [
+                          if (b.charging) Icon(LucideIcons.zap, size: box.maxWidth * 0.14, color: C.text),
+                          Icon(batteryIcon(b.kind), size: box.maxWidth * 0.34, color: C.text),
+                        ],
+                      ),
                     ),
                   ),
           ),
