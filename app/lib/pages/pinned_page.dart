@@ -174,7 +174,8 @@ class _PinnedPageState extends State<PinnedPage> {
               child: AnimatedBuilder(
                 animation: _sub,
                 builder: (context, _) {
-                  final at = _sub.hasClients && _sub.position.hasContentDimensions ? (_sub.page ?? 0).round() : 0;
+                  // one position only: briefly two while the page is being rebuilt, and the dots then keep their place
+                  final at = _sub.positions.length == 1 && _sub.position.hasContentDimensions ? (_sub.page ?? 0).round() : 0;
                   return Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     spacing: 8,
