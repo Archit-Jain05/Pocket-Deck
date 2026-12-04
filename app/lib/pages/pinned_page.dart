@@ -10,7 +10,8 @@ import '../session.dart';
 import 'tile.dart';
 
 /// Ten spots for apps picked from the laptop's list. A tap opens an app; an
-/// empty spot is a dotted placeholder that pins an app right there. While
+/// empty spot is a dotted placeholder that pins an app right there. A long
+/// press on an app opens the edit mode. While
 /// [editing] (the title bar's pencil): × removes an app (its spot stays
 /// empty), a tap changes it, and long-press + drag moves it (onto another
 /// app: they swap).
@@ -19,7 +20,7 @@ class PinnedPage extends StatefulWidget {
   final Session session;
   final DeckPage page;
   final ValueChanged<DeckPage> onChanged;
-  final ValueListenable<bool>? editing;
+  final ValueNotifier<bool>? editing;
 
   @override
   State<PinnedPage> createState() => _PinnedPageState();
@@ -35,10 +36,7 @@ class _PinnedPageState extends State<PinnedPage> {
   }
 
   /// The page's ten spots: its tiles, then empties.
-  List<Tile> get _spots => [
-        ...widget.page.tiles.take(DeckGrid.slots),
-        for (var i = widget.page.tiles.length; i < DeckGrid.slots; i++) const EmptyTile(),
-      ];
+  List<Tile> get _spots => [...widget.page.tiles.take(DeckGrid.slots), for (var i = widget.page.tiles.length; i < DeckGrid.slots; i++) const EmptyTile()];
 
   void _set(int spot, Tile tile) => _save(_spots..[spot] = tile);
 
@@ -67,65 +65,90 @@ class _PinnedPageState extends State<PinnedPage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([widget.session.apps, widget.editing ?? _notEditing, widget.session.store.showAppLabels]),
-        builder: (context, _) {
-          final apps = widget.session.apps.value;
-          final showLabels = widget.session.store.showAppLabels.value;
-          final editing = (widget.editing ?? _notEditing).value;
-          final byId = {for (final a in apps) a.id: a};
-          Widget app(int spot, String appId, String label, Widget icon, {bool known = true, bool dim = false}) => DeckTile(
-                key: ValueKey('$spot:$appId'),
-                icon: icon,
-                label: label,
-                dim: dim,
-                // Editing: a tap swaps the app. Otherwise it opens (if the laptop has it).
-                onTap: editing ? () => _pin(spot) : (known ? () => widget.session.send(Launch(appId)) : null),
-                onClose: editing ? () => _set(spot, const EmptyTile()) : null,
-                closeTooltip: 'Remove $label',
-                showLabel: showLabels,
-              );
-          // Editing: every spot takes a dropped app; apps can be picked up and dragged.
-          Widget spotFor(int spot, Widget cell, {Widget? dragIcon}) => !editing
-              ? cell
-              : DragTarget<int>(
-                  key: ValueKey('$spot:target'),
-                  onWillAcceptWithDetails: (d) => d.data != spot,
-                  onAcceptWithDetails: (d) => _move(d.data, spot),
-                  builder: (context, over, _) => DecoratedBox(
-                    position: DecorationPosition.foreground,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                      border: over.isNotEmpty ? Border.all(color: C.accent, width: 2) : null,
-                    ),
-                    child: dragIcon == null
-                        ? cell
-                        : LongPressDraggable<int>(
-                            data: spot,
-                            onDragStarted: buzz,
-                            childWhenDragging: Opacity(opacity: 0.3, child: cell),
-                            feedback: Material(
-                              type: MaterialType.transparency,
-                              child: SizedBox.square(dimension: 88, child: Glass(child: Center(child: SizedBox.square(dimension: 48, child: Center(child: dragIcon))))),
-                            ),
-                            child: cell,
-                          ),
-                  ),
-                );
-          return DeckGrid(children: [
-            for (final (spot, t) in _spots.indexed)
-              switch (t) {
-                AppTile(:final appId, :final name) => switch (byId[appId]) {
-                    final a? => spotFor(spot, app(spot, appId, a.name, LaptopIcon(session: widget.session, iconKey: a.icon)),
-                        dragIcon: LaptopIcon(session: widget.session, iconKey: a.icon)),
-                    // Not listed yet: show it as pinned; the laptop checks the id.
-                    null when apps.isEmpty => spotFor(spot, app(spot, appId, name, const Icon(LucideIcons.appWindow, size: 32, color: C.muted)),
-                        dragIcon: const Icon(LucideIcons.appWindow, size: 32, color: C.muted)),
-                    null => spotFor(spot, app(spot, appId, '$name · not on the laptop', const Icon(LucideIcons.circleSlash, size: 32, color: C.muted), known: false, dim: true),
-                        dragIcon: const Icon(LucideIcons.circleSlash, size: 32, color: C.muted)),
-                  },
-                _ => spotFor(spot, EmptyCell(key: ValueKey('$spot:empty'), tooltip: 'Pin an app here', onTap: () => _pin(spot))),
+    listenable: Listenable.merge([widget.session.apps, widget.editing ?? _notEditing, widget.session.store.showAppLabels]),
+    builder: (context, _) {
+      final apps = widget.session.apps.value;
+      final showLabels = widget.session.store.showAppLabels.value;
+      final editing = (widget.editing ?? _notEditing).value;
+      final byId = {for (final a in apps) a.id: a};
+      Widget app(int spot, String appId, String label, Widget icon, {bool known = true, bool dim = false}) => DeckTile(
+        key: ValueKey('$spot:$appId'),
+        icon: icon,
+        label: label,
+        dim: dim,
+        // Editing: a tap swaps the app. Otherwise it opens (if the laptop has it).
+        onTap: editing ? () => _pin(spot) : (known ? () => widget.session.send(Launch(appId)) : null),
+        // A long press on an app opens the edit mode (the title bar's pencil does too).
+        onLongPress: editing || widget.editing == null
+            ? null
+            : () {
+                buzz();
+                widget.editing!.value = true;
               },
-          ]);
-        },
+        onClose: editing ? () => _set(spot, const EmptyTile()) : null,
+        closeTooltip: 'Remove $label',
+        showLabel: showLabels,
       );
+      // Editing: every spot takes a dropped app; apps can be picked up and dragged.
+      Widget spotFor(int spot, Widget cell, {Widget? dragIcon}) => !editing
+          ? cell
+          : DragTarget<int>(
+              key: ValueKey('$spot:target'),
+              onWillAcceptWithDetails: (d) => d.data != spot,
+              onAcceptWithDetails: (d) => _move(d.data, spot),
+              builder: (context, over, _) => DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: over.isNotEmpty ? Border.all(color: C.accent, width: 2) : null,
+                ),
+                child: dragIcon == null
+                    ? cell
+                    : LongPressDraggable<int>(
+                        data: spot,
+                        onDragStarted: buzz,
+                        childWhenDragging: Opacity(opacity: 0.3, child: cell),
+                        feedback: Material(
+                          type: MaterialType.transparency,
+                          child: SizedBox.square(
+                            dimension: 88,
+                            child: Glass(
+                              child: Center(
+                                child: SizedBox.square(dimension: 48, child: Center(child: dragIcon)),
+                              ),
+                            ),
+                          ),
+                        ),
+                        child: cell,
+                      ),
+              ),
+            );
+      return DeckGrid(
+        children: [
+          for (final (spot, t) in _spots.indexed)
+            switch (t) {
+              AppTile(:final appId, :final name) => switch (byId[appId]) {
+                final a? => spotFor(
+                  spot,
+                  app(spot, appId, a.name, LaptopIcon(session: widget.session, iconKey: a.icon)),
+                  dragIcon: LaptopIcon(session: widget.session, iconKey: a.icon),
+                ),
+                // Not listed yet: show it as pinned; the laptop checks the id.
+                null when apps.isEmpty => spotFor(
+                  spot,
+                  app(spot, appId, name, const Icon(LucideIcons.appWindow, size: 32, color: C.muted)),
+                  dragIcon: const Icon(LucideIcons.appWindow, size: 32, color: C.muted),
+                ),
+                null => spotFor(
+                  spot,
+                  app(spot, appId, '$name · not on the laptop', const Icon(LucideIcons.circleSlash, size: 32, color: C.muted), known: false, dim: true),
+                  dragIcon: const Icon(LucideIcons.circleSlash, size: 32, color: C.muted),
+                ),
+              },
+              _ => spotFor(spot, EmptyCell(key: ValueKey('$spot:empty'), tooltip: 'Pin an app here', onTap: () => _pin(spot))),
+            },
+        ],
+      );
+    },
+  );
 }

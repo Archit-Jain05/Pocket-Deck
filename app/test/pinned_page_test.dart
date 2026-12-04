@@ -100,6 +100,19 @@ void main() {
     expect(find.text('Remove'), findsNothing);
   });
 
+  testWidgets('a long press on an app opens the edit mode, without launching it', (tester) async {
+    session.apps.value = [steam, chrome];
+    page.tiles = [const AppTile('a1', 'Steam'), const AppTile('a2', 'Google Chrome')];
+    final editing = ValueNotifier(false);
+    await tester.pumpWidget(host(PinnedPage(session: session, page: page, onChanged: changed.add, editing: editing)));
+    expect(editing.value, isFalse);
+    await tester.longPress(find.text('Google Chrome'));
+    await tester.pumpAndSettle();
+    expect(editing.value, isTrue);
+    expect(find.byTooltip('Remove Google Chrome'), findsOneWidget); // the x's are showing
+    expect(session.sent.whereType<Launch>(), isEmpty);
+  });
+
   testWidgets('in edit mode, an x removes an app and a tap swaps it', (tester) async {
     session.apps.value = [steam, chrome, discord];
     page.tiles = [const AppTile('a1', 'Steam'), const AppTile('a2', 'Google Chrome')];
