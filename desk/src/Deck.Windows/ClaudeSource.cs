@@ -19,7 +19,7 @@ static class ClaudeSource
         var root = Path.Combine(Home, ".claude", "projects");
         if (!Directory.Exists(root)) return [];
         var temp = Path.GetTempPath();
-        var found = new List<(ClaudeSession Session, string? ContinuedIn)>();
+        var found = new List<(ClaudeSession Session, string? ContinuedIn, IReadOnlyList<string> DerivedFrom)>();
         var files = new DirectoryInfo(root).EnumerateDirectories()
             .SelectMany(d => d.EnumerateFiles("*.jsonl"))
             .OrderByDescending(f => f.LastWriteTimeUtc);
@@ -33,9 +33,10 @@ static class ClaudeSource
                     || cwd.StartsWith(temp, StringComparison.OrdinalIgnoreCase) || !Directory.Exists(cwd))
                     continue;
                 var end = End(file.FullName);
+                var head = Head(file.FullName).Take(HeadLines).ToList();
                 var name = ClaudeSessions.NameFrom(end)
                     ?? "Untitled · " + file.LastWriteTime.ToString("d MMM, HH:mm", CultureInfo.CurrentCulture);
-                found.Add((new ClaudeSession(id, name, cwd), ClaudeSessions.ContinuedIn(end)));
+                found.Add((new ClaudeSession(id, name, cwd), ClaudeSessions.ContinuedIn(end), ClaudeSessions.DerivedFrom(head.Concat(end))));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             if (found.Count >= ClaudeSessions.Max) break;

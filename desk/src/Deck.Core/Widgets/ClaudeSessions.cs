@@ -74,11 +74,30 @@ public static class ClaudeSessions
         return into;
     }
 
-    /// Leaves out the chats whose continuation is on the list.
-    public static IReadOnlyList<ClaudeSession> Current(IReadOnlyList<(ClaudeSession Session, string? ContinuedIn)> all)
+    /// The chats this one was started from (/clear, resume or fork), as it records them.
+    public static IReadOnlyList<string> DerivedFrom(IEnumerable<string> lines)
+    {
+        var from = new List<string>();
+        foreach (var line in lines)
+        {
+            if (!line.Contains("\"derived-from\"") || Parse(line) is not { } o || Text(o, "type") != "derived-from") continue;
+            if (!o.TryGetProperty("sessions", out var list) || list.ValueKind != JsonValueKind.Array) continue;
+            foreach (var item in list.EnumerateArray())
+                if (item.ValueKind == JsonValueKind.Object && Text(item, "id") is { } id) from.Add(id);
+        }
+        return from;
+    }
+
+    /// Leaves out the chats whose continuation is on the list, and those a listed
+    /// chat of the same name and folder was started from (the same chat, carried on).
+    public static IReadOnlyList<ClaudeSession> Current(IReadOnlyList<(ClaudeSession Session, string? ContinuedIn, IReadOnlyList<string> DerivedFrom)> all)
     {
         var listed = all.Select(c => c.Session.Id).ToHashSet();
-        return [.. all.Where(c => c.ContinuedIn is null || !listed.Contains(c.ContinuedIn)).Select(c => c.Session)];
+        bool Same(ClaudeSession a, ClaudeSession b) => a.Name == b.Name && string.Equals(a.Folder, b.Folder, StringComparison.OrdinalIgnoreCase);
+        return [.. all
+            .Where(c => c.ContinuedIn is null || !listed.Contains(c.ContinuedIn))
+            .Where(c => !all.Any(d => d.Session.Id != c.Session.Id && d.DerivedFrom.Contains(c.Session.Id) && Same(c.Session, d.Session)))
+            .Select(c => c.Session)];
     }
 
     static JsonElement? Parse(string line)

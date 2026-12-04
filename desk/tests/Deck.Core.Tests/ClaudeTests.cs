@@ -43,10 +43,26 @@ public class ClaudeSessionsTests
         Assert.Null(ClaudeSessions.ContinuedIn([Said]));
     }
 
+    static readonly IReadOnlyList<string> None = [];
+
     [Fact] public void Only_where_a_chat_carried_on_is_listed() {
         ClaudeSession s(string id) => new(id, "Gold", "D:/g");
-        var list = ClaudeSessions.Current([(s("new"), null), (s("old"), "new"), (s("orphan"), "gone")]);
+        var list = ClaudeSessions.Current([(s("new"), null, None), (s("old"), "new", None), (s("orphan"), "gone", None)]);
         Assert.Equal(["new", "orphan"], list.Select(c => c.Id)); // its continuation is missing: keep it
+    }
+
+    [Fact] public void A_chat_started_from_another_of_the_same_name_replaces_it() {
+        ClaudeSession s(string id, string name = "Scripts", string folder = "D:/p") => new(id, name, folder);
+        var list = ClaudeSessions.Current([
+            (s("new"), null, ["old"]), (s("old"), null, None), // same chat carried on, never marked
+            (s("topic"), null, ["parent"]), (s("parent", "Another name"), null, None), // a new topic from it: both stay
+            (s("other"), null, ["elsewhere"]), (s("elsewhere", folder: "D:/q"), null, None)]);
+        Assert.Equal(["new", "topic", "parent", "other", "elsewhere"], list.Select(c => c.Id));
+    }
+
+    [Fact] public void Where_a_chat_was_started_from_is_read_from_its_lines() {
+        const string Line = "{\"type\":\"derived-from\",\"v\":1,\"sessions\":[{\"type\":\"claude_code_session\",\"id\":\"a\",\"via\":\"clear\"},{\"type\":\"claude_code_session\",\"id\":\"b\",\"via\":\"resume\"}]}";
+        Assert.Equal(["a", "b"], ClaudeSessions.DerivedFrom([Line, "{\"type\":\"mode\"}", "not json"]));
     }
 
     const string Id = "0f8fad5b-d9cb-469f-a165-70867728950e";
