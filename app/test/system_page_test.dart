@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketdeck/layout.dart';
 import 'package:pocketdeck/pages/deck_view.dart';
+import 'package:pocketdeck/look/look.dart';
 import 'package:pocketdeck/pages/system_page.dart';
 import 'package:pocketdeck/pages/tile.dart';
 import 'package:pocketdeck/protocol/msg.dart';
@@ -31,6 +32,16 @@ void main() {
     await tester.tap(find.text(text));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('every icon on the page is white, even when a control is unavailable', (tester) async {
+    await show(tester, state(wifi: null, bluetooth: null, brightness: null, micMuted: null, powerMode: null, batterySaver: null)); // nothing available
+    final unavailable = [for (final i in tester.widgetList<Icon>(find.descendant(of: find.byType(SystemPage), matching: find.byType(Icon)))) i.color];
+    expect(unavailable, isNotEmpty);
+    expect(unavailable.toSet(), {C.text});
+    await show(tester); // and with everything available
+    final available = [for (final i in tester.widgetList<Icon>(find.descendant(of: find.byType(SystemPage), matching: find.byType(Icon)))) i.color];
+    expect(available.toSet(), {C.text});
+  });
 
   testWidgets('subscribes while shown, and again after a reconnect', (tester) async {
     await tester.pumpWidget(host(SystemPage(session: session)));

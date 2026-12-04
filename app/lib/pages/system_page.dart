@@ -134,7 +134,7 @@ class _SystemPageState extends State<SystemPage> {
           for (final (i, name) in _powerModes.indexed)
             ListTile(
               title: Text(name),
-              trailing: i == now ? const Icon(LucideIcons.check, color: C.accent) : null,
+              trailing: i == now ? const Icon(LucideIcons.check, color: C.text) : null,
               onTap: () {
                 Navigator.pop(context, i);
               },
@@ -148,7 +148,7 @@ class _SystemPageState extends State<SystemPage> {
   /// A setting's tile: its name over its state. A null [state] is a control
   /// the laptop can't offer.
   Widget _tile(String name, String? state, IconData icon, {bool active = false, VoidCallback? onTap}) => DeckTile(
-        icon: Icon(icon, size: 32, color: state == null ? C.muted : C.accent),
+        icon: Icon(icon, size: 32, color: C.text), // white; an unavailable control is dimmed as a whole
         label: '$name\n${state ?? 'Unavailable'}',
         active: active,
         dim: state == null,
@@ -264,7 +264,7 @@ class _LevelState extends State<_Level> {
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Icon(widget.icon, color: available ? C.accent : C.muted),
+              Icon(widget.icon, color: C.text), // white; the whole card dims when unavailable
               const SizedBox(width: 8),
               Expanded(child: Text(widget.label, style: t, overflow: TextOverflow.ellipsis)),
               Text(available ? '${(shown * 100).round()}%' : 'Unavailable', style: mono(t)),
