@@ -12,6 +12,7 @@ DefaultDirName={localappdata}\PocketDeck
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
+UsedUserAreasWarning=no
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 LicenseFile=..\..\LICENSE
@@ -24,24 +25,21 @@ CloseApplications=no
 
 [Files]
 Source: "publish\Desk.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "Register.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "task.xml"; DestDir: "{tmp}"; Flags: deleteafterinstall
 
 [Icons]
 ; Run the log-on task: it starts Desk elevated without a prompt (a shortcut to Desk.exe would start it unelevated).
 Name: "{autoprograms}\PocketDeck"; Filename: "{sys}\schtasks.exe"; Parameters: "/Run /TN PocketDeck"; IconFilename: "{app}\Desk.exe"; Flags: runminimized; Comment: "Start PocketDeck (the phone deck for this laptop)"
 Name: "{autodesktop}\PocketDeck"; Filename: "{sys}\schtasks.exe"; Parameters: "/Run /TN PocketDeck"; IconFilename: "{app}\Desk.exe"; Flags: runminimized; Comment: "Start PocketDeck (the phone deck for this laptop)"
 
-[Run]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\Register.ps1"" -Exe ""{app}\Desk.exe"" -User ""{code:User}"""; Flags: runhidden waituntilterminated; StatusMsg: "Setting PocketDeck to start at log-on…"
-Filename: "{sys}\schtasks.exe"; Parameters: "/Run /TN PocketDeck"; Flags: runhidden nowait; Description: "Start PocketDeck now"
-
 [UninstallRun]
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN PocketDeck /F"; Flags: runhidden; RunOnceId: "DeleteTask"
 
 [Code]
-function User(Param: String): String;
+procedure Schtasks(Args: String);
+var Code: Integer;
 begin
-  Result := GetUserNameString;
+  Exec(ExpandConstant('{sys}\schtasks.exe'), Args, '', SW_HIDE, ewWaitUntilTerminated, Code);
 end;
 
 procedure StopDesk;
@@ -50,9 +48,25 @@ begin
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM Desk.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
 end;
 
+// ponytail: written as ANSI, so a user name with non-ASCII letters would not register; switch to UTF-16 if that is ever reported.
+// The log-on task: names this user and this install folder, starts Desk elevated with no prompt.
+procedure RegisterTask;
+var Xml: AnsiString; Text, File: String;
+begin
+  File := ExpandConstant('{tmp}\task.xml');
+  if not LoadStringFromFile(File, Xml) then exit;
+  Text := String(Xml);
+  StringChangeEx(Text, '@USER@', GetComputerNameString + '\' + GetUserNameString, True);
+  StringChangeEx(Text, '@EXE@', ExpandConstant('{app}\Desk.exe'), True);
+  SaveStringToFile(File, AnsiString(Text), False);
+  Schtasks('/Create /TN PocketDeck /F /XML "' + File + '"');
+  Schtasks('/Run /TN PocketDeck');
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if CurStep = ssInstall then StopDesk; // the running copy can't be replaced
+  if CurStep = ssInstall then StopDesk // the running copy can't be replaced
+  else if CurStep = ssPostInstall then RegisterTask;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
