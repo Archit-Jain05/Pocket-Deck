@@ -92,8 +92,8 @@ class _BudsPageState extends State<BudsPage> {
                       children: [
                         for (final (mode, name, icon) in _modes)
                           Expanded(
-                            child: DeckTile(
-                              icon: Icon(icon, size: 32, color: C.text),
+                            child: _WideTile(
+                              icon: icon,
                               label: name,
                               active: _noise == mode,
                               onTap: () {
@@ -117,8 +117,11 @@ class _BudsPageState extends State<BudsPage> {
                             Row(
                               spacing: 8,
                               children: [
-                                const Icon(LucideIcons.slidersHorizontal, size: 20, color: C.text),
-                                Expanded(
+                                const Icon(LucideIcons.slidersHorizontal, size: 24, color: C.text),
+                                Text('Equaliser', style: t.bodyMedium!.copyWith(color: C.muted)),
+                                const Spacer(),
+                                SizedBox(
+                                  width: 160,
                                   child: DropdownButton<int>(
                                     value: preset,
                                     isExpanded: true,
@@ -135,12 +138,21 @@ class _BudsPageState extends State<BudsPage> {
                               ],
                             ),
                             Expanded(
-                              child: TweenAnimationBuilder<double>(
-                                tween: Tween(end: preset.toDouble()),
-                                duration: const Duration(milliseconds: 300),
-                                curve: Curves.easeOut,
-                                builder: (context, at, _) => CustomPaint(painter: _Curve(at), size: Size.infinite),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 8),
+                                child: TweenAnimationBuilder<double>(
+                                  tween: Tween(end: preset.toDouble()),
+                                  duration: const Duration(milliseconds: 300),
+                                  curve: Curves.easeOut,
+                                  builder: (context, at, _) => CustomPaint(painter: _Curve(at), size: Size.infinite),
+                                ),
                               ),
+                            ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                for (final label in ['Bass', 'Mid', 'Treble']) Text(label, style: t.bodySmall!.copyWith(color: C.muted)),
+                              ],
                             ),
                           ],
                         ),
@@ -171,10 +183,11 @@ class _BudsPageState extends State<BudsPage> {
                         ),
                         Expanded(
                           flex: 2,
-                          child: DeckTile(
-                            icon: const Icon(LucideIcons.hand, size: 32, color: C.text),
+                          child: _WideTile(
+                            icon: LucideIcons.hand,
                             label: 'Touch controls',
                             active: _touch,
+                            switchLike: true,
                             onTap: () {
                               setState(() => _touch = !_touch);
                               session.send(BudsCmd('touch', _touch ? 1 : 0));
@@ -221,7 +234,11 @@ class _Curve extends CustomPainter {
     final g = _gains;
     Offset at(int i) => Offset(size.width * i / (g.length - 1), size.height / 2 - g[i] / range * size.height / 2);
     final mid = size.height / 2;
-    canvas.drawLine(Offset(0, mid), Offset(size.width, mid), Paint()..color = C.line);
+    // faint lines every 4 dB, the middle (no change) a little stronger
+    for (final db in [-4.0, 0.0, 4.0]) {
+      final y = mid - db / range * mid;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), Paint()..color = C.line.withValues(alpha: db == 0 ? 1 : 0.5));
+    }
     final path = Path()..moveTo(at(0).dx, at(0).dy);
     for (var i = 0; i < g.length - 1; i++) {
       final a = at(i), b = at(i + 1), h = (b.dx - a.dx) / 2;
@@ -244,4 +261,58 @@ class _Curve extends CustomPainter {
 
   @override
   bool shouldRepaint(_Curve old) => old.preset != preset;
+}
+
+/// A wide tile: its icon, then its name, then (for a switch) the switch, in the
+/// glass tiles' look, with the blue edge while it's on.
+class _WideTile extends StatelessWidget {
+  const _WideTile({required this.icon, required this.label, required this.active, required this.onTap, this.switchLike = false});
+  final IconData icon;
+  final String label;
+  final bool active, switchLike;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(
+      button: true,
+      selected: active,
+      child: Glass(
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: active && !switchLike ? Border.all(color: C.accent, width: 2) : null,
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () {
+                onTap();
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  spacing: 16,
+                  children: [
+                    Icon(icon, size: 32, color: C.text),
+                    Expanded(
+                      child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodyLarge),
+                    ),
+                    if (switchLike)
+                      ExcludeSemantics(
+                        child: IgnorePointer(
+                          child: Switch(value: active, onChanged: (_) {}),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
