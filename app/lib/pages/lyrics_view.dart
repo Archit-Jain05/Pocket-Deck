@@ -44,7 +44,8 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
   // The roll glides between lines by hand: a scroll view animating itself
   // ignores taps while it moves, and the lines are there to be tapped.
   final _scroll = ScrollController();
-  late final _glide = AnimationController(vsync: this)..addListener(_glideStep);
+  // made in initState: made lazily, the first use could be dispose, which can't make one
+  late final AnimationController _glide;
   var _from = 0.0, _to = 0.0;
 
   // A line tapped: shown as sung until the laptop says the song has moved there.
@@ -58,6 +59,7 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
   @override
   void initState() {
     super.initState();
+    _glide = AnimationController(vsync: this)..addListener(_glideStep);
     _tick = Timer.periodic(const Duration(milliseconds: 250), (_) => _follow());
     _find();
   }
