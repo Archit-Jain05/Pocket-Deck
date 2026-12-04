@@ -249,7 +249,7 @@ void main() {
     expect(find.text('Taskbar'), findsOneWidget);
   });
 
-  testWidgets('the volume keys turn the pages, and stop at the ends', (tester) async {
+  testWidgets('the volume keys turn the pages, round the ends', (tester) async {
     useLandscapePhone(tester);
     final session = FakeSession();
     await tester.pumpWidget(host(DeckView(session: session, layout: Layout.initial())));
@@ -267,10 +267,29 @@ void main() {
     expect(find.text('Taskbar'), findsOneWidget);
     await key(1);
     expect(find.text('Game stats'), findsOneWidget);
+    await key(1); // past the last: round to the first
+    expect(find.text('Pinned'), findsOneWidget);
+    await key(-1); // and back round
+    expect(find.text('Game stats'), findsOneWidget);
     await key(-1);
     expect(find.text('Taskbar'), findsOneWidget);
-    await key(-1);
-    await key(-1); // already the first
+  });
+
+  testWidgets('swiping the pages goes round without end', (tester) async {
+    useLandscapePhone(tester);
+    await tester.pumpWidget(host(DeckView(session: FakeSession(), layout: Layout.initial()))); // Pinned, Taskbar, Game stats
+    Future<void> swipe(double dx) async {
+      await tester.fling(find.byType(PageView), Offset(dx, 0), 2000);
+      await tester.pumpAndSettle();
+    }
+
+    await swipe(600); // back from the first: the last
+    expect(find.text('Game stats'), findsOneWidget);
+    await swipe(-600); // on from the last: the first
     expect(find.text('Pinned'), findsOneWidget);
+    for (var i = 0; i < 7; i++) {
+      await swipe(-600);
+    }
+    expect(find.text('Taskbar'), findsOneWidget); // seven on from the first of three: the second
   });
 }

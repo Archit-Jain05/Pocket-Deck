@@ -40,7 +40,13 @@ class DeckView extends StatefulWidget {
 }
 
 class DeckViewState extends State<DeckView> {
-  var _controller = PageController();
+  // The pages go round without end: the pager counts on from a long way in, and a
+  // page's place is its count modulo the number of pages. [page] is that place.
+  static const _loops = 1000;
+  late var _controller = PageController(initialPage: _raw(0));
+  int get _n => math.max(1, _shown.length);
+  int _raw(int place) => _n * _loops + place;
+  int get _rawNow => _controller.hasClients && _controller.position.hasPixels ? _controller.page!.round() : _raw(page.value);
   final page = ValueNotifier(0);
   late Layout layout = widget.layout..addMediaPage();
   final _switch = GameSwitch();
@@ -103,8 +109,7 @@ class DeckViewState extends State<DeckView> {
     if (call.method != 'page' || !mounted || !_controller.hasClients) return;
     // the page dial, if it is open, takes the keys
     if (dialKeys.value case final turn?) return turn(call.arguments as int);
-    final to = page.value + (call.arguments as int);
-    if (to < 0 || to >= _shown.length) return;
+    final to = _rawNow + (call.arguments as int);
     buzz();
     // yours, as a swipe would be: the switches leave you there
     await _controller.animateToPage(to, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
@@ -115,7 +120,7 @@ class DeckViewState extends State<DeckView> {
     final last = _shown.length - 1;
     if (index < 0 || last < 0 || !_controller.hasClients) return;
     _jumping = true;
-    _controller.jumpToPage(math.min(index, last)); // past the end: that page has gone
+    _controller.jumpToPage(_rawNow - _rawNow % _n + math.min(index, last)); // past the end: that page has gone
     _jumping = false;
   }
 
@@ -140,7 +145,7 @@ class DeckViewState extends State<DeckView> {
   /// doesn't notice a page added out of sight.
   void _newPager(int at) {
     final old = _controller;
-    setState(() => _controller = PageController(initialPage: at));
+    setState(() => _controller = PageController(initialPage: _raw(at)));
     page.value = at;
     WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
   }
@@ -216,7 +221,8 @@ class DeckViewState extends State<DeckView> {
     session.send(StatsSub(want));
   }
 
-  void _onPage(int i) {
+  void _onPage(int raw) {
+    final i = raw % _n;
     page.value = i;
     pinnedEditing.value = false;
     if (!_jumping) {
@@ -259,7 +265,7 @@ class DeckViewState extends State<DeckView> {
   /// The page wheel, from the title: the chosen page, as yours (the switches leave you there).
   Future<void> _openWheel(List<DeckPage> shown, int at) async {
     final to = await pickPage(context, shown, at, kindIcon);
-    if (to != null && mounted && _controller.hasClients) _controller.jumpToPage(to);
+    if (to != null && mounted && _controller.hasClients) _controller.jumpToPage(_rawNow - _rawNow % _n + to);
   }
 
   @override
@@ -400,12 +406,8 @@ class DeckViewState extends State<DeckView> {
                   key: ValueKey(_controller),
                   controller: _controller,
                   onPageChanged: _onPage,
-                  itemCount: shown.length,
-                  findChildIndexCallback: (key) {
-                    final i = shown.indexWhere((p) => ValueKey(p.id) == key);
-                    return i < 0 ? null : i;
-                  },
-                  itemBuilder: (context, i) => _page(shown[i]),
+                  // no end: the pages come round again
+                  itemBuilder: (context, raw) => _page(shown[raw % shown.length]),
                 );
               },
             ),

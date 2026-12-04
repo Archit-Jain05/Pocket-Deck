@@ -188,17 +188,18 @@ void main() {
 
   testWidgets('with every player closed there is no media page', (tester) async {
     await open(tester);
-    for (var i = 0; i < 4; i++) {
-      await swipeOn(tester);
-    }
-    on('Game stats');
+    await swipeOn(tester);
+    await swipeOn(tester);
+    on('Game stats'); // the last page
     expect(find.text('Now playing'), findsNothing);
+    await swipeOn(tester);
+    on('Pinned'); // and round again: no media page in between
   });
 
   testWidgets('a paused player keeps the media page, to start the music from', (tester) async {
     await open(tester);
     await play(tester, 'paused');
-    for (var i = 0; i < 4; i++) {
+    for (var i = 0; i < 3; i++) {
       await swipeOn(tester);
     }
     on('Now playing');
