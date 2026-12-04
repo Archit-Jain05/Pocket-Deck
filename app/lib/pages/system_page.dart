@@ -14,6 +14,45 @@ const _powerModes = ['Best efficiency', 'Balanced', 'Best performance'];
 /// not end the subscription.
 final _shown = Expando<int>();
 
+/// Keeps the laptop sending its quick settings while [child] is on screen
+/// (the clock's tiles), sharing the count with the system pages.
+class SystemWatch extends StatefulWidget {
+  const SystemWatch({super.key, required this.session, required this.child});
+  final Session session;
+  final Widget child;
+
+  @override
+  State<SystemWatch> createState() => _SystemWatchState();
+}
+
+class _SystemWatchState extends State<SystemWatch> {
+  late final Session session = widget.session; // the one counted, even if the widget is handed another
+
+  void _onLink() {
+    if (session.state.value == LinkState.connected) session.send(const SystemSub(true));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _shown[session] = (_shown[session] ?? 0) + 1;
+    session.state.addListener(_onLink);
+    session.send(const SystemSub(true));
+  }
+
+  @override
+  void dispose() {
+    session.state.removeListener(_onLink);
+    final left = _shown[session]! - 1;
+    _shown[session] = left;
+    if (left == 0) session.send(const SystemSub(false));
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 /// The laptop's quick settings: five switches over brightness, volume and
 /// mute. The laptop sends their state only while this page is in view.
 class SystemPage extends StatefulWidget {

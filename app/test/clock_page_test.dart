@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketdeck/layout.dart';
 import 'package:pocketdeck/main.dart';
+import 'package:pocketdeck/pages/clock_look.dart';
 import 'package:pocketdeck/pages/clock_page.dart';
 import 'package:pocketdeck/protocol/msg.dart';
 import 'package:pocketdeck/session.dart';
@@ -212,5 +213,88 @@ void main() {
     session.game.value = const Game(state: 'ended', name: 'Doom', pid: 9);
     await tester.pumpAndSettle();
     expect(find.byType(ClockPage), findsOneWidget);
+  });
+
+  group('faces', () {
+    const forecast = '{"current":{"temperature_2m":14.2,"weather_code":3},"daily":{"temperature_2m_max":[19,18],"temperature_2m_min":[11,10]}}';
+
+    Future<FakeSession> show(WidgetTester tester, String face, {Place? place}) async {
+      useLandscapePhone(tester);
+      final session = FakeSession()
+        ..store.clockFace.value = face
+        ..store.place = place;
+      session.widgets.batteries.value = const Batteries(pulse: true, items: [
+        DeviceBattery(name: 'Phone', level: 80, kind: 'phone', charging: true),
+        DeviceBattery(name: 'Buds', level: 40, kind: 'earbuds', charging: false),
+      ]);
+      session.controls.value = const SystemState(wifi: true, network: 'Home', bluetooth: true, micMuted: false, batterySaver: false);
+      session.stats.value = const Stats(cpu: 37, gpu: 50, cpuTemp: 71, gpuTemp: 60, ramUsed: 8000000000, ramTotal: 16000000000, down: 0, up: 0, fps: null);
+      await tester.pumpWidget(host(ClockPage(session: session, now: () => time, fetch: (_) async => forecast)));
+      await tester.pump();
+      await tester.pump();
+      return session;
+    }
+
+    for (final face in faces.keys) {
+      testWidgets('the $face face fills the phone on its side, cleanly', (tester) async {
+        await show(tester, face, place: const Place('Pune', 18.5, 73.8));
+        expect(tester.takeException(), isNull);
+        await show(tester, face); // and with no city set
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('a long press opens the editor: sideways for faces, up for settings, Done keeps it', (tester) async {
+      final session = await show(tester, 'flip');
+      await tester.longPress(find.byType(ClockPage));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Done'), findsOneWidget);
+      expect(find.text('Flip'), findsOneWidget);
+      await tester.fling(find.byType(PageView), const Offset(-500, 0), 1500);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Digital'), findsOneWidget);
+      await tester.fling(find.byType(PageView), const Offset(0, -300), 1500); // up: its colour
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Colour'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Colour ffff5a6e'));
+      await tester.pump();
+      await tester.fling(find.byType(PageView), const Offset(0, -300), 1500); // up again: 12 or 24 hours
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('24-hour'));
+      await tester.pump();
+      await tester.tap(find.text('Done'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(session.store.clockFace.value, 'digital');
+      expect(find.text('Done'), findsNothing);
+      final looks = session.store.clockLooks;
+      expect(ClockLook.of('digital', looks['digital']).colour, const Color(0xFFFF5A6E));
+      expect(ClockLook.of('digital', looks['digital']).hours, '24');
+      expect(find.text('15:05'), findsOneWidget);
+    });
+
+    testWidgets('the weather face: the temperature, the sky, high and low, and a ring per device', (tester) async {
+      await show(tester, 'weather', place: const Place('Pune', 18.5, 73.8));
+      for (final text in ['Pune', '14°', 'Cloudy', 'H:19°  L:11°']) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      expect(find.bySemanticsLabel('Phone: 80%, charging'), findsOneWidget);
+      expect(find.bySemanticsLabel('Buds: 40%'), findsOneWidget);
+    });
+
+    testWidgets('the tiles face lights what is on, and a tap switches it', (tester) async {
+      final session = await show(tester, 'tiles', place: const Place('Pune', 18.5, 73.8));
+      expect(find.bySemanticsLabel('Wi-Fi: Home'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Mic: On'));
+      expect(session.sent.whereType<SystemCmd>().map((c) => (c.op, c.value)), [('mic_mute', 1)]);
+      expect(session.sent.whereType<SystemSub>().last.on, isTrue); // the laptop keeps sending their state
+    });
+
+    testWidgets('the analog face ticks each second', (tester) async {
+      useLandscapePhone(tester);
+      await tester.pumpWidget(clock(session: FakeSession()..store.clockFace.value = 'analog'));
+      final before = builds;
+      await pass(tester, const Duration(seconds: 3));
+      expect(builds - before, greaterThanOrEqualTo(3));
+    });
   });
 }

@@ -52,6 +52,10 @@ class Store {
   /// Now playing shows a cassette in place of the turntable.
   final cassette = ValueNotifier(false);
 
+  /// The clock page's face (see clock_look.dart), and each face's settings.
+  final clockFace = ValueNotifier('flip');
+  Map<String, Map<String, Object?>> clockLooks = {};
+
   static Future<Store> load(File file) async {
     final s = Store(file);
     try {
@@ -66,6 +70,10 @@ class Store {
       s.pagesOpen.value = j['pagesOpen'] as bool? ?? false;
       s.showLyrics.value = j['showLyrics'] as bool? ?? false;
       s.cassette.value = j['cassette'] as bool? ?? false;
+      s.clockFace.value = j['clockFace'] as String? ?? 'flip';
+      if (j['clockLooks'] case final Map<String, Object?> looks) {
+        s.clockLooks = {for (final MapEntry(:key, :value) in looks.entries) if (value is Map<String, Object?>) key: value};
+      }
       s.trackpadSpeed.value = ((j['trackpadSpeed'] as num?)?.toDouble() ?? 1).clamp(0.5, 2.5);
       s.place = Place.fromJson(j['place']);
       try {
@@ -93,7 +101,7 @@ class Store {
   /// Saves what's here now. Saves run one after another in the order asked
   /// (callers often don't wait), so the last one asked for is what's kept.
   Future<void> save() {
-    final json = jsonEncode({'token': token, 'device': device, 'btAddress': btAddress, 'btName': btName, 'showAppLabels': showAppLabels.value, 'stayBright': stayBright.value, 'trackpadSpeed': trackpadSpeed.value, 'pagesOpen': pagesOpen.value, 'showLyrics': showLyrics.value, 'cassette': cassette.value, 'layout': layout?.toJson(), 'place': place?.toJson(), 'wifi': wifi?.toJson(), 'bluetooth': bluetooth});
+    final json = jsonEncode({'token': token, 'device': device, 'btAddress': btAddress, 'btName': btName, 'showAppLabels': showAppLabels.value, 'stayBright': stayBright.value, 'trackpadSpeed': trackpadSpeed.value, 'pagesOpen': pagesOpen.value, 'showLyrics': showLyrics.value, 'cassette': cassette.value, 'clockFace': clockFace.value, 'clockLooks': clockLooks, 'layout': layout?.toJson(), 'place': place?.toJson(), 'wifi': wifi?.toJson(), 'bluetooth': bluetooth});
     return _saving = _saving.catchError((Object _) {}).then((_) => _write(json));
   }
 

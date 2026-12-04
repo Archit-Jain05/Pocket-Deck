@@ -40,6 +40,11 @@ void main() {
       expect(await searchPlaces('x', (_) async => '<html>'), isNull);
     });
 
+    test('the low and the sky come with the forecast when it has them', () async {
+      final w = await fetchWeather(london, (_) async => '{"current":{"temperature_2m":14,"weather_code":3},"daily":{"temperature_2m_max":[19,18],"temperature_2m_min":[11.4,10]}}');
+      expect((w!.low, w.sky), (11.4, 'Cloudy'));
+    });
+
     test('a forecast asks with the coordinates only', () async {
       final asked = <Uri>[];
       final w = await fetchWeather(london, (u) async {
@@ -51,12 +56,13 @@ void main() {
       expect(asked.single.queryParameters, {
         'latitude': '51.5085',
         'longitude': '-0.1257',
-        'current': 'temperature_2m',
-        'daily': 'temperature_2m_max',
+        'current': 'temperature_2m,weather_code',
+        'daily': 'temperature_2m_max,temperature_2m_min',
         'timezone': 'auto',
         'forecast_days': '2',
       });
       expect((w!.temp, w.today, w.tomorrow), (17.6, 20.2, 18.4));
+      expect((w.low, w.sky), (null, null)); // an answer without them still counts
     });
 
     test('a broken or missing forecast is null', () async {

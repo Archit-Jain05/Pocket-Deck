@@ -75,6 +75,7 @@ class DeckViewState extends State<DeckView> {
     session.game.addListener(_onGame);
     session.state.addListener(_onState);
     session.media.addListener(_onMedia);
+    session.store.clockFace.addListener(_syncStats);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _onGame();
       _onMedia();
@@ -176,9 +177,12 @@ class DeckViewState extends State<DeckView> {
     _syncStats();
   }
 
-  /// Stats only while the stats page is showing or a game is on.
+  /// Stats only while the stats page is showing, a game is on, or the clock
+  /// page shows its dashboard face.
   void _syncStats() {
-    final want = page.value == layout.statsIndex || _gameOn;
+    final shown = _shown, at = page.value;
+    final dash = at < shown.length && shown[at].kind == PageKind.clock && session.store.clockFace.value == 'dash';
+    final want = (at < shown.length && shown[at].kind == PageKind.stats) || _gameOn || dash;
     if (want == _subscribed) return;
     _subscribed = want;
     session.send(StatsSub(want));
@@ -296,6 +300,7 @@ class DeckViewState extends State<DeckView> {
     session.game.removeListener(_onGame);
     session.state.removeListener(_onState);
     session.media.removeListener(_onMedia);
+    session.store.clockFace.removeListener(_syncStats);
     _playback.dispose();
     _controller.dispose();
     page.dispose();

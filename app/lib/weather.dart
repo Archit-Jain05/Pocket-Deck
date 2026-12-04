@@ -57,10 +57,30 @@ Future<List<Match>?> searchPlaces(String name, Fetch fetch) async {
   }
 }
 
-/// Now, and the highs of today and tomorrow, in °C.
+/// Now, and the highs of today and tomorrow, in °C; today's low and the sky
+/// now (a WMO weather code) when the forecast gave them.
 class Weather {
-  const Weather(this.temp, this.today, this.tomorrow);
+  const Weather(this.temp, this.today, this.tomorrow, {this.low, this.code});
   final double temp, today, tomorrow;
+  final double? low;
+  final int? code;
+
+  /// "Mostly cloudy", from the WMO code; null if there was none.
+  String? get sky => switch (code) {
+        null => null,
+        0 => 'Clear',
+        1 => 'Mostly clear',
+        2 => 'Partly cloudy',
+        3 => 'Cloudy',
+        45 || 48 => 'Fog',
+        >= 51 && <= 57 => 'Drizzle',
+        >= 61 && <= 67 => 'Rain',
+        >= 71 && <= 77 => 'Snow',
+        >= 80 && <= 82 => 'Showers',
+        85 || 86 => 'Snow showers',
+        >= 95 => 'Thunderstorm',
+        _ => null,
+      };
 
   String get outlook {
     final change = tomorrow.round() - today.round();
@@ -74,8 +94,8 @@ Future<Weather?> fetchWeather(Place place, Fetch fetch) async {
     final body = await fetch(Uri.https('api.open-meteo.com', '/v1/forecast', {
       'latitude': '${place.lat}',
       'longitude': '${place.lon}',
-      'current': 'temperature_2m',
-      'daily': 'temperature_2m_max',
+      'current': 'temperature_2m,weather_code',
+      'daily': 'temperature_2m_max,temperature_2m_min',
       'timezone': 'auto',
       'forecast_days': '2',
     }));
@@ -83,8 +103,14 @@ Future<Weather?> fetchWeather(Place place, Fetch fetch) async {
       {
         'current': {'temperature_2m': final num temp},
         'daily': {'temperature_2m_max': [final num today, final num tomorrow, ...]},
-      } =>
-        Weather(temp.toDouble(), today.toDouble(), tomorrow.toDouble()),
+      } && final Map<String, Object?> j =>
+        Weather(
+          temp.toDouble(),
+          today.toDouble(),
+          tomorrow.toDouble(),
+          low: switch (j['daily']) { {'temperature_2m_min': [final num low, ...]} => low.toDouble(), _ => null },
+          code: switch (j['current']) { {'weather_code': final num code} => code.toInt(), _ => null },
+        ),
       _ => null,
     };
   } catch (_) {
