@@ -26,6 +26,7 @@ public sealed class BudsScreen(IBuds buds)
     {
         "noise" => value is >= 0 and <= 2, // off, noise cancelling, ambient sound
         "equaliser" => value is >= 0 and <= 5,
+        "touch" => value is 0 or 1, // off, on
         _ => false,
     };
 

@@ -62,16 +62,26 @@ void main() {
     expect([for (final m in session.sent.whereType<BudsCmd>()) (m.op, m.value)], [('noise', 1), ('noise', 2), ('noise', 0)]);
   });
 
-  testWidgets('the equaliser tile shows the current preset and sends the one picked', (tester) async {
+  testWidgets('the equaliser is a dropdown showing the current preset, and sends the one picked', (tester) async {
     await show(tester, const BudsState(name: 'Buds', connected: true, left: 90, right: 90, equaliser: 3));
-    expect(find.textContaining('Dynamic'), findsOneWidget);
+    expect(find.text('Dynamic'), findsOneWidget);
     session.sent.clear();
-    await tester.tap(find.textContaining('Equaliser'));
+    await tester.tap(find.text('Dynamic'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Bass boost'));
+    await tester.tap(find.text('Bass boost').last);
     await tester.pumpAndSettle();
     expect([for (final m in session.sent.whereType<BudsCmd>()) (m.op, m.value)], [('equaliser', 1)]);
-    expect(find.textContaining('Bass boost'), findsOneWidget);
+    expect(find.text('Bass boost'), findsOneWidget);
+  });
+
+  testWidgets('touch controls switch on and off', (tester) async {
+    await show(tester, const BudsState(name: 'Buds', connected: true, left: 90, right: 90));
+    session.sent.clear();
+    await tester.tap(find.text('Touch controls'));
+    await tester.pump();
+    await tester.tap(find.text('Touch controls'));
+    await tester.pump();
+    expect([for (final m in session.sent.whereType<BudsCmd>()) (m.op, m.value)], [('touch', 0), ('touch', 1)]);
   });
 
   testWidgets('tells you when another program has the buds', (tester) async {

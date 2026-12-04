@@ -123,5 +123,9 @@ public class BudsTests
         Assert.Equal([("equaliser", 4)], _buds.Sets);
         Assert.Equal(GalaxyBuds.Frame(0x86, 4), GalaxyBuds.Command("equaliser", 4));
         Assert.Equal(GalaxyBuds.NoiseControl(2), GalaxyBuds.Command("noise", 2));
+        Assert.Equal(GalaxyBuds.Frame(0x90, 0), GalaxyBuds.Command("touch", 1)); // on: the touchpad not locked
+        Assert.Equal(GalaxyBuds.Frame(0x90, 1), GalaxyBuds.Command("touch", 0));
+        Assert.True(BudsScreen.Allowed("touch", 1));
+        Assert.False(BudsScreen.Allowed("touch", 2));
     }
 }

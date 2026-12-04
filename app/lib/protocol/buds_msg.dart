@@ -12,7 +12,7 @@ class BudsSub extends Msg {
   Map<String, Object?> get fields => {'on': on};
 }
 
-/// [op] is noise ([value] 0 off, 1 noise cancelling, 2 ambient sound) or
+/// [op] is touch ([value] 1 on, 0 off), noise ([value] 0 off, 1 noise cancelling, 2 ambient sound) or
 /// equaliser (0 normal, 1 bass boost, 2 soft, 3 dynamic, 4 clear, 5 treble boost).
 class BudsCmd extends Msg {
   const BudsCmd(this.op, this.value);

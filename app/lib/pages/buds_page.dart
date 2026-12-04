@@ -24,6 +24,7 @@ class _BudsPageState extends State<BudsPage> {
   var _hidden = false;
   int? _noise; // the mode last asked for: the buds don't tell us which they are in
   int? _eq; // the preset last picked, until the buds say otherwise
+  var _touch = true; // the buds don't say; they come with the touch controls on
 
   @override
   void initState() {
@@ -64,33 +65,6 @@ class _BudsPageState extends State<BudsPage> {
     return levels.isEmpty ? null : (levels.reduce((a, c) => a + c) / levels.length).round();
   }
 
-  Future<void> _pickPreset(int now) async {
-    final preset = await showModalBottomSheet<int>(
-      context: context,
-      backgroundColor: C.surface,
-      builder: (context) => SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final (i, name) in _presets.indexed)
-                ListTile(
-                  title: Text(name),
-                  trailing: i == now ? const Icon(LucideIcons.check, color: C.text) : null,
-                  onTap: () {
-                    Navigator.pop(context, i);
-                  },
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (preset == null || !mounted) return;
-    setState(() => _eq = preset);
-    session.send(BudsCmd('equaliser', preset));
-  }
-
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: session.buds,
@@ -99,54 +73,115 @@ class _BudsPageState extends State<BudsPage> {
       if (!buds.connected) return const EmptyNote('No Galaxy Buds are connected to the laptop');
       if (buds.busy) return const EmptyNote("Another program, probably Samsung's Galaxy Buds app, is using the buds. Close it on the laptop.");
       final t = Theme.of(context).textTheme;
-      final preset = _presets[_eq ?? buds.equaliser ?? 0];
+      final preset = _eq ?? buds.equaliser ?? 0;
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         child: Column(
           spacing: 8,
           children: [
             Text(buds.name ?? 'Galaxy Buds', style: t.titleMedium!.copyWith(color: C.muted)),
-            // the batteries, small, so the controls below have the room
-            SizedBox(
-              height: 128,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                spacing: 8,
-                children: [
-                  SizedBox(
-                    width: 144,
-                    child: BatteryTile(DeviceBattery(name: 'Buds', level: _together(buds), kind: 'earbuds', charging: false)),
-                  ),
-                  // the case only when it says how full it is
-                  if (buds.caseLevel != null)
-                    SizedBox(
-                      width: 144,
-                      child: BatteryTile(DeviceBattery(name: 'Case', level: buds.caseLevel, kind: 'bluetooth', charging: false)),
-                    ),
-                ],
-              ),
-            ),
             Expanded(
               child: Row(
                 spacing: 8,
                 children: [
-                  for (final (mode, name, icon) in _modes)
-                    Expanded(
-                      child: DeckTile(
-                        icon: Icon(icon, size: 32, color: C.text),
-                        label: name,
-                        active: _noise == mode,
-                        onTap: () {
-                          setState(() => _noise = mode);
-                          session.send(BudsCmd('noise', mode));
-                        },
+                  // the three noise modes, one above the other
+                  Expanded(
+                    flex: 3,
+                    child: Column(
+                      spacing: 8,
+                      children: [
+                        for (final (mode, name, icon) in _modes)
+                          Expanded(
+                            child: DeckTile(
+                              icon: Icon(icon, size: 32, color: C.text),
+                              label: name,
+                              active: _noise == mode,
+                              onTap: () {
+                                setState(() => _noise = mode);
+                                session.send(BudsCmd('noise', mode));
+                              },
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  // the equaliser: a preset list over what it does to the sound
+                  Expanded(
+                    flex: 5,
+                    child: Glass(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          spacing: 8,
+                          children: [
+                            Row(
+                              spacing: 8,
+                              children: [
+                                const Icon(LucideIcons.slidersHorizontal, size: 20, color: C.text),
+                                Expanded(
+                                  child: DropdownButton<int>(
+                                    value: preset,
+                                    isExpanded: true,
+                                    underline: const SizedBox.shrink(),
+                                    dropdownColor: C.surface,
+                                    items: [for (final (i, name) in _presets.indexed) DropdownMenuItem(value: i, child: Text(name))],
+                                    onChanged: (v) {
+                                      if (v == null) return;
+                                      setState(() => _eq = v);
+                                      session.send(BudsCmd('equaliser', v));
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Expanded(
+                              child: TweenAnimationBuilder<double>(
+                                tween: Tween(end: preset.toDouble()),
+                                duration: const Duration(milliseconds: 300),
+                                curve: Curves.easeOut,
+                                builder: (context, at, _) => CustomPaint(painter: _Curve(at), size: Size.infinite),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
+                  ),
+                  // the battery, and the touch controls
                   Expanded(
-                    child: DeckTile(
-                      icon: const Icon(LucideIcons.slidersHorizontal, size: 32, color: C.text),
-                      label: 'Equaliser\n$preset',
-                      onTap: () => _pickPreset(_eq ?? buds.equaliser ?? 0),
+                    flex: 3,
+                    child: Column(
+                      spacing: 8,
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: Row(
+                            spacing: 8,
+                            children: [
+                              Expanded(
+                                child: BatteryTile(DeviceBattery(name: 'Buds', level: _together(buds), kind: 'earbuds', charging: false)),
+                              ),
+                              // the case only when it says how full it is
+                              if (buds.caseLevel != null)
+                                Expanded(
+                                  child: BatteryTile(DeviceBattery(name: 'Case', level: buds.caseLevel, kind: 'bluetooth', charging: false)),
+                                ),
+                            ],
+                          ),
+                        ),
+                        Expanded(
+                          flex: 2,
+                          child: DeckTile(
+                            icon: const Icon(LucideIcons.hand, size: 32, color: C.text),
+                            label: 'Touch controls',
+                            active: _touch,
+                            onTap: () {
+                              setState(() => _touch = !_touch);
+                              session.send(BudsCmd('touch', _touch ? 1 : 0));
+                            },
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -157,4 +192,56 @@ class _BudsPageState extends State<BudsPage> {
       );
     },
   );
+}
+
+/// What each preset does to the sound, from bass (left) to treble (right), in
+/// decibels over seven bands. Shown as a curve; a sketch of the preset's character,
+/// not a measurement.
+const _bands = [
+  [0.0, 0, 0, 0, 0, 0, 0], // normal
+  [6.0, 5, 3, 1, 0, 0, 0], // bass boost
+  [1.0, 1, 0, -1, -2, -3, -3], // soft
+  [4.0, 2, 0, -1, 0, 2, 4], // dynamic
+  [-1.0, 0, 0, 1, 2, 3, 3], // clear
+  [0.0, 0, 0, 1, 3, 5, 6], // treble boost
+];
+
+class _Curve extends CustomPainter {
+  const _Curve(this.preset);
+  final double preset; // fractional while it moves from one to the next
+
+  List<double> get _gains {
+    final from = preset.floor().clamp(0, _bands.length - 1), to = preset.ceil().clamp(0, _bands.length - 1), f = preset - preset.floor();
+    return [for (var i = 0; i < 7; i++) _bands[from][i] + (_bands[to][i] - _bands[from][i]) * f];
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const range = 8.0; // decibels either way
+    final g = _gains;
+    Offset at(int i) => Offset(size.width * i / (g.length - 1), size.height / 2 - g[i] / range * size.height / 2);
+    final mid = size.height / 2;
+    canvas.drawLine(Offset(0, mid), Offset(size.width, mid), Paint()..color = C.line);
+    final path = Path()..moveTo(at(0).dx, at(0).dy);
+    for (var i = 0; i < g.length - 1; i++) {
+      final a = at(i), b = at(i + 1), h = (b.dx - a.dx) / 2;
+      path.cubicTo(a.dx + h, a.dy, b.dx - h, b.dy, b.dx, b.dy);
+    }
+    final fill = Path.from(path)
+      ..lineTo(size.width, mid)
+      ..lineTo(0, mid)
+      ..close();
+    canvas.drawPath(fill, Paint()..color = C.accent.withValues(alpha: 0.18));
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = C.accent
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Curve old) => old.preset != preset;
 }

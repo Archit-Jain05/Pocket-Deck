@@ -58,7 +58,15 @@ public static class GalaxyBuds
     public static byte[] Equaliser(int preset) => Frame(0x86, (byte)preset);
 
     /// The message for a setting a phone asked for (already checked by BudsScreen.Allowed).
-    public static byte[] Command(string op, int value) => op == "equaliser" ? Equaliser(value) : NoiseControl(value);
+    public static byte[] Command(string op, int value) => op switch
+    {
+        "equaliser" => Equaliser(value),
+        "touch" => TouchControls(value == 1),
+        _ => NoiseControl(value),
+    };
+
+    /// The buds' touch controls on or off (the message locks the touchpad, so it is the other way round).
+    public static byte[] TouchControls(bool on) => Frame(0x90, on ? (byte)0 : (byte)1);
 
     static ushort Crc(ReadOnlySpan<byte> data)
     {
