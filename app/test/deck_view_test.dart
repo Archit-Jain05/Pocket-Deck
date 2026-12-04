@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketdeck/layout.dart';
 import 'package:pocketdeck/pages/deck_view.dart';
@@ -110,98 +111,80 @@ void main() {
     });
   });
 
-  Future<void> showPages(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Show pages'));
+  /// The page wheel, from the title.
+  Future<void> openWheel(WidgetTester tester) async {
+    await tester.tap(find.byKey(const ValueKey('page-title')));
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the page icons are folded away until asked for, and the choice is kept', (tester) async {
-    useLandscapePhone(tester);
-    final session = FakeSession();
-    await tester.pumpWidget(host(DeckView(session: session, layout: Layout.initial())));
-    expect(find.byTooltip('Go to Taskbar'), findsNothing);
-    final pages = tester.getRect(find.byType(PageView));
-    await showPages(tester);
-    expect(session.store.pagesOpen.value, isTrue);
-    // In the title bar, left of the title: the pages keep their room.
-    final icon = tester.getRect(find.byTooltip('Go to Taskbar'));
-    expect(icon.bottom, lessThanOrEqualTo(pages.top));
-    expect(icon.right, lessThanOrEqualTo(tester.getRect(find.text('Pinned')).left));
-    expect(tester.getRect(find.byType(PageView)), pages);
-    expect(tester.getCenter(find.text('Pinned')).dx, closeTo(tester.getRect(find.byType(DeckView)).center.dx, 1));
-    await tester.tap(find.byTooltip('Hide pages'));
+  /// Taps a name on the wheel: once to turn it to the middle, and again to go.
+  Future<void> pick(WidgetTester tester, String title) async {
+    for (var i = 0; i < 2 && find.bySemanticsLabel('Open $title').evaluate().isEmpty; i++) {
+      await tester.tap(find.text(title).last, warnIfMissed: false);
+      await tester.pumpAndSettle();
+    }
+    expect(find.bySemanticsLabel('Open $title'), findsOneWidget); // turned to the middle
+    await tester.tap(find.text(title).last);
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Go to Taskbar'), findsNothing);
-    expect(session.store.pagesOpen.value, isFalse);
-  });
+  }
 
-  testWidgets('an icon per page jumps straight to it', (tester) async {
+  testWidgets('the title opens the page wheel; a name on it goes to that page', (tester) async {
     useLandscapePhone(tester);
     final session = FakeSession();
     await tester.pumpWidget(host(DeckView(session: session, layout: Layout.initial())));
-    await showPages(tester);
-    expect(find.byTooltip('Go to Now playing'), findsNothing); // no player open
+    expect(find.byType(PageView), findsOneWidget);
+    await openWheel(tester);
+    expect(find.bySemanticsLabel('Open Pinned'), findsOneWidget); // the page you're on, in the middle
+    expect(find.bySemanticsLabel('Now playing'), findsNothing); // no player open
+    await pick(tester, 'Game stats');
+    expect(find.text('Game stats'), findsOneWidget);
+    expect(find.bySemanticsLabel('Open Game stats'), findsNothing); // the wheel has gone up
     session.media.value = const MediaState(state: 'paused', title: 'Song', artist: 'Band', app: 'Spotify', position: 0, duration: 0, canSeek: false);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Go to Now playing')); // a paused player is enough
-    await tester.pumpAndSettle();
-    expect(find.text('Now playing'), findsOneWidget);
-    await tester.tap(find.byTooltip('Go to Game stats'));
-    await tester.pumpAndSettle();
-    expect(find.text('Game stats'), findsOneWidget);
-    await tester.tap(find.byTooltip('Go to Pinned'));
-    await tester.pumpAndSettle();
-    expect(find.text('Pinned'), findsOneWidget);
-    expect(find.byTooltip('Hide pages'), findsOneWidget); // stays until you close it
+    await openWheel(tester);
+    await pick(tester, 'Now playing'); // a paused player is enough
+    expect(find.text('Now playing'), findsWidgets);
   });
 
-  testWidgets('picking a page by its icon counts as moving: a game ending leaves you there', (tester) async {
+  testWidgets('spinning the wheel clicks as each name passes the middle, and settles on one', (tester) async {
     useLandscapePhone(tester);
-    final session = FakeSession()..store.pagesOpen.value = true;
+    var clicks = 0;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('deck/buzz'), (_) async {
+      clicks++;
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('deck/buzz'), null));
+    final session = FakeSession();
+    await tester.pumpWidget(host(DeckView(session: session, layout: Layout.initial())));
+    await openWheel(tester);
+    final before = clicks;
+    await tester.timedDragFrom(const Offset(500, 200), const Offset(0, -105), const Duration(milliseconds: 400)); // up two names
+    await tester.pumpAndSettle();
+    expect(clicks - before, 2);
+    expect(find.bySemanticsLabel('Open Game stats'), findsOneWidget);
+  });
+
+  testWidgets('tapping beside the wheel puts it away without moving', (tester) async {
+    useLandscapePhone(tester);
+    final session = FakeSession();
+    await tester.pumpWidget(host(DeckView(session: session, layout: Layout.initial())));
+    await openWheel(tester);
+    await tester.tapAt(const Offset(440, 405)); // below the wheel
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Open Pinned'), findsNothing);
+    expect(find.text('Pinned'), findsOneWidget);
+  });
+
+  testWidgets('picking a page on the wheel counts as moving: a game ending leaves you there', (tester) async {
+    useLandscapePhone(tester);
+    final session = FakeSession();
     await tester.pumpWidget(host(DeckView(session: session, layout: Layout.initial())));
     session.game.value = const Game(state: 'started', name: 'Doom', pid: 9);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Go to Taskbar'));
-    await tester.pumpAndSettle();
+    await openWheel(tester);
+    await pick(tester, 'Taskbar');
     session.game.value = const Game(state: 'ended', name: 'Doom', pid: 9);
     await tester.pumpAndSettle();
     expect(find.text('Taskbar'), findsOneWidget);
   });
-
-  testWidgets('every page icon fits beside the title on a phone', (tester) async {
-    useLandscapePhone(tester);
-    final layout = Layout([for (final k in PageKind.values) DeckPage(id: k.name, kind: k, title: k == PageKind.pinned ? 'Claude Code and more' : k.name)]);
-    final session = FakeSession()
-      ..state.value = LinkState.connected
-      ..store.pagesOpen.value = true;
-    await tester.pumpWidget(host(DeckView(session: session, layout: layout)));
-    await tester.pumpAndSettle();
-    final title = tester.getRect(find.text('Claude Code and more'));
-    for (final p in layout.pages.where((p) => p.kind != PageKind.media)) {
-      final icon = find.byTooltip('Go to ${p.title}');
-      expect(icon.hitTestable(), findsOneWidget);
-      expect(tester.getRect(icon).right, lessThanOrEqualTo(title.left + 0.01)); // rounding
-    }
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('folding out, the icons are revealed in place: none shifts or resizes on the way', (tester) async {
-    useLandscapePhone(tester);
-    final layout = Layout([for (final k in PageKind.values) DeckPage(id: k.name, kind: k, title: k == PageKind.pinned ? 'Claude Code and more' : k.name)]);
-    final session = FakeSession()..state.value = LinkState.connected;
-    await tester.pumpWidget(host(DeckView(session: session, layout: layout)));
-    await tester.pumpAndSettle();
-    final arrow = tester.getRect(find.byTooltip('Show pages'));
-    await tester.tap(find.byTooltip('Show pages'));
-    final seen = <Rect>{};
-    final arrows = <Rect>{arrow};
-    for (var frame = 0; frame < 20; frame++) {
-      await tester.pump(const Duration(milliseconds: 16));
-      if (find.byTooltip('Go to windows').evaluate().isNotEmpty) seen.add(tester.getRect(find.byTooltip('Go to windows')));
-      arrows.add(tester.getRect(find.byTooltip('Hide pages')));
-    }
-    expect(seen, hasLength(1));
-    expect(arrows, hasLength(1));
-  });
 }
-

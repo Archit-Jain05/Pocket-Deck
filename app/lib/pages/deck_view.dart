@@ -18,6 +18,7 @@ import 'batteries_page.dart';
 import 'custom_page.dart';
 import 'github_page.dart';
 import 'media_page.dart';
+import 'page_wheel.dart';
 import 'pinned_page.dart';
 import 'stats_page.dart';
 import 'trackpad.dart';
@@ -239,78 +240,11 @@ class DeckViewState extends State<DeckView> {
     PageKind.github => GitHubPage(key: ValueKey(p.id), session: widget.session),
   };
 
-  /// One of the title bar's shortcuts: tap to go straight to that page.
-  Widget _pageIcon(DeckPage p, int index, {required double width, required bool selected}) => Tooltip(
-    message: 'Go to ${p.title}',
-    triggerMode: TooltipTriggerMode.manual,
-    child: Semantics(
-      button: true,
-      selected: selected,
-      child: InkResponse(
-        radius: 24,
-        onTap: () {
-          _controller.jumpToPage(index); // yours, so the switches leave you there
-        },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          width: width,
-          height: 32,
-          decoration: BoxDecoration(
-            color: C.accent.withValues(alpha: selected ? 0.24 : 0),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(kindIcon(p.kind), size: 18, color: selected ? C.text : C.muted),
-        ),
-      ),
-    ),
-  );
-
-  /// The button that folds the page icons out along the title bar, and back.
-  /// The icons are sized once, to the room there is, and then only uncovered,
-  /// so nothing moves while they unfold.
-  Widget _pageBar(List<DeckPage> shown, int at) => ValueListenableBuilder(
-    valueListenable: session.store.pagesOpen,
-    builder: (context, open, _) => Row(
-      children: [
-        IconButton(
-          tooltip: open ? 'Hide pages' : 'Show pages',
-          style: roundButton(),
-          icon: Icon(open ? LucideIcons.chevronLeft : LucideIcons.chevronRight, size: 20),
-          onPressed: () {
-            session.store.pagesOpen.value = !open;
-            session.store.save();
-          },
-        ),
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, room) {
-              final width = math.min(32.0, room.maxWidth / math.max(1, shown.length));
-              return TweenAnimationBuilder<double>(
-                tween: Tween(end: open ? 1 : 0),
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOut,
-                builder: (context, out, _) => out == 0
-                    ? const SizedBox(height: 40)
-                    : ClipRect(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          widthFactor: out,
-                          child: SizedBox(
-                            height: 40,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [for (var i = 0; i < shown.length; i++) _pageIcon(shown[i], i, width: width, selected: i == at)],
-                            ),
-                          ),
-                        ),
-                      ),
-              );
-            },
-          ),
-        ),
-      ],
-    ),
-  );
+  /// The page wheel, from the title: the chosen page, as yours (the switches leave you there).
+  Future<void> _openWheel(List<DeckPage> shown, int at) async {
+    final to = await pickPage(context, shown, at, kindIcon);
+    if (to != null && mounted && _controller.hasClients) _controller.jumpToPage(to);
+  }
 
   @override
   void dispose() {
@@ -354,17 +288,25 @@ class DeckViewState extends State<DeckView> {
                   final current = at < shown.length ? shown[at] : null;
                   return Row(
                     children: [
-                      Expanded(child: _pageBar(shown, at)),
-                      // The title gives way to the page icons while they are out, and fades back as they fold.
-                      ValueListenableBuilder(
-                        valueListenable: session.store.pagesOpen,
-                        builder: (context, open, title) => AnimatedOpacity(
-                          opacity: open ? 0 : 1,
-                          duration: Duration(milliseconds: open ? 120 : 260),
-                          curve: Curves.easeOut,
-                          child: title,
+                      const Spacer(),
+                      // The title opens the page wheel: spin to a page and tap it.
+                      Semantics(
+                        button: true,
+                        label: '${current?.title ?? ''}: choose a page',
+                        excludeSemantics: true,
+                        child: InkWell(
+                          key: const ValueKey('page-title'),
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () => _openWheel(shown, at),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
+                              const SizedBox(width: 16), // balances the chevron, so the title stays centred
+                              Flexible(child: Text(current?.title ?? '', style: t.titleLarge, overflow: TextOverflow.ellipsis)),
+                              const Icon(LucideIcons.chevronDown, size: 16, color: C.muted),
+                            ]),
+                          ),
                         ),
-                        child: Text(current?.title ?? '', style: t.titleLarge, overflow: TextOverflow.ellipsis),
                       ),
                       Expanded(
                         child: Align(

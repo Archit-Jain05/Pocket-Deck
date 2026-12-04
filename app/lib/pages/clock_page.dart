@@ -281,7 +281,7 @@ class _ClockPageState extends State<ClockPage> {
                       child: GestureDetector(
                         onTap: _closeEditor,
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+                          padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(28),
@@ -309,7 +309,7 @@ class _ClockPageState extends State<ClockPage> {
                 child: Row(spacing: 16, children: [
                   Expanded(child: _setting(context, face, layer)),
                   // where you are in the face's settings: a dot each
-                  Column(mainAxisSize: MainAxisSize.min, spacing: 4, children: [
+                  Column(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
                     for (final (i, _) in layers.indexed)
                       Container(width: 6, height: 6, decoration: BoxDecoration(shape: BoxShape.circle, color: i == _layer ? C.text : C.line)),
                   ]),
@@ -333,7 +333,7 @@ class _ClockPageState extends State<ClockPage> {
         final colours = [faces[face]!.colour, ...palette.where((c) => c != faces[face]!.colour)];
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          child: Row(spacing: 12, children: [
+          child: Row(spacing: 16, children: [
             Text('Colour', style: t.titleSmall),
             for (final c in colours)
               Semantics(

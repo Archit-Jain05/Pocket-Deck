@@ -215,7 +215,6 @@ void main() {
     on('Now playing'); // not yet: it may only be between tracks
     await wait(tester, 6);
     on('Pinned'); // back where it came from
-    expect(find.byTooltip('Go to Now playing'), findsNothing);
   });
 
   testWidgets('closing the player while you came back to it yourself lands on the page before', (tester) async {

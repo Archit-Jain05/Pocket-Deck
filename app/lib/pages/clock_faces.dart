@@ -21,6 +21,10 @@ const _green = Color(0xFF34C759);
 const _grey = Color(0xFF2C2C2E);
 const _dim = Color(0xFF8E8E93);
 
+// Insets that grow with the face, so it looks the same at any size.
+double _inset(double height) => height * 0.12;
+double _pill(double height) => height * 0.04;
+
 /// Everything a face may show.
 class ClockData {
   const ClockData({required this.time, required this.look, required this.session, this.place, this.weather, this.batteries = const [], required this.onPickCity});
@@ -314,7 +318,7 @@ class _ControlTile extends StatelessWidget {
           onTap: tap,
           child: LayoutBuilder(
             builder: (context, box) => Padding(
-              padding: EdgeInsets.all(box.maxHeight * 0.12),
+              padding: EdgeInsets.all(_inset(box.maxHeight)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -517,7 +521,7 @@ class GlowFace extends StatelessWidget {
             for (final (i, ch) in hours.split('').indexed) _glyph(context, ch, colour, i),
             Column(
               mainAxisSize: MainAxisSize.min,
-              spacing: 90,
+              spacing: 88,
               children: [
                 for (var i = 0; i < 2; i++)
                   Container(
@@ -559,7 +563,7 @@ class NightFace extends StatelessWidget {
       Widget pill(List<Widget> children) => Container(
         height: h * 0.17,
         width: h * 0.46,
-        padding: EdgeInsets.symmetric(horizontal: h * 0.04),
+        padding: EdgeInsets.symmetric(horizontal: _pill(h)),
         decoration: BoxDecoration(color: dark, borderRadius: BorderRadius.circular(h * 0.05)),
         child: Row(mainAxisAlignment: MainAxisAlignment.center, spacing: h * 0.03, children: children),
       );

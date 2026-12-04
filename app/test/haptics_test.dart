@@ -34,7 +34,7 @@ void main() {
 
   testWidgets('the click comes while the finger is still down, and only once', (tester) async {
     await open(tester);
-    final g = await tester.startGesture(tester.getCenter(find.byTooltip('Go to Taskbar')));
+    final g = await tester.startGesture(tester.getCenter(find.byTooltip('Edit pages')));
     await tester.pump(const Duration(milliseconds: 50));
     expect(clicks, 1);
     await g.up();
@@ -47,7 +47,6 @@ void main() {
     expect(await tap(tester, find.byTooltip('Pin an app here').first), 1); // an empty tile
     tester.state<NavigatorState>(find.byType(Navigator)).pop();
     await tester.pumpAndSettle();
-    expect(await tap(tester, find.byTooltip('Go to Taskbar')), 1); // a page icon
     expect(await tap(tester, find.byTooltip('Edit pages')), 1); // a title bar button
     await tester.scrollUntilVisible(find.text('Add page'), 100, scrollable: find.byType(Scrollable).last);
     await tester.pumpAndSettle();
@@ -62,7 +61,7 @@ void main() {
 
   testWidgets('a long press clicks once', (tester) async {
     await open(tester);
-    await tester.longPress(find.byTooltip('Go to Taskbar'));
+    await tester.longPress(find.byTooltip('Trackpad'));
     await tester.pumpAndSettle();
     expect(clicks, 1);
   });
@@ -76,6 +75,12 @@ void main() {
 
   testWidgets('touching where there is nothing to press is silent', (tester) async {
     await open(tester);
-    expect(await tap(tester, find.text('Pinned')), 0); // the title
+    expect(await tap(tester, find.byKey(const ValueKey('page-title'))), 1); // the title: it opens the page wheel
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+    final before = clicks;
+    await tester.tapAt(const Offset(60, 20)); // the empty start of the title bar
+    await tester.pumpAndSettle();
+    expect(clicks - before, 0);
   });
 }
