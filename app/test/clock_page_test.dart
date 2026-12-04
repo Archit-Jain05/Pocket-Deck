@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketdeck/layout.dart';
 import 'package:pocketdeck/main.dart';
 import 'package:pocketdeck/pages/clock_look.dart';
+import 'package:pocketdeck/pages/deck_view.dart';
 import 'package:pocketdeck/pages/clock_page.dart';
 import 'package:pocketdeck/protocol/msg.dart';
 import 'package:pocketdeck/session.dart';
@@ -193,6 +194,22 @@ void main() {
     await tester.pumpAndSettle();
     final saved = Layout.fromJson(session.store.layout!.toJson());
     expect(saved.pages[saved.pages.length - 2].kind, PageKind.clock); // before Now playing, always last
+  });
+
+  testWidgets('on the clock the bar slides away; a tap on the clock brings it back for a moment', (tester) async {
+    useLandscapePhone(tester);
+    final session = FakeSession();
+    await tester.pumpWidget(host(DeckView(session: session, layout: Layout([DeckPage(id: 'c', kind: PageKind.clock, title: 'Clock'), DeckPage(id: 'p', kind: PageKind.pinned, title: 'Pinned')]))));
+    await tester.pump(const Duration(seconds: 1));
+    double bar() => tester.getSize(find.byKey(const ValueKey('deck-bar'))).height;
+    expect(bar(), 0);
+    await tester.tapAt(const Offset(400, 250));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(bar(), greaterThan(0));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(bar(), 0);
   });
 
   testWidgets('left alone the clock dims; a game still switches to stats and back', (tester) async {

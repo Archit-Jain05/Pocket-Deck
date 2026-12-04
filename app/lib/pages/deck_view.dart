@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -55,7 +56,12 @@ class DeckViewState extends State<DeckView> {
   /// The pages to swipe between. Now playing (always last) is there only while
   /// the laptop has a media session: playing or paused, in any player. With every
   /// player closed it is gone.
-  List<DeckPage> get _shown => _mediaActive ? layout.pages : [for (final p in layout.pages) if (p.kind != PageKind.media) p];
+  List<DeckPage> get _shown => _mediaActive
+      ? layout.pages
+      : [
+          for (final p in layout.pages)
+            if (p.kind != PageKind.media) p,
+        ];
 
   /// Whether the laptop has a media session at all (a closed player leaves none),
   /// or had one a moment ago: a player between tracks can drop it briefly.
@@ -80,6 +86,26 @@ class DeckViewState extends State<DeckView> {
       _onGame();
       _onMedia();
     });
+  }
+
+  /// The clock's bar, shown for a moment after a tap on the clock.
+  final _peek = ValueNotifier(false);
+  Timer? _peekTimer;
+  (Offset, Duration)? _down;
+
+  bool get _onClock {
+    final shown = _shown, at = page.value;
+    return at < shown.length && shown[at].kind == PageKind.clock;
+  }
+
+  /// A plain tap on the clock (not a swipe, not the editor's long press) shows the bar.
+  void _maybePeek(PointerUpEvent e) {
+    final down = _down;
+    if (!_onClock || down == null) return;
+    if ((e.position - down.$1).distance > 12 || e.timeStamp - down.$2 > const Duration(milliseconds: 350)) return;
+    _peek.value = true;
+    _peekTimer?.cancel();
+    _peekTimer = Timer(const Duration(seconds: 4), () => _peek.value = false);
   }
 
   /// Moves to a page without the user swiping (the game and media switches use this).
@@ -190,6 +216,7 @@ class DeckViewState extends State<DeckView> {
 
   void _onPage(int i) {
     page.value = i;
+    _peek.value = false;
     pinnedEditing.value = false;
     if (!_jumping) {
       _switch.userMoved(i);
@@ -213,87 +240,93 @@ class DeckViewState extends State<DeckView> {
   }
 
   Widget _page(DeckPage p) => switch (p.kind) {
-        PageKind.pinned => PinnedPage(key: ValueKey(p.id), session: widget.session, page: p, onChanged: (_) => _save(), editing: pinnedEditing),
-        PageKind.windows => WindowsPage(key: ValueKey(p.id), session: widget.session),
-        PageKind.stats => StatsPage(key: ValueKey(p.id), session: widget.session),
-        PageKind.custom => CustomPage(key: ValueKey(p.id), session: widget.session, page: p, onChanged: (_) => _save()),
-        PageKind.workflows => WorkflowsPage(key: ValueKey(p.id), session: widget.session, page: p, onChanged: (_) => _save()),
-        PageKind.clock => ClockPage(key: ValueKey(p.id), session: widget.session),
-        PageKind.system => SystemPage(key: ValueKey(p.id), session: widget.session),
-        PageKind.media => MediaPage(key: ValueKey(p.id), session: widget.session),
-        PageKind.aiLimits => AiLimitsPage(key: ValueKey(p.id), session: widget.session),
-        PageKind.batteries => BatteriesPage(key: ValueKey(p.id), session: widget.session),
-        PageKind.todo => TodoPage(key: ValueKey(p.id), session: widget.session),
-        PageKind.claude => ClaudePage(key: ValueKey(p.id), session: widget.session),
-        PageKind.github => GitHubPage(key: ValueKey(p.id), session: widget.session),
-      };
+    PageKind.pinned => PinnedPage(key: ValueKey(p.id), session: widget.session, page: p, onChanged: (_) => _save(), editing: pinnedEditing),
+    PageKind.windows => WindowsPage(key: ValueKey(p.id), session: widget.session),
+    PageKind.stats => StatsPage(key: ValueKey(p.id), session: widget.session),
+    PageKind.custom => CustomPage(key: ValueKey(p.id), session: widget.session, page: p, onChanged: (_) => _save()),
+    PageKind.workflows => WorkflowsPage(key: ValueKey(p.id), session: widget.session, page: p, onChanged: (_) => _save()),
+    PageKind.clock => ClockPage(key: ValueKey(p.id), session: widget.session),
+    PageKind.system => SystemPage(key: ValueKey(p.id), session: widget.session),
+    PageKind.media => MediaPage(key: ValueKey(p.id), session: widget.session),
+    PageKind.aiLimits => AiLimitsPage(key: ValueKey(p.id), session: widget.session),
+    PageKind.batteries => BatteriesPage(key: ValueKey(p.id), session: widget.session),
+    PageKind.todo => TodoPage(key: ValueKey(p.id), session: widget.session),
+    PageKind.claude => ClaudePage(key: ValueKey(p.id), session: widget.session),
+    PageKind.github => GitHubPage(key: ValueKey(p.id), session: widget.session),
+  };
 
   /// One of the title bar's shortcuts: tap to go straight to that page.
   Widget _pageIcon(DeckPage p, int index, {required double width, required bool selected}) => Tooltip(
-        message: 'Go to ${p.title}',
-        triggerMode: TooltipTriggerMode.manual,
-        child: Semantics(
-          button: true,
-          selected: selected,
-          child: InkResponse(
-            radius: 24,
-            onTap: () {
-              _controller.jumpToPage(index); // yours, so the switches leave you there
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: width,
-              height: 32,
-              decoration: BoxDecoration(color: C.accent.withValues(alpha: selected ? 0.24 : 0), borderRadius: BorderRadius.circular(8)),
-              child: Icon(kindIcon(p.kind), size: 18, color: selected ? C.text : C.muted),
-            ),
+    message: 'Go to ${p.title}',
+    triggerMode: TooltipTriggerMode.manual,
+    child: Semantics(
+      button: true,
+      selected: selected,
+      child: InkResponse(
+        radius: 24,
+        onTap: () {
+          _controller.jumpToPage(index); // yours, so the switches leave you there
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          width: width,
+          height: 32,
+          decoration: BoxDecoration(
+            color: C.accent.withValues(alpha: selected ? 0.24 : 0),
+            borderRadius: BorderRadius.circular(8),
           ),
+          child: Icon(kindIcon(p.kind), size: 18, color: selected ? C.text : C.muted),
         ),
-      );
+      ),
+    ),
+  );
 
   /// The button that folds the page icons out along the title bar, and back.
   /// The icons are sized once, to the room there is, and then only uncovered,
   /// so nothing moves while they unfold.
   Widget _pageBar(List<DeckPage> shown, int at) => ValueListenableBuilder(
-        valueListenable: session.store.pagesOpen,
-        builder: (context, open, _) => Row(children: [
-          IconButton(
-            tooltip: open ? 'Hide pages' : 'Show pages',
-            style: roundButton(),
-            icon: Icon(open ? LucideIcons.chevronLeft : LucideIcons.chevronRight, size: 20),
-            onPressed: () {
-              session.store.pagesOpen.value = !open;
-              session.store.save();
-            },
-          ),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, room) {
-                final width = math.min(32.0, room.maxWidth / math.max(1, shown.length));
-                return TweenAnimationBuilder<double>(
-                  tween: Tween(end: open ? 1 : 0),
-                  duration: const Duration(milliseconds: 200),
-                  curve: Curves.easeOut,
-                  builder: (context, out, _) => out == 0
-                      ? const SizedBox(height: 40)
-                      : ClipRect(
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            widthFactor: out,
-                            child: SizedBox(
-                              height: 40,
-                              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                for (var i = 0; i < shown.length; i++) _pageIcon(shown[i], i, width: width, selected: i == at),
-                              ]),
+    valueListenable: session.store.pagesOpen,
+    builder: (context, open, _) => Row(
+      children: [
+        IconButton(
+          tooltip: open ? 'Hide pages' : 'Show pages',
+          style: roundButton(),
+          icon: Icon(open ? LucideIcons.chevronLeft : LucideIcons.chevronRight, size: 20),
+          onPressed: () {
+            session.store.pagesOpen.value = !open;
+            session.store.save();
+          },
+        ),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, room) {
+              final width = math.min(32.0, room.maxWidth / math.max(1, shown.length));
+              return TweenAnimationBuilder<double>(
+                tween: Tween(end: open ? 1 : 0),
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOut,
+                builder: (context, out, _) => out == 0
+                    ? const SizedBox(height: 40)
+                    : ClipRect(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          widthFactor: out,
+                          child: SizedBox(
+                            height: 40,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [for (var i = 0; i < shown.length; i++) _pageIcon(shown[i], i, width: width, selected: i == at)],
                             ),
                           ),
                         ),
-                );
-              },
-            ),
+                      ),
+              );
+            },
           ),
-        ]),
-      );
+        ),
+      ],
+    ),
+  );
 
   @override
   void dispose() {
@@ -302,6 +335,8 @@ class DeckViewState extends State<DeckView> {
     session.media.removeListener(_onMedia);
     session.store.clockFace.removeListener(_syncStats);
     _playback.dispose();
+    _peekTimer?.cancel();
+    _peek.dispose();
     _controller.dispose();
     page.dispose();
     pinnedEditing.dispose();
@@ -313,91 +348,128 @@ class DeckViewState extends State<DeckView> {
     final t = Theme.of(context).textTheme;
     return SafeArea(
       // One slim bar on top (page icons · title · buttons), so the tiles get the height.
-      child: Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: ValueListenableBuilder(
-            valueListenable: page,
-            builder: (context, at, _) {
-              final shown = _shown;
-              final current = at < shown.length ? shown[at] : null;
-              return Row(children: [
-                Expanded(child: _pageBar(shown, at)),
-                // The title gives way to the page icons while they are out, and fades back as they fold.
-                ValueListenableBuilder(
-                  valueListenable: session.store.pagesOpen,
-                  builder: (context, open, title) => AnimatedOpacity(
-                    opacity: open ? 0 : 1,
-                    duration: Duration(milliseconds: open ? 120 : 260),
-                    curve: Curves.easeOut,
-                    child: title,
-                  ),
-                  child: Text(current?.title ?? '', style: t.titleLarge, overflow: TextOverflow.ellipsis),
-                ),
-                Expanded(
-                  child: Align(alignment: Alignment.centerRight, child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
-                    if (current?.kind == PageKind.pinned)
+      // The clock has the whole screen: its bar slides away, and a tap on it
+      // brings the bar back for a few seconds.
+      child: Column(
+        children: [
+          ListenableBuilder(
+            listenable: Listenable.merge([page, _peek]),
+            builder: (context, bar) => ClipRect(
+              child: AnimatedAlign(
+                key: const ValueKey('deck-bar'),
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.bottomCenter,
+                heightFactor: _onClock && !_peek.value ? 0 : 1,
+                child: bar,
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: ValueListenableBuilder(
+                valueListenable: page,
+                builder: (context, at, _) {
+                  final shown = _shown;
+                  final current = at < shown.length ? shown[at] : null;
+                  return Row(
+                    children: [
+                      Expanded(child: _pageBar(shown, at)),
+                      // The title gives way to the page icons while they are out, and fades back as they fold.
                       ValueListenableBuilder(
-                        valueListenable: pinnedEditing,
-                        builder: (context, editing, _) => IconButton(
-                          tooltip: editing ? 'Done editing' : 'Edit pinned apps',
-                          style: roundButton().copyWith(
-                            fixedSize: const WidgetStatePropertyAll(Size.square(32)),
-                            minimumSize: const WidgetStatePropertyAll(Size.square(32)),
+                        valueListenable: session.store.pagesOpen,
+                        builder: (context, open, title) => AnimatedOpacity(
+                          opacity: open ? 0 : 1,
+                          duration: Duration(milliseconds: open ? 120 : 260),
+                          curve: Curves.easeOut,
+                          child: title,
+                        ),
+                        child: Text(current?.title ?? '', style: t.titleLarge, overflow: TextOverflow.ellipsis),
+                      ),
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 8,
+                              children: [
+                                if (current?.kind == PageKind.pinned)
+                                  ValueListenableBuilder(
+                                    valueListenable: pinnedEditing,
+                                    builder: (context, editing, _) => IconButton(
+                                      tooltip: editing ? 'Done editing' : 'Edit pinned apps',
+                                      style: roundButton().copyWith(fixedSize: const WidgetStatePropertyAll(Size.square(32)), minimumSize: const WidgetStatePropertyAll(Size.square(32))),
+                                      padding: EdgeInsets.zero,
+                                      icon: Icon(editing ? LucideIcons.check : LucideIcons.pencil, size: 16, color: editing ? C.accent : C.text),
+                                      onPressed: () {
+                                        pinnedEditing.value = !editing;
+                                      },
+                                    ),
+                                  ),
+                                IconButton(
+                                  tooltip: 'Trackpad',
+                                  style: roundButton(),
+                                  icon: const Icon(LucideIcons.mouse, size: 20),
+                                  onPressed: () {
+                                    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TrackpadScreen(session: session)));
+                                  },
+                                ),
+                                IconButton(
+                                  tooltip: 'Edit pages',
+                                  style: roundButton(),
+                                  icon: const Icon(LucideIcons.layoutGrid, size: 20),
+                                  onPressed: () {
+                                    _editPages();
+                                  },
+                                ),
+                                ValueListenableBuilder(
+                                  valueListenable: session.store.stayBright,
+                                  builder: (context, locked, _) => IconButton(
+                                    tooltip: locked ? 'Let the screen dim' : 'Keep the screen bright',
+                                    style: roundButton(),
+                                    icon: Icon(locked ? LucideIcons.lock : LucideIcons.lockOpen, size: 20, color: locked ? C.accent : C.text),
+                                    onPressed: () {
+                                      session.store.stayBright.value = !locked;
+                                      session.store.save();
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                          padding: EdgeInsets.zero,
-                          icon: Icon(editing ? LucideIcons.check : LucideIcons.pencil, size: 16, color: editing ? C.accent : C.text),
-                          onPressed: () {
-                            pinnedEditing.value = !editing;
-                          },
                         ),
                       ),
-                    IconButton(
-                      tooltip: 'Trackpad',
-                      style: roundButton(),
-                      icon: const Icon(LucideIcons.mouse, size: 20),
-                      onPressed: () {
-                        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TrackpadScreen(session: session)));
-                      },
-                    ),
-                    IconButton(tooltip: 'Edit pages', style: roundButton(), icon: const Icon(LucideIcons.layoutGrid, size: 20), onPressed: () {
-                      _editPages();
-                    }),
-                    ValueListenableBuilder(
-                      valueListenable: session.store.stayBright,
-                      builder: (context, locked, _) => IconButton(
-                        tooltip: locked ? 'Let the screen dim' : 'Keep the screen bright',
-                        style: roundButton(),
-                        icon: Icon(locked ? LucideIcons.lock : LucideIcons.lockOpen, size: 20, color: locked ? C.accent : C.text),
-                        onPressed: () {
-                          session.store.stayBright.value = !locked;
-                          session.store.save();
-                        },
-                      ),
-                    ),
-                  ]))),
-                ),
-              ]);
-            },
+                    ],
+                  );
+                },
+              ),
+            ),
           ),
-        ),
-        Expanded(
-          child: Builder(builder: (context) {
-            final shown = _shown;
-            return PageView.builder(
-              key: ValueKey(_controller),
-              controller: _controller,
-              onPageChanged: _onPage,
-              itemCount: shown.length,
-              findChildIndexCallback: (key) {
-                final i = shown.indexWhere((p) => ValueKey(p.id) == key);
-                return i < 0 ? null : i;
-              },
-              itemBuilder: (context, i) => _page(shown[i]),
-            );
-          }),
-        ),
-      ]),
+          Expanded(
+            child: Listener(
+              onPointerDown: (e) => _down = (e.position, e.timeStamp),
+              onPointerUp: _maybePeek,
+              child: Builder(
+                builder: (context) {
+                  final shown = _shown;
+                  return PageView.builder(
+                    key: ValueKey(_controller),
+                    controller: _controller,
+                    onPageChanged: _onPage,
+                    itemCount: shown.length,
+                    findChildIndexCallback: (key) {
+                      final i = shown.indexWhere((p) => ValueKey(p.id) == key);
+                      return i < 0 ? null : i;
+                    },
+                    itemBuilder: (context, i) => _page(shown[i]),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
