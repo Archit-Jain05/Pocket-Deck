@@ -18,23 +18,20 @@ void main() {
     await tester.pumpWidget(host(BudsPage(session: session)));
   }
 
-  testWidgets('shows each bud and the case, with where the buds are', (tester) async {
-    await show(tester, const BudsState(name: "Archit's Buds2", connected: true, left: 80, right: 75, caseLevel: 60, leftPlace: 'out', rightPlace: 'ear'));
+  testWidgets('shows both buds as one battery, and the case when it reports', (tester) async {
+    await show(tester, const BudsState(name: "Archit's Buds2", connected: true, left: 80, right: 70, caseLevel: 60));
     expect(find.text("Archit's Buds2"), findsOneWidget);
-    expect(find.text('Left · out'), findsOneWidget);
-    expect(find.text('Right · in ear'), findsOneWidget);
+    expect(find.text('75%'), findsOneWidget); // the two buds together
+    expect(find.text('Buds'), findsOneWidget);
+    expect(find.text('60%'), findsOneWidget);
     expect(find.text('Case'), findsOneWidget);
-    expect(
-      [
-        for (final p in ['80%', '75%', '60%']) find.text(p).evaluate().length,
-      ],
-      [1, 1, 1],
-    );
   });
 
-  testWidgets('a level the buds did not report is a dash', (tester) async {
-    await show(tester, const BudsState(name: 'Buds', connected: true, left: 100, right: 100));
-    expect(find.text('—'), findsOneWidget); // the case
+  testWidgets('one bud reporting is the number; a case that is not reporting is left out', (tester) async {
+    await show(tester, const BudsState(name: 'Buds', connected: true, left: null, right: 90));
+    expect(find.text('90%'), findsOneWidget);
+    expect(find.text('Case'), findsNothing);
+    expect(find.text('—'), findsNothing);
   });
 
   testWidgets('says so when nothing is connected, or the laptop has not answered', (tester) async {
@@ -63,6 +60,18 @@ void main() {
       await tester.pump();
     }
     expect([for (final m in session.sent.whereType<BudsCmd>()) (m.op, m.value)], [('noise', 1), ('noise', 2), ('noise', 0)]);
+  });
+
+  testWidgets('the equaliser tile shows the current preset and sends the one picked', (tester) async {
+    await show(tester, const BudsState(name: 'Buds', connected: true, left: 90, right: 90, equaliser: 3));
+    expect(find.textContaining('Dynamic'), findsOneWidget);
+    session.sent.clear();
+    await tester.tap(find.textContaining('Equaliser'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bass boost'));
+    await tester.pumpAndSettle();
+    expect([for (final m in session.sent.whereType<BudsCmd>()) (m.op, m.value)], [('equaliser', 1)]);
+    expect(find.textContaining('Bass boost'), findsOneWidget);
   });
 
   testWidgets('tells you when another program has the buds', (tester) async {

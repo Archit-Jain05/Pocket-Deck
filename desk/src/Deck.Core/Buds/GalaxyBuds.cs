@@ -1,6 +1,6 @@
 namespace Deck.Core;
 
-public sealed record BudsReading(int? Left, int? Right, int? Case, string? LeftPlace, string? RightPlace);
+public sealed record BudsReading(int? Left, int? Right, int? Case, string? LeftPlace, string? RightPlace, int? Equaliser);
 
 /// Galaxy Buds speak a framed protocol over Bluetooth serial: 0xFD, a two-byte
 /// header whose low ten bits count what follows up to the end byte (message id,
@@ -38,7 +38,7 @@ public static class GalaxyBuds
     {
         if (frame.Length < 4 + 8 + 3 || frame[0] != Start || frame[^1] != End || frame[3] != ExtendedStatus) return null;
         var p = frame.AsSpan(4, frame.Length - 4 - 3); // between the id and the CRC
-        return new BudsReading(Percent(p[2]), Percent(p[3]), p[7] is >= 2 and <= 100 ? p[7] : null, Place(p[6] & 0xF), Place(p[6] >> 4));
+        return new BudsReading(Percent(p[2]), Percent(p[3]), p[7] is >= 2 and <= 100 ? p[7] : null, Place(p[6] & 0xF), Place(p[6] >> 4), p[9] <= 5 ? p[9] : null);
     }
 
     /// A message to the buds: 0xFD, the length of what follows, the id and payload,
@@ -53,6 +53,12 @@ public static class GalaxyBuds
 
     /// 0 off, 1 noise cancelling, 2 ambient sound.
     public static byte[] NoiseControl(int mode) => Frame(0x78, (byte)mode);
+
+    /// 0 normal, 1 bass boost, 2 soft, 3 dynamic, 4 clear, 5 treble boost.
+    public static byte[] Equaliser(int preset) => Frame(0x86, (byte)preset);
+
+    /// The message for a setting a phone asked for (already checked by BudsScreen.Allowed).
+    public static byte[] Command(string op, int value) => op == "equaliser" ? Equaliser(value) : NoiseControl(value);
 
     static ushort Crc(ReadOnlySpan<byte> data)
     {

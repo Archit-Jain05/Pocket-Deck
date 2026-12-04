@@ -7,15 +7,19 @@ using Windows.Storage.Streams;
 
 namespace Deck.Windows;
 
-/// Galaxy Buds connected to this laptop: opens their serial link, takes the
-/// status they send (or sends a setting), and lets go. The buds take one
-/// program on that link at a time, so while Samsung's own app has it, this
-/// can't.
+/// Galaxy Buds connected to this laptop. While a phone looks, one serial link
+/// to them stays open: what they send is kept as the latest state, and a
+/// setting goes out on it at once. The buds take one program on that link at
+/// a time, so while Samsung's own app has it, this can't.
 public sealed class BudsSource : IBuds
 {
-    const int InUse = unchecked((int)0x80072740); // WSAEADDRINUSE
     static readonly TimeSpan Wait = TimeSpan.FromSeconds(3);
+
+    readonly SemaphoreSlim _gate = new(1, 1); // opening or closing the link
+    StreamSocket? _socket;
+    DataWriter? _writer;
     BudsState? _last;
+    TaskCompletionSource _first = new();
 
     /// The connected buds' name and an open link to them. Null name: none connected.
     /// Null socket with a name: the link is taken.
@@ -43,51 +47,91 @@ public sealed class BudsSource : IBuds
         return (null, null);
     }
 
-    public async Task<BudsState> ReadAsync()
+    /// Opens the link if it isn't open. Null: it is (a state to send instead when it isn't).
+    async Task<BudsState?> EnsureAsync()
     {
+        if (_socket is not null) return null;
         using var timeout = new CancellationTokenSource(Wait);
         var (name, socket) = await OpenAsync(timeout.Token);
-        if (name is null) return _last = new BudsState(null, false, null, null, null, null, null);
-        if (socket is null) return _last = new BudsState(name, true, null, null, null, null, null, Busy: true);
-        using (socket)
-        {
-            var now = await Listen(socket, timeout.Token);
-            return _last = now is null
-                ? _last is { Name: var n } old && n == name ? old with { Connected = true, Busy = false } : new BudsState(name, true, null, null, null, null, null)
-                : new BudsState(name, true, now.Left, now.Right, now.Case, now.LeftPlace, now.RightPlace);
-        }
+        if (name is null) return new BudsState(null, false, null, null, null, null, null);
+        if (socket is null) return new BudsState(name, true, null, null, null, null, null, Busy: true);
+        _socket = socket;
+        _writer = new DataWriter(socket.OutputStream);
+        _last = new BudsState(name, true, null, null, null, null, null);
+        _first = new();
+        _ = Task.Run(() => PumpAsync(socket, name));
+        return null;
     }
 
-    public async Task SetNoiseAsync(int mode)
+    /// Keeps the latest status the buds send, until the link goes.
+    async Task PumpAsync(StreamSocket socket, string name)
     {
-        using var timeout = new CancellationTokenSource(Wait);
-        var (name, socket) = await OpenAsync(timeout.Token);
-        if (socket is null) throw new IOException(name is null ? "No buds connected." : "The buds' link is taken.");
-        using (socket)
-        {
-            using var writer = new DataWriter(socket.OutputStream);
-            writer.WriteBytes(GalaxyBuds.NoiseControl(mode));
-            await writer.StoreAsync().AsTask(timeout.Token);
-            await Task.Delay(400, timeout.Token); // let it arrive before the link closes
-        }
-    }
-
-    static async Task<BudsReading?> Listen(StreamSocket socket, CancellationToken ct)
-    {
-        using var reader = new DataReader(socket.InputStream) { InputStreamOptions = InputStreamOptions.Partial };
-        var buffer = new List<byte>();
         try
         {
+            using var reader = new DataReader(socket.InputStream) { InputStreamOptions = InputStreamOptions.Partial };
+            var buffer = new List<byte>();
             while (true)
             {
-                var n = await reader.LoadAsync(512).AsTask(ct);
+                var n = await reader.LoadAsync(512);
+                if (n == 0) break;
                 var bytes = new byte[n];
                 reader.ReadBytes(bytes);
                 buffer.AddRange(bytes);
                 foreach (var frame in GalaxyBuds.Frames(buffer))
-                    if (GalaxyBuds.Parse(frame) is { } reading) return reading;
+                    if (GalaxyBuds.Parse(frame) is { } r)
+                    {
+                        _last = new BudsState(name, true, r.Left, r.Right, r.Case, r.LeftPlace, r.RightPlace, Equaliser: r.Equaliser);
+                        _first.TrySetResult();
+                    }
             }
         }
-        catch (Exception e) when (e is OperationCanceledException or System.Runtime.InteropServices.COMException or IOException) { return null; }
+        catch (Exception e) when (e is OperationCanceledException or System.Runtime.InteropServices.COMException or IOException or ObjectDisposedException) { }
+        finally
+        {
+            await _gate.WaitAsync();
+            try
+            {
+                if (_socket == socket) { _socket = null; _writer = null; }
+                socket.Dispose();
+            }
+            finally { _gate.Release(); }
+        }
+    }
+
+    public async Task<BudsState> ReadAsync()
+    {
+        await _gate.WaitAsync();
+        TaskCompletionSource first;
+        try
+        {
+            if (await EnsureAsync() is { } instead) return _last = instead;
+            first = _first;
+        }
+        finally { _gate.Release(); }
+        await Task.WhenAny(first.Task, Task.Delay(Wait)); // only just opened: the buds send their status at once
+        return _last!;
+    }
+
+    public async Task SetAsync(string op, int value)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            if (await EnsureAsync() is { } instead) throw new IOException(instead.Busy ? "The buds' link is taken." : "No buds connected.");
+            _writer!.WriteBytes(GalaxyBuds.Command(op, value));
+            await _writer.StoreAsync().AsTask(new CancellationTokenSource(Wait).Token);
+        }
+        finally { _gate.Release(); }
+    }
+
+    /// Nobody is looking: let go, so the buds' own app can have the link.
+    public void Release()
+    {
+        _gate.Wait();
+        try
+        {
+            _socket?.Dispose(); // the reading ends, and clears the link
+        }
+        finally { _gate.Release(); }
     }
 }

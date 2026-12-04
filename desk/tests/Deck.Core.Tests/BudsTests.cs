@@ -5,13 +5,16 @@ sealed class FakeBuds : IBuds
     public int Reads;
     public BudsState State = new("Buds2", true, 80, 75, null, "ear", "case");
 
-    public List<int> Noise { get; } = [];
+    public List<(string Op, int Value)> Sets { get; } = [];
     public bool FailSets;
+    public int Releases;
 
-    public Task SetNoiseAsync(int mode)
+    public void Release() => Releases++;
+
+    public Task SetAsync(string op, int value)
     {
         if (FailSets) throw new IOException();
-        Noise.Add(mode);
+        Sets.Add((op, value));
         return Task.CompletedTask;
     }
 
@@ -35,6 +38,7 @@ public class BudsTests
         Assert.Equal((100, 100), (r.Left, r.Right));
         Assert.Equal(("out", "ear"), (r.LeftPlace, r.RightPlace));
         Assert.Null(r.Case); // the case isn't saying
+        Assert.Equal(0, r.Equaliser); // normal
     }
 
     [Fact] public void Other_messages_are_not_a_status() => Assert.Null(GalaxyBuds.Parse(Hex(Other)));
@@ -77,6 +81,7 @@ public class BudsTests
         await screen.OnAsync(_phone, new BudsSub(false));
         await screen.TickAsync();
         Assert.Equal(2, _phone.Sent.Count);
+        Assert.Equal(1, _buds.Releases); // the last one left: the buds are let go
     }
 
     [Fact] public void The_messages_go_over_the_wire_by_name() {
@@ -96,7 +101,7 @@ public class BudsTests
         await screen.OnAsync(_phone, new BudsSub(true));
         _phone.Sent.Clear();
         await screen.OnAsync(_phone, new BudsCmd("noise", 2));
-        Assert.Equal([2], _buds.Noise);
+        Assert.Equal([("noise", 2)], _buds.Sets);
         Assert.Equal([_buds.State], _phone.Sent);
     }
 
@@ -104,10 +109,19 @@ public class BudsTests
         var screen = new BudsScreen(_buds);
         await screen.OnAsync(_phone, new BudsCmd("noise", 3));
         await screen.OnAsync(_phone, new BudsCmd("volume", 1));
-        Assert.Empty(_buds.Noise);
-        Assert.Equal(2, _phone.Sent.OfType<Error>().Count());
+        await screen.OnAsync(_phone, new BudsCmd("equaliser", 6));
+        Assert.Empty(_buds.Sets);
+        Assert.Equal(3, _phone.Sent.OfType<Error>().Count());
         _buds.FailSets = true;
         await screen.OnAsync(_phone, new BudsCmd("noise", 1));
-        Assert.Equal(3, _phone.Sent.OfType<Error>().Count());
+        Assert.Equal(4, _phone.Sent.OfType<Error>().Count());
+    }
+
+    [Fact] public async Task A_phone_can_pick_an_equaliser_preset() {
+        var screen = new BudsScreen(_buds);
+        await screen.OnAsync(_phone, new BudsCmd("equaliser", 4));
+        Assert.Equal([("equaliser", 4)], _buds.Sets);
+        Assert.Equal(GalaxyBuds.Frame(0x86, 4), GalaxyBuds.Command("equaliser", 4));
+        Assert.Equal(GalaxyBuds.NoiseControl(2), GalaxyBuds.Command("noise", 2));
     }
 }

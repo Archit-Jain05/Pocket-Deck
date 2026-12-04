@@ -7,9 +7,9 @@ import '../session.dart';
 import 'batteries_page.dart';
 import 'tile.dart';
 
-/// The Galaxy Buds connected to the laptop: each bud's battery and where it
-/// is, and the case's. Read-only. The laptop sends their state only while this
-/// page is in view.
+/// The Galaxy Buds connected to the laptop: their battery as one number (the
+/// case's too, when it reports), noise control and the equaliser. The laptop
+/// sends their state only while this page is in view.
 class BudsPage extends StatefulWidget {
   const BudsPage({super.key, required this.session});
   final Session session;
@@ -23,6 +23,7 @@ class _BudsPageState extends State<BudsPage> {
   late final AppLifecycleListener _lifecycle;
   var _hidden = false;
   int? _noise; // the mode last asked for: the buds don't tell us which they are in
+  int? _eq; // the preset last picked, until the buds say otherwise
 
   @override
   void initState() {
@@ -54,14 +55,41 @@ class _BudsPageState extends State<BudsPage> {
     super.dispose();
   }
 
+  static const _presets = ['Normal', 'Bass boost', 'Soft', 'Dynamic', 'Clear', 'Treble boost'];
   static const _modes = [(1, 'Noise cancelling', LucideIcons.audioWaveform), (2, 'Ambient sound', LucideIcons.ear), (0, 'Off', LucideIcons.volumeX)];
 
-  static String _where(String? place) => switch (place) {
-    'ear' => 'in ear',
-    'out' => 'out',
-    'case' => 'in case',
-    _ => '',
-  };
+  /// Both buds as one number: the average of the ones that report.
+  static int? _together(BudsState b) {
+    final levels = [?b.left, ?b.right];
+    return levels.isEmpty ? null : (levels.reduce((a, c) => a + c) / levels.length).round();
+  }
+
+  Future<void> _pickPreset(int now) async {
+    final preset = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: C.surface,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (i, name) in _presets.indexed)
+                ListTile(
+                  title: Text(name),
+                  trailing: i == now ? const Icon(LucideIcons.check, color: C.text) : null,
+                  onTap: () {
+                    Navigator.pop(context, i);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (preset == null || !mounted) return;
+    setState(() => _eq = preset);
+    session.send(BudsCmd('equaliser', preset));
+  }
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -70,33 +98,35 @@ class _BudsPageState extends State<BudsPage> {
       if (buds == null) return const EmptyNote('Waiting for the laptop…');
       if (!buds.connected) return const EmptyNote('No Galaxy Buds are connected to the laptop');
       if (buds.busy) return const EmptyNote("Another program, probably Samsung's Galaxy Buds app, is using the buds. Close it on the laptop.");
-      String label(String side, String? place) => _where(place).isEmpty ? side : '$side · ${_where(place)}';
       final t = Theme.of(context).textTheme;
+      final preset = _presets[_eq ?? buds.equaliser ?? 0];
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         child: Column(
           spacing: 8,
           children: [
             Text(buds.name ?? 'Galaxy Buds', style: t.titleMedium!.copyWith(color: C.muted)),
-            Expanded(
+            // the batteries, small, so the controls below have the room
+            SizedBox(
+              height: 128,
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisAlignment: MainAxisAlignment.center,
                 spacing: 8,
                 children: [
-                  Expanded(
-                    child: BatteryTile(DeviceBattery(name: label('Left', buds.leftPlace), level: buds.left, kind: 'earbuds', charging: false)),
+                  SizedBox(
+                    width: 144,
+                    child: BatteryTile(DeviceBattery(name: 'Buds', level: _together(buds), kind: 'earbuds', charging: false)),
                   ),
-                  Expanded(
-                    child: BatteryTile(DeviceBattery(name: label('Right', buds.rightPlace), level: buds.right, kind: 'earbuds', charging: false)),
-                  ),
-                  Expanded(
-                    child: BatteryTile(DeviceBattery(name: 'Case', level: buds.caseLevel, kind: 'bluetooth', charging: false)),
-                  ),
+                  // the case only when it says how full it is
+                  if (buds.caseLevel != null)
+                    SizedBox(
+                      width: 144,
+                      child: BatteryTile(DeviceBattery(name: 'Case', level: buds.caseLevel, kind: 'bluetooth', charging: false)),
+                    ),
                 ],
               ),
             ),
-            SizedBox(
-              height: 88,
+            Expanded(
               child: Row(
                 spacing: 8,
                 children: [
@@ -112,6 +142,13 @@ class _BudsPageState extends State<BudsPage> {
                         },
                       ),
                     ),
+                  Expanded(
+                    child: DeckTile(
+                      icon: const Icon(LucideIcons.slidersHorizontal, size: 32, color: C.text),
+                      label: 'Equaliser\n$preset',
+                      onTap: () => _pickPreset(_eq ?? buds.equaliser ?? 0),
+                    ),
+                  ),
                 ],
               ),
             ),
