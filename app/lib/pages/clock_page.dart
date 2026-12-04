@@ -227,23 +227,27 @@ class _ClockPageState extends State<ClockPage> {
     return child;
   }
 
-  static const _pad = EdgeInsets.fromLTRB(24, 8, 24, 16);
+  // The same breathing room on every face: clear of the edges all round.
+  static const _pad = EdgeInsets.symmetric(horizontal: 40, vertical: 24);
 
   @override
   Widget build(BuildContext context) => ColoredBox(
-        color: C.bg,
-        child: LayoutBuilder(
-          builder: (context, box) => _feeds(
-            _editing == null
-                ? GestureDetector(
-                    excludeFromSemantics: true, // keeps the time readable as one label
-                    onLongPress: _openEditor,
-                    child: ColoredBox(color: C.bg, child: Padding(padding: _pad, child: _faceOf(_current))),
-                  )
-                : _editor(context, box.biggest),
-          ),
-        ),
-      );
+    color: C.bg,
+    child: LayoutBuilder(
+      builder: (context, box) => _feeds(
+        _editing == null
+            ? GestureDetector(
+                excludeFromSemantics: true, // keeps the time readable as one label
+                onLongPress: _openEditor,
+                child: ColoredBox(
+                  color: C.bg,
+                  child: Padding(padding: _pad, child: _faceOf(_current)),
+                ),
+              )
+            : _editor(context, box.biggest),
+      ),
+    ),
+  );
 
   /// The faces shrunk side by side (zooming out from the full screen as it
   /// opens), and under the one in the middle, its settings.
@@ -261,64 +265,86 @@ class _ClockPageState extends State<ClockPage> {
           final face = _shown;
           final layers = _layers(face);
           final layer = layers[_layer.clamp(0, layers.length - 1)];
-          return Column(children: [
-            Expanded(
-              child: GestureDetector(
-                onVerticalDragEnd: _swipeLayer,
-                child: PageView.builder(
-                  controller: controller,
-                  itemCount: faces.length,
-                  onPageChanged: (_) {
-                    buzz();
-                    setState(() => _layer = 0);
-                  },
-                  itemBuilder: (context, i) {
-                    final id = faces.keys.elementAt(i);
-                    return Semantics(
-                      button: true,
-                      label: '${faces[id]!.name} clock face',
-                      excludeSemantics: true,
-                      child: GestureDetector(
-                        onTap: _closeEditor,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(28),
-                              border: Border.all(color: id == _current ? C.accent : C.line, width: 2),
-                            ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(26),
-                              child: FittedBox(
-                                child: SizedBox.fromSize(size: page, child: AbsorbPointer(child: Padding(padding: _pad, child: _faceOf(id)))),
+          return Column(
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  onVerticalDragEnd: _swipeLayer,
+                  child: PageView.builder(
+                    controller: controller,
+                    itemCount: faces.length,
+                    onPageChanged: (_) {
+                      buzz();
+                      setState(() => _layer = 0);
+                    },
+                    itemBuilder: (context, i) {
+                      final id = faces.keys.elementAt(i);
+                      return Semantics(
+                        button: true,
+                        label: '${faces[id]!.name} clock face',
+                        excludeSemantics: true,
+                        child: GestureDetector(
+                          onTap: _closeEditor,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(28),
+                                border: Border.all(color: id == _current ? C.accent : C.line, width: 2),
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(26),
+                                child: FittedBox(
+                                  child: SizedBox.fromSize(
+                                    size: page,
+                                    child: AbsorbPointer(
+                                      child: Padding(padding: _pad, child: _faceOf(id)),
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
               ),
-            ),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOutCubic,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                child: Row(spacing: 16, children: [
-                  Expanded(child: _setting(context, face, layer)),
-                  // where you are in the face's settings: a dot each
-                  Column(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
-                    for (final (i, _) in layers.indexed)
-                      Container(width: 6, height: 6, decoration: BoxDecoration(shape: BoxShape.circle, color: i == _layer ? C.text : C.line)),
-                  ]),
-                  FilledButton(onPressed: _closeEditor, child: const Text('Done')),
-                ]),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                  child: Row(
+                    spacing: 16,
+                    children: [
+                      Expanded(child: _setting(context, face, layer)),
+                      // where you are in the face's settings: a dot each
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 8,
+                        children: [
+                          for (final (i, _) in layers.indexed)
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(shape: BoxShape.circle, color: i == _layer ? C.text : C.line),
+                            ),
+                        ],
+                      ),
+                      FilledButton(onPressed: _closeEditor, child: const Text('Done')),
+                    ],
+                  ),
+                ),
               ),
-            ),
-            if (layer == 'face') Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Swipe sideways for faces, up for its settings', style: t.bodySmall!.copyWith(color: C.muted))),
-          ]);
+              if (layer == 'face')
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text('Swipe sideways for faces, up for its settings', style: t.bodySmall!.copyWith(color: C.muted)),
+                ),
+            ],
+          );
         },
       ),
     );
@@ -333,63 +359,72 @@ class _ClockPageState extends State<ClockPage> {
         final colours = [faces[face]!.colour, ...palette.where((c) => c != faces[face]!.colour)];
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          child: Row(spacing: 16, children: [
-            Text('Colour', style: t.titleSmall),
-            for (final c in colours)
-              Semantics(
-                button: true,
-                selected: c == look.colour,
-                label: 'Colour ${c.toARGB32().toRadixString(16)}',
-                child: GestureDetector(
-                  onTap: () => _setLook(face, look.copyWith(colour: c)),
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: c,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: c == look.colour ? C.text : Colors.transparent, width: 3),
+          child: Row(
+            spacing: 16,
+            children: [
+              Text('Colour', style: t.titleSmall),
+              for (final c in colours)
+                Semantics(
+                  button: true,
+                  selected: c == look.colour,
+                  label: 'Colour ${c.toARGB32().toRadixString(16)}',
+                  child: GestureDetector(
+                    onTap: () => _setLook(face, look.copyWith(colour: c)),
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: c,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: c == look.colour ? C.text : Colors.transparent, width: 3),
+                      ),
                     ),
                   ),
                 ),
-              ),
-          ]),
+            ],
+          ),
         );
       case 'hours':
-        return Row(spacing: 16, children: [
-          Text('Time', style: t.titleSmall),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'system', label: Text('Phone’s')),
-              ButtonSegment(value: '12', label: Text('12-hour')),
-              ButtonSegment(value: '24', label: Text('24-hour')),
-            ],
-            selected: {look.hours},
-            showSelectedIcon: false,
-            onSelectionChanged: (v) => _setLook(face, look.copyWith(hours: v.single)),
-          ),
-        ]);
+        return Row(
+          spacing: 16,
+          children: [
+            Text('Time', style: t.titleSmall),
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'system', label: Text('Phone’s')),
+                ButtonSegment(value: '12', label: Text('12-hour')),
+                ButtonSegment(value: '24', label: Text('24-hour')),
+              ],
+              selected: {look.hours},
+              showSelectedIcon: false,
+              onSelectionChanged: (v) => _setLook(face, look.copyWith(hours: v.single)),
+            ),
+          ],
+        );
       case 'tiles':
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          child: Row(spacing: 8, children: [
-            Text('Tiles', style: t.titleSmall),
-            for (final MapEntry(key: id, value: name) in tileNames.entries)
-              FilterChip(
-                label: Text(name),
-                selected: look.tiles.contains(id),
-                onSelected: (on) {
-                  final tiles = [...look.tiles];
-                  if (on) {
-                    if (tiles.length >= 4) tiles.removeAt(0); // four fit: the oldest makes way
-                    tiles.add(id);
-                  } else {
-                    tiles.remove(id);
-                  }
-                  _setLook(face, look.copyWith(tiles: tiles));
-                },
-              ),
-          ]),
+          child: Row(
+            spacing: 8,
+            children: [
+              Text('Tiles', style: t.titleSmall),
+              for (final MapEntry(key: id, value: name) in tileNames.entries)
+                FilterChip(
+                  label: Text(name),
+                  selected: look.tiles.contains(id),
+                  onSelected: (on) {
+                    final tiles = [...look.tiles];
+                    if (on) {
+                      if (tiles.length >= 4) tiles.removeAt(0); // four fit: the oldest makes way
+                      tiles.add(id);
+                    } else {
+                      tiles.remove(id);
+                    }
+                    _setLook(face, look.copyWith(tiles: tiles));
+                  },
+                ),
+            ],
+          ),
         );
       default:
         return Text(faces[face]!.name, style: t.titleMedium);
@@ -417,6 +452,7 @@ class _ClockPageState extends State<ClockPage> {
         final gap = (box.maxHeight * 0.05).clamp(12.0, 32.0);
         final cardH = box.maxHeight - row - gap;
         final cardW = math.min((box.maxWidth - gap) / 2, cardH * 1.2);
+        final width = cardW * 2 + gap; // the date row lines up with the cards above it
         Widget card(String text, double width, {String? label, Color? colour, double height = 0}) => SizedBox(
           width: width,
           height: height == 0 ? row : height,
@@ -427,122 +463,127 @@ class _ClockPageState extends State<ClockPage> {
             labelStyle: words.copyWith(color: _soft),
           ),
         );
-        return Column(
-          spacing: gap,
-          children: [
-            Expanded(
-              child: Semantics(
-                label: period == null ? '$hour:$minute' : '$hour:$minute $period',
-                excludeSemantics: true,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  spacing: gap,
-                  children: [
-                    card(hour, cardW, label: period, height: cardH),
-                    card(minute, cardW, height: cardH),
-                  ],
+        return Center(
+          child: SizedBox(
+            width: width,
+            child: Column(
+              spacing: gap,
+              children: [
+                Expanded(
+                  child: Semantics(
+                    label: period == null ? '$hour:$minute' : '$hour:$minute $period',
+                    excludeSemantics: true,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      spacing: gap,
+                      children: [
+                        card(hour, cardW, label: period, height: cardH),
+                        card(minute, cardW, height: cardH),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            SizedBox(
-              height: row,
-              child: Row(
-                spacing: gap,
-                children: [
-                  // TUE  1  DEC, each on its own card
-                  card(weekday.toUpperCase(), row * 1.5, colour: _deep),
-                  card('${_time.day}', row * 1.15),
-                  card(monthDay.split(' ').first.toUpperCase(), row * 1.5),
-                  Expanded(
-                    child: weather != null
-                        ? GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: _pickCity,
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              spacing: gap * 0.75,
-                              children: [
-                                Flexible(
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    children: [
-                                      Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        spacing: 8,
+                SizedBox(
+                  height: row,
+                  child: Row(
+                    spacing: gap,
+                    children: [
+                      // TUE  1  DEC, each on its own card
+                      card(weekday.toUpperCase(), row * 1.5, colour: _deep),
+                      card('${_time.day}', row * 1.15),
+                      card(monthDay.split(' ').first.toUpperCase(), row * 1.5),
+                      Expanded(
+                        child: weather != null
+                            ? GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: _pickCity,
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  spacing: gap * 0.75,
+                                  children: [
+                                    Flexible(
+                                      child: Column(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        crossAxisAlignment: CrossAxisAlignment.end,
                                         children: [
-                                          Flexible(
-                                            child: Text(
-                                              place!.name,
-                                              style: words.copyWith(fontSize: row * 0.3, color: _deep),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
+                                          Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            spacing: 8,
+                                            children: [
+                                              Flexible(
+                                                child: Text(
+                                                  place!.name,
+                                                  style: words.copyWith(fontSize: row * 0.3, color: _deep),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                              Icon(LucideIcons.navigation, size: row * 0.2, color: _deep),
+                                            ],
                                           ),
-                                          Icon(LucideIcons.navigation, size: row * 0.2, color: _deep),
+                                          Text(
+                                            weather.sky ?? weather.outlook,
+                                            style: words.copyWith(fontSize: row * 0.2, color: _soft),
+                                            textAlign: TextAlign.end,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
                                         ],
                                       ),
-                                      Text(
-                                        weather.outlook,
-                                        style: words.copyWith(fontSize: row * 0.2, color: _soft),
-                                        textAlign: TextAlign.end,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ],
-                                  ),
+                                    ),
+                                    card('${weather.temp.round()}°', row * 1.4),
+                                  ],
                                 ),
-                                card('${weather.temp.round()}°', row * 1.4),
-                              ],
-                            ),
-                          )
-                        : Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            spacing: 8,
-                            children: [
-                              Flexible(
-                                child: ValueListenableBuilder(
-                                  valueListenable: widget.session.laptop,
-                                  builder: (context, laptop, _) => laptop == null
-                                      ? const SizedBox.shrink()
-                                      : Row(
-                                          mainAxisAlignment: MainAxisAlignment.end,
-                                          spacing: 8,
-                                          children: [
-                                            const Icon(LucideIcons.laptop, size: 20, color: _soft),
-                                            Flexible(
-                                              child: Text(
-                                                laptop,
-                                                style: words.copyWith(fontSize: 20, color: _soft),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
+                              )
+                            : Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                spacing: 8,
+                                children: [
+                                  Flexible(
+                                    child: ValueListenableBuilder(
+                                      valueListenable: widget.session.laptop,
+                                      builder: (context, laptop, _) => laptop == null
+                                          ? const SizedBox.shrink()
+                                          : Row(
+                                              mainAxisAlignment: MainAxisAlignment.end,
+                                              spacing: 8,
+                                              children: [
+                                                const Icon(LucideIcons.laptop, size: 20, color: _soft),
+                                                Flexible(
+                                                  child: Text(
+                                                    laptop,
+                                                    style: words.copyWith(fontSize: 20, color: _soft),
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                              ],
                                             ),
-                                          ],
-                                        ),
-                                ),
+                                    ),
+                                  ),
+                                  if (place == null)
+                                    TextButton.icon(
+                                      style: TextButton.styleFrom(foregroundColor: _soft),
+                                      onPressed: _pickCity,
+                                      icon: const Icon(LucideIcons.mapPin, size: 16, color: _soft),
+                                      label: const Text('Set city'),
+                                    )
+                                  else
+                                    IconButton(
+                                      tooltip: 'Change city',
+                                      style: roundButton(),
+                                      onPressed: _pickCity,
+                                      icon: const Icon(LucideIcons.mapPin, size: 16, color: _soft),
+                                    ),
+                                ],
                               ),
-                              if (place == null)
-                                TextButton.icon(
-                                  style: TextButton.styleFrom(foregroundColor: _soft),
-                                  onPressed: _pickCity,
-                                  icon: const Icon(LucideIcons.mapPin, size: 16, color: _soft),
-                                  label: const Text('Set city'),
-                                )
-                              else
-                                IconButton(
-                                  tooltip: 'Change city',
-                                  style: roundButton(),
-                                  onPressed: _pickCity,
-                                  icon: const Icon(LucideIcons.mapPin, size: 16, color: _soft),
-                                ),
-                            ],
-                          ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         );
       },
     );

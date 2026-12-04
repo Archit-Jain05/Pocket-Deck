@@ -111,16 +111,29 @@ class _WeatherBlock extends StatelessWidget {
               Icon(LucideIcons.navigation, size: h * 0.07, color: C.text),
             ],
           ),
+          SizedBox(height: h * 0.02),
+          // the figure's own line box trimmed, so the sky sits close under it as on StandBy
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(w == null ? '—' : '${w.temp.round()}°', style: bold(context, h * 0.4, d.look.colour).copyWith(letterSpacing: -h * 0.01)),
+            child: Text(
+              w == null ? '—' : '${w.temp.round()}°',
+              style: bold(context, h * 0.4, d.look.colour).copyWith(letterSpacing: -h * 0.01, height: 0.82),
+              textHeightBehavior: const TextHeightBehavior(applyHeightToFirstAscent: false, applyHeightToLastDescent: false),
+            ),
           ),
-          SizedBox(height: h * 0.05),
           if (w != null) ...[
-            Icon(skyIcon(w.code), size: h * 0.08, color: C.text),
-            SizedBox(height: h * 0.02),
-            Text(w.sky ?? w.outlook, style: bold(context, h * 0.07), maxLines: 1, overflow: TextOverflow.ellipsis),
+            SizedBox(height: h * 0.06),
+            Row(
+              spacing: h * 0.025,
+              children: [
+                Icon(skyIcon(w.code), size: h * 0.075, color: C.text),
+                Flexible(
+                  child: Text(w.sky ?? w.outlook, style: bold(context, h * 0.07), maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+              ],
+            ),
+            SizedBox(height: h * 0.015),
             Text('H:${w.today.round()}°${w.low == null ? '' : '  L:${w.low!.round()}°'}', style: bold(context, h * 0.07, _dim)),
           ],
         ],
@@ -479,9 +492,10 @@ class DigitalFace extends StatelessWidget {
             child: FittedBox(child: Text(clockText(context, d.time, d.look), style: bold(context, 400, d.look.colour).copyWith(letterSpacing: -8, height: 1.05))),
           ),
           Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: box.maxHeight * 0.02,
             children: [
-              SizedBox(height: box.maxHeight * 0.12),
               Text.rich(
                 TextSpan(
                   children: [
@@ -543,7 +557,10 @@ class GlowFace extends StatelessWidget {
     offset: Offset(i.isEven ? 24 : -24, 0),
     child: Text(
       ch,
-      style: Theme.of(context).textTheme.displayLarge!.copyWith(fontSize: 420, height: 1, fontWeight: FontWeight.w800, color: Color.lerp(colour, Colors.white, i * 0.08)!.withValues(alpha: 0.82)),
+      // tabular, so a narrow 1 doesn't pull the time off centre
+      style: Theme.of(
+        context,
+      ).textTheme.displayLarge!.copyWith(fontSize: 420, height: 1, fontWeight: FontWeight.w800, fontFeatures: tnum, color: Color.lerp(colour, Colors.white, i * 0.08)!.withValues(alpha: 0.82)),
     ),
   );
 }
@@ -671,6 +688,7 @@ class DashFace extends StatelessWidget {
           );
           final cpuTemp = s?.cpuTemp, gpuTemp = s?.gpuTemp, gpu = s?.gpu;
           return Column(
+            spacing: h * 0.04,
             children: [
               Row(
                 spacing: 16,
