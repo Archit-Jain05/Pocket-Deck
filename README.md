@@ -1,106 +1,42 @@
 # PocketDeck
 
-A stream deck of your own: an Android app (phone or tablet) that controls a Windows 11 laptop over a USB cable or Bluetooth. You get pages of pinned apps, the laptop's open windows (a terminal's tabs each get a tile of their own), game stats that come up by themselves when a game starts, and pages of media, volume and shortcut buttons.
+A stream deck of your own: turn an Android phone or tablet (and, early, an iPhone) into a control surface for your laptop. Pinned apps, open windows, game and system stats, now playing, a trackpad, a dock clock and more, over a USB cable, wireless debugging or Bluetooth.
 
-- `app/`: the Flutter Android app.
-- `desk/`: **Desk**, the C# tray program on the laptop.
-- `desk-mac/`: **Mac Desk**, the same for a Mac (Swift, in the menu bar). Early: see [iPhone and Mac](#iphone-and-mac-early).
-- `protocol/`: the messages between them (`PROTOCOL.md`) and one example of each.
-- `docs/superpowers/`: the design spec and the implementation plan.
+> **Source-available, not open source.** The code is public so it can be read, but it is **all rights reserved**: you may not copy, modify, redistribute or use it without the author's written permission. See [LICENSE](LICENSE).
+
+## What it does
+
+- **Pinned apps:** ten spots per page for apps from the laptop's Start menu. Tap to launch (always unelevated), long-press to edit.
+- **Windows:** the laptop's open windows as tiles, each terminal tab on its own. Tap to bring to front or minimise.
+- **PC stats:** CPU and RAM history graphs, GPU, network, battery and fans, and the frame rate, with games detected automatically. The deck jumps to it when a game starts.
+- **Now playing:** a turntable (or a cassette) with album art, a segmented progress bar, DJ-style buttons and volume fader, and synced lyrics. It appears only while a player has a media session.
+- **Clock:** a full-screen dock clock with nine faces (flip, digital, glow, night, analog, dial with weather, battery rings, laptop control tiles, and a laptop dashboard). A long press zooms out to swipe through faces and edit each one's colour, 12/24-hour time and tiles.
+- **Also:** a trackpad, buttons and workflows (one tap runs up to 16 steps), Claude Code sessions, GitHub contributions, AI usage limits, device batteries and To Do.
+- **Navigation:** pages loop without end. Tap the title for a dial to spin through them, or use the phone's volume keys.
+
+## How it fits together
+
+| Folder | What it is |
+|---|---|
+| `app/` | The Flutter app (Android, with an iPhone build). |
+| `desk/` | **Desk**, the C# tray program on a Windows 11 laptop, with its tests. |
+| `desk-mac/` | **Mac Desk**, the same for a Mac (Swift, in the menu bar). Early. |
+| `protocol/` | The messages between app and Desk (`PROTOCOL.md`) and one example of each. |
+| `docs/` | The [setup and usage notes](docs/USAGE.md) and the design documents. |
+
+The phone never sends a path or a command to run: it can only ask Desk to do things from a fixed list, and nothing that isn't paired can control the laptop.
 
 ## Build and test
 
-You need the .NET 10 SDK, Flutter 3.44 or later, and adb (Android platform-tools) on the laptop.
+You need the .NET 10 SDK, Flutter 3.44 or later, and adb.
 
 ```sh
 dotnet test desk                      # laptop logic
 cd app && flutter analyze && flutter test
 ```
 
-## Install Desk on the laptop
+Setup, pairing, Bluetooth and every page are described in [docs/USAGE.md](docs/USAGE.md).
 
-From an **elevated** PowerShell (Run as administrator):
+## Licence
 
-```powershell
-powershell -ExecutionPolicy Bypass -File desk\install.ps1
-```
-
-This publishes Desk to `%LocalAppData%\PocketDeck\Desk.exe`. It also registers a log-on task that starts Desk with highest privileges, so there's no prompt, and it runs on battery too. It adds a **PocketDeck** shortcut to the Start menu and the desktop (it starts Desk elevated without a prompt; pressing it while Desk is running does nothing). Desk appears in the tray, and sign-outs and restarts bring it back.
-
-Desk runs elevated for the CPU temperature driver and PresentMon, and so it can switch to and type into apps that themselves run as admin. Apps you launch from the phone still start **unelevated**, through `explorer.exe`.
-
-Optional extras, explained in [`desk/tools/README.md`](desk/tools/README.md):
-
-- **PresentMon** for FPS. Set `PresentMonPath` in `%AppData%\PocketDeck\settings.json`.
-- **PawnIO** for CPU temperature.
-
-Without either, the stats page shows a dash for those figures.
-
-**Uninstall:** run `schtasks /Delete /TN PocketDeck /F`, quit Desk from the tray, then delete `%LocalAppData%\PocketDeck`, `%AppData%\PocketDeck` and the two `PocketDeck.lnk` shortcuts.
-
-## Install the app
-
-```sh
-cd app && flutter build apk --release
-adb install -r build/app/outputs/flutter-apk/app-release.apk
-```
-
-## Use
-
-1. **Connect.** Plug the phone into the laptop. USB debugging must be on, and wireless debugging works too. Desk reconnects wireless debugging by itself for a phone it has been connected to before, and sets up `adb reverse` by itself and keeps it set up.
-2. **Pair, once per device.** Desk has no window: it's the four-key PocketDeck icon in the tray, maybe behind the `^` arrow. Click it and choose **Pair a device**. Opening Desk again while it runs just points you to that icon. Type the 6-digit code on the phone. The code works for 2 minutes and for one device, and five wrong tries close pairing. Nothing that isn't paired can open pairing or control the laptop.
-3. **Pages.** Swipe between them, or tap the arrow at the top left to fold out an icon for each page and tap one to go straight to it; the arrow folds them away again. **Edit pages** (top right) adds, renames, reorders or removes pages. The stats page can move but can't be removed.
-   - **Pinned:** tap *Pin apps* and pick from the laptop's Start menu.
-   - **Windows:** tap a window to bring it to the front, or to minimise it if it's already in front.
-   - **Game stats:** everything the laptop reports, on one screen: while a game is on, its FPS large with the frame time, average, low and slowest frame of the last minute; then CPU (each core as a bar, and its clock), GPU, memory and disks, fans and temperatures, network adapters in use, and battery. A row the laptop can't read isn't shown; fan speeds are read on Lenovo gaming laptops only (on Windows), and an NVIDIA GPU that's powered down says "Asleep" and is left that way. With no game on, the rows have the whole page. When a game starts, the deck switches here by itself, and when it ends it goes back to where you were, unless you moved meanwhile.
-   - **Now playing:** the desktop's turntable card (the cover spinning, the progress ring, the track; tap the record to play or pause), or a cassette instead (the button beside the lyrics buttons switches, and the choice is kept): a cassette hanging from its own unspooled tape, the cover printed across its label and the title in marker on masking tape; while music plays it sways, the tape ripples and twists, the hubs turn and the tape winds from one spool to the other as the song goes on; a new song drops the old tape and the next one falls in on its tape; a segmented progress bar to seek with, DJ-deck style previous, play/pause (blinks while paused) and next buttons, with a CDJ-style volume fader down the right. Beside the next button, the expand button opens the lyrics full screen (only the words, the song named small in the corner; tap to go back; the screen stays on while the song plays), and the microphone button swaps the title for the song's lyrics, rolling large and centred in time with the song over a dim blur of the cover (from [lrclib.net](https://lrclib.net), a free lyrics database: only the title, artist and length are sent, and only while lyrics are shown); scroll them by hand to any line and tap it to play the song from there, or leave them for a moment and they go back to the line being sung;  for whatever Windows says is playing (Spotify, browsers, VLC...). The page is always there, last: with nothing playing it shows a play button (on a Mac it starts Spotify or Music, opening it in the background if need be; on Windows it presses the play key). When something starts playing the deck switches to it; after 30 s of pause, or once playback ends, it goes back, unless you moved meanwhile. A running game comes first.
-   - **Game stats:** FPS, CPU, GPU, temperatures, network and RAM. When a game starts, the deck switches here by itself, and when it ends it goes back to where you were, unless you moved meanwhile.
-   - **AI limits, Batteries, To Do:** mirrors of the desktop's Rainmeter *Pulse* widgets. AI limits needs `cswap`, and a tap on another account there switches to it (after a confirmation); device batteries and To Do need Pulse running. On To Do the circle ticks a task off or reopens it (repeating tasks are left to To Do on the laptop); nothing is added or deleted. The laptop reads this data only while its page is showing.
-   - **Buttons:** media keys, volume (buttons or a slider) and keyboard shortcuts. A long press on a button moves or removes it.
-   - **Workflows:** one tap runs up to 16 steps in order: open apps (each optionally snapped), shortcuts, media keys and laptop commands. Tap an empty spot to build one; long-press to edit or remove it. Commands are written on the laptop only, in `%AppData%\PocketDeck\settings.json` (double the backslashes). They run as you, not as admin, and Desk reads the list again whenever the phone asks, so there's no restart:
-     ```json
-     "Commands": [
-       { "Name": "Dev server", "Path": "C:\Windows\System32\cmd.exe", "Args": "/k cd /d D:\Projects\site && npm run dev" }
-     ]
-     ```
-   - **Clock:** a dock clock, for a phone on its side next to the laptop, as a flip clock: the hours and minutes on two big split-flap cards that turn over as the minute changes (12 or 24-hour, as the phone is set), and under them the date on small cards with the weather or the laptop's name. Add it from **Edit pages**. Like the rest of the deck, it needs the laptop connected, and it dims after two idle minutes.
-     **Weather (optional):** tap **Set city**, type a city and pick the match; tap the place name to change it or turn weather off. This is the one feature that goes online: it asks [Open-Meteo](https://open-meteo.com/) (no key, no location permission), sending only the city search and that city's coordinates, about every 30 minutes while the clock is showing. Offline, the clock just shows without it.
-   - **Claude Code:** every saved session by name, newest first, scrolling. A tap reopens that session on the laptop in PowerShell 7, in Windows Terminal; the **+** in its corner starts a new one in the same folder. On a Mac, a session that's open already is outlined: a tap brings its Warp or Terminal tab to the front instead of opening another (out of the Dock or from another desktop if need be), and its **×** closes it: Claude Code quits and its tab closes, and the conversation stays on the list to reopen. Add the page from **Edit pages**.
-   **The screen:** while PocketDeck is open the phone doesn't sleep or lock itself. Left alone for two minutes it shows a dimmed clock (on any page); a tap brings the deck back. The **lock** button (top right) keeps the screen bright on the current page instead. It also stays bright while a game is on.
-   **Trackpad:** the mouse button (top right) turns the phone into the laptop's touchpad: tap to click, two fingers to right-click, scroll and pinch, three to switch windows, four to switch desktops. The pointer speeds up with your finger, a flicked scroll glides on (touch to stop it), and the slider at the top left sets the overall speed.
-   - **GitHub:** your year of contributions and every repository, most recently pushed first; a tap opens the repository in the laptop's browser. The laptop reads it with the [GitHub CLI](https://cli.github.com), signed in once with `gh auth login`; the phone never sees a token. Add the page from **Edit pages**.
-4. **Bluetooth.** First pair the laptop in Android's Bluetooth settings. Then, on the connect screen, tap **No cable? Use Bluetooth** and pick it. The cable is always tried first, and Bluetooth is the fallback.
-   **Without USB debugging:** the cable link needs debugging on, because it runs over adb. To keep debugging off, pair with PocketDeck once (over the cable or wireless debugging), then turn debugging off and use Bluetooth.
-5. **Games.** A game is anything in a Steam or Epic library, anything on your own list, or anything that fills the screen while the GPU is at least 60% busy. Browsers and video players never count. If Desk gets one wrong, switch to the app, then use the tray: **"x.exe is a game"** or **"x.exe is not a game"**.
-
-## iPhone and Mac (early)
-
-The same app runs on an iPhone, connected to a Mac by its USB cable or, once it has been on the cable, over the same Wi-Fi or Bluetooth. Windows and Android work as before.
-
-**Wi-Fi:** connect over the cable once. The Mac then tells the phone its name on the network and its certificate, and from then on the phone tries the cable and Wi-Fi together and uses whichever answers first. The Wi-Fi link is encrypted, and the phone accepts only that Mac's certificate, so nothing else on the network can read it or stand in for the Mac. iOS asks once to allow Local Network access: allow it. If the Mac's firewall asks whether PocketDeck may accept incoming connections, allow that too. Pairing a new phone still takes the cable. Mac Desk's menu says when a phone is connected over Wi-Fi.
-
-**Bluetooth:** for when there's no cable and no shared Wi-Fi (both are tried first). It also needs the cable once, so the Mac can tell the phone which Bluetooth service is its own. Allow Bluetooth when the Mac and the iPhone each ask, keep Bluetooth on on both, and the first time the iPhone asks to pair with the Mac in Bluetooth, tap **Pair**. That encrypts the link. Bluetooth is slower than the cable or Wi-Fi, so album art and app icons take longer to appear. Mac Desk's menu says when a phone is connected over Bluetooth.
-
-```sh
-cd desk-mac && ./build-app.sh && open build/PocketDeck.app   # Mac Desk, in the menu bar
-app/install-iphone.sh                                        # the app, onto the iPhone on the cable
-```
-
-With a free Apple account an install opens for 7 days: run `app/install-iphone.sh` again when Mac Desk's menu says it's due. The iPhone needs Developer Mode on, and your certificate trusted once in Settings → General → VPN & Device Management. On the Mac, allow PocketDeck under Accessibility. To pair, open PocketDeck again (or use its menu-bar icon → **Pair a device**) and type the code on the iPhone.
-
-What works on the Mac so far: apps (tapping an app that's already in front minimises it, and tapping again brings it back, as a window's tile does), windows, trackpad, keys, media keys and volume, game stats (everything above: GPU load, memory and power, CPU and GPU temperatures, fans, each core, disks, battery, and games found as on Windows; for FPS, use **Turn on Game FPS…** in the menu once, which needs Screen Recording, as it counts the game window's frames; **… is a game** / **… isn't a game** in the menu correct it), AI limits (from `cswap`), batteries (the Mac and Bluetooth devices), Claude Code (sessions open in Warp, else Terminal), GitHub (through `gh`), and Now playing for Spotify, Music and YouTube in Chrome, Safari, Brave, Edge or Arc, with a heart to like or unlike the track. For Spotify likes, use **Connect Spotify for likes…** in the menu once: it needs a free Spotify developer app (its Client ID, with Redirect URI `http://127.0.0.1/callback`) and Spotify Premium, since Spotify only shares Liked Songs that way. For YouTube, turn on the browser's **Allow JavaScript from Apple Events** (Chrome: View → Developer; Safari: Develop menu). The menu bar says which one to turn on if it's off. Not yet: buttons and system controls, To Do, the Wi-Fi switch.
-
-## Full check
-
-Not yet run on the devices. Do it on the phone, then the tablet, and record the results here.
-
-| # | Check | Phone | Tablet |
-|---|---|---|---|
-| 1 | Pair the device with the tray code | | |
-| 2 | Pin and launch 3 apps; Task Manager → Details shows Elevated = No | | |
-| 3 | Switch and minimise windows, including over a full-screen game | | |
-| 4 | A buttons page: play/pause, volume slider, Win+D | | |
-| 5 | Start a game: the deck switches to stats; quit: it returns | | |
-| 6 | Pull the cable: "Reconnecting…", back within 5 s of plugging in | | |
-| 7 | Bluetooth only (cable out) | | |
-| 8 | Phone and tablet connected at the same time | | |
+Copyright (c) 2026 Archit Jain. All rights reserved. No permission to copy, modify, distribute or use this code is granted without the author's written permission: see [LICENSE](LICENSE). To ask, reach the author through their [GitHub profile](https://github.com/Archit-Jain05).
