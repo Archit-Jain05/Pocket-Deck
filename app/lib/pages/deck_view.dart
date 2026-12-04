@@ -101,6 +101,8 @@ class DeckViewState extends State<DeckView> {
 
   Future<void> _onKey(MethodCall call) async {
     if (call.method != 'page' || !mounted || !_controller.hasClients) return;
+    // the page dial, if it is open, takes the keys
+    if (dialKeys.value case final turn?) return turn(call.arguments as int);
     final to = page.value + (call.arguments as int);
     if (to < 0 || to >= _shown.length) return;
     buzz();
@@ -315,11 +317,17 @@ class DeckViewState extends State<DeckView> {
                           onTap: () => _openWheel(shown, at),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
-                              const SizedBox(width: 16), // balances the chevron, so the title stays centred
-                              Flexible(child: Text(current?.title ?? '', style: t.titleLarge, overflow: TextOverflow.ellipsis)),
-                              const Icon(LucideIcons.chevronDown, size: 16, color: C.muted),
-                            ]),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 8,
+                              children: [
+                                const SizedBox(width: 16), // balances the chevron, so the title stays centred
+                                Flexible(
+                                  child: Text(current?.title ?? '', style: t.titleLarge, overflow: TextOverflow.ellipsis),
+                                ),
+                                const Icon(LucideIcons.chevronDown, size: 16, color: C.muted),
+                              ],
+                            ),
                           ),
                         ),
                       ),

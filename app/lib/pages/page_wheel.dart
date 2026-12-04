@@ -27,6 +27,10 @@ Future<int?> pickPage(BuildContext context, List<DeckPage> pages, int current, I
   pageBuilder: (context, _, _) => _Dial(pages: pages, current: current, icon: icon),
 );
 
+/// While the dial is open, the phone's volume keys spin it: a page back (-1) or
+/// on (1). The deck turns its own pages with them otherwise.
+final dialKeys = ValueNotifier<void Function(int)?>(null);
+
 /// The angle between one page and the next along the rim.
 const _step = 0.72;
 
@@ -45,12 +49,14 @@ class _DialState extends State<_Dial> with SingleTickerProviderStateMixin {
   // end: past the last page comes the first again); its spin and settle.
   late final _pos = AnimationController.unbounded(vsync: this, value: widget.current.toDouble());
   late var _round = widget.current; // the name at the bottom, counted without wrapping
+  late var _target = widget.current; // where it is heading, so quick key presses add up
   int get _n => widget.pages.length;
   int _page(int i) => i % _n; // Dart's % is never negative here
 
   @override
   void initState() {
     super.initState();
+    dialKeys.value = (step) => _turnTo(_target + step);
     _pos.addListener(() {
       final at = _pos.value.round();
       if (at != _round) {
@@ -62,11 +68,15 @@ class _DialState extends State<_Dial> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
+    dialKeys.value = null;
     _pos.dispose();
     super.dispose();
   }
 
-  void _turnTo(int i) => _pos.animateTo(i.toDouble(), duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
+  void _turnTo(int i) {
+    _target = i;
+    _pos.animateTo(i.toDouble(), duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
+  }
 
   void _tap(int i) {
     if (i == _round) {
@@ -102,6 +112,21 @@ class _DialState extends State<_Dial> with SingleTickerProviderStateMixin {
             builder: (context, _) => Stack(
               clipBehavior: Clip.none,
               children: [
+                // under everything: the glow behind the chosen name, and the ticks round the rim
+                Positioned.fill(child: CustomPaint(painter: _Rim(_pos.value, ring))),
+                // 3: the chosen page's icon, large and faint, in the empty middle
+                Positioned(
+                  left: radius - 48,
+                  top: radius * 0.5 - 48,
+                  width: 96,
+                  height: 96,
+                  child: IgnorePointer(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 220),
+                      child: Icon(widget.icon(widget.pages[_page(_round)].kind), key: ValueKey(_page(_round)), size: 96, color: C.accent.withValues(alpha: 0.16)),
+                    ),
+                  ),
+                ),
                 Positioned(
                   left: 0,
                   right: 0,
@@ -113,7 +138,7 @@ class _DialState extends State<_Dial> with SingleTickerProviderStateMixin {
                 // the cross, near the middle of the half-disc: leave without choosing
                 Positioned(
                   left: radius - 28,
-                  top: radius * 0.4 - 28,
+                  top: radius * 0.25 - 28,
                   width: 56,
                   height: 56,
                   child: IconButton(
@@ -224,4 +249,48 @@ class _ArcPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ArcPainter old) => true; // cheap, and the dial turns
+}
+
+/// The ticks round the rim, a major one for each page with three small ones
+/// between, turning with the dial (the chosen page's tick longer and blue), and
+/// a soft glow behind the name at the bottom.
+class _Rim extends CustomPainter {
+  const _Rim(this.pos, this.ring);
+  final double pos, ring;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centre = Offset(size.width / 2, 0);
+    final chosen = pos.round();
+    // the glow: where the chosen name is, fading out round it
+    final a = (chosen - pos) * _step;
+    final at = centre + Offset(math.sin(a), math.cos(a)) * ring;
+    canvas.drawCircle(
+      at,
+      ring * 0.55,
+      Paint()..shader = RadialGradient(colors: [C.accent.withValues(alpha: 0.26), C.accent.withValues(alpha: 0)]).createShader(Rect.fromCircle(center: at, radius: ring * 0.55)),
+    );
+    // the ticks, on a circle outside the names
+    final out = ring * 1.2;
+    const sub = 4; // ticks to a page
+    for (var j = (pos * sub).floor() - 14; j <= (pos * sub).ceil() + 14; j++) {
+      final ang = (j / sub - pos) * _step;
+      if (ang.abs() > 1.45) continue;
+      final major = j % sub == 0, picked = major && j ~/ sub == chosen;
+      final len = picked ? 24.0 : (major ? 14.0 : 7.0);
+      final fade = (1 - ang.abs() / 1.6).clamp(0.2, 1.0);
+      final d = Offset(math.sin(ang), math.cos(ang));
+      canvas.drawLine(
+        centre + d * out,
+        centre + d * (out - len),
+        Paint()
+          ..color = (picked ? C.accent : C.muted).withValues(alpha: (picked ? 1.0 : (major ? 0.6 : 0.28)) * fade)
+          ..strokeWidth = picked ? 3 : 2
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Rim old) => old.pos != pos || old.ring != ring;
 }

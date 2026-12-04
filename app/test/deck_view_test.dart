@@ -188,6 +188,30 @@ void main() {
     expect(find.byTooltip('Cancel'), findsNothing); // and it opens that page
   });
 
+  testWidgets('with the dial open the volume keys spin it, and the page behind stays', (tester) async {
+    useLandscapePhone(tester);
+    final session = FakeSession();
+    await tester.pumpWidget(host(DeckView(session: session, layout: Layout.initial()))); // Pinned, Taskbar, Game stats
+    await openWheel(tester);
+    Future<void> key(int step) async {
+      tester.binding.defaultBinaryMessenger.handlePlatformMessage('deck/keys', const StandardMethodCodec().encodeMethodCall(MethodCall('page', step)), (_) {});
+      await tester.pumpAndSettle();
+    }
+
+    await key(1);
+    expect(find.bySemanticsLabel('Open Taskbar'), findsOneWidget);
+    await key(1);
+    await key(1); // round the end to the start
+    expect(find.bySemanticsLabel('Open Pinned'), findsOneWidget);
+    await key(-1); // and back round the other way
+    expect(find.bySemanticsLabel('Open Game stats'), findsOneWidget);
+    await tester.tap(find.byTooltip('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pinned'), findsOneWidget); // the deck itself never moved
+    await key(1); // dial shut: the keys turn the deck's pages again
+    expect(find.text('Taskbar'), findsOneWidget);
+  });
+
   testWidgets('the cross in the middle of the dial cancels: back on the page you were on', (tester) async {
     useLandscapePhone(tester);
     final session = FakeSession();
