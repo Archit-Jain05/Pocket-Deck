@@ -247,7 +247,7 @@ class DeckViewState extends State<DeckView> {
   }
 
   Widget _page(DeckPage p) => switch (p.kind) {
-    PageKind.pinned => PinnedPage(key: ValueKey(p.id), session: widget.session, page: p, onChanged: (_) => _save(), editing: pinnedEditing),
+    PageKind.pinned => PinnedPage(key: ValueKey(p.id), session: widget.session, page: p, onChanged: (_) => _save(), editing: pinnedEditing, deck: _controller),
     PageKind.windows => WindowsPage(key: ValueKey(p.id), session: widget.session),
     PageKind.stats => StatsPage(key: ValueKey(p.id), session: widget.session),
     PageKind.custom => CustomPage(key: ValueKey(p.id), session: widget.session, page: p, onChanged: (_) => _save()),

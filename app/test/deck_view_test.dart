@@ -69,7 +69,7 @@ void main() {
 
     Future<void> swipeTo(WidgetTester tester, int times) async {
       for (var i = 0; i < times; i++) {
-        await tester.fling(find.byType(PageView), const Offset(-600, 0), 2000);
+        await swipeDeck(tester, -600);
         await tester.pumpAndSettle();
       }
     }
@@ -90,7 +90,7 @@ void main() {
       await tester.pumpWidget(host(DeckView(session: session, layout: Layout.initial())));
       session.game.value = const Game(state: 'started', name: 'Doom', pid: 9);
       await tester.pumpAndSettle();
-      await tester.fling(find.byType(PageView), const Offset(600, 0), 2000); // back to Windows
+      await swipeDeck(tester, 600); // back to Windows
       await tester.pumpAndSettle();
       session.game.value = const Game(state: 'ended', name: 'Doom', pid: 9);
       await tester.pumpAndSettle();
@@ -102,7 +102,7 @@ void main() {
       expect(subs(), isEmpty);
       await swipeTo(tester, 2);
       expect(subs(), [true]);
-      await tester.fling(find.byType(PageView), const Offset(600, 0), 2000);
+      await swipeDeck(tester, 600);
       await tester.pumpAndSettle();
       expect(subs(), [true, false]);
     });
@@ -144,7 +144,7 @@ void main() {
     useLandscapePhone(tester);
     final session = FakeSession();
     await tester.pumpWidget(host(DeckView(session: session, layout: Layout.initial())));
-    expect(find.byType(PageView), findsOneWidget);
+    expect(deckPager, findsOneWidget);
     await openWheel(tester);
     expect(find.bySemanticsLabel('Open Pinned'), findsOneWidget); // the page you're on, in the middle
     expect(find.bySemanticsLabel('Now playing'), findsNothing); // no player open
@@ -302,11 +302,52 @@ void main() {
     expect(find.text('Taskbar'), findsOneWidget);
   });
 
+  testWidgets('the pinned page has a second page of shortcuts, reached by swiping sideways; past either end the deck carries on', (tester) async {
+    useLandscapePhone(tester);
+    await tester.pumpWidget(host(DeckView(session: FakeSession(), layout: Layout.initial()))); // Pinned, Taskbar, Game stats
+    Future<void> fling(double dx) async {
+      await tester.fling(deckPager, Offset(dx, 0), 2000);
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.byKey(const ValueKey('shortcuts-0')), findsOneWidget);
+    await fling(-600); // the second page of shortcuts, still on Pinned
+    expect(find.byKey(const ValueKey('shortcuts-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('shortcuts-0')), findsNothing);
+    expect(find.text('Pinned'), findsOneWidget);
+    await fling(600); // and back to the first
+    expect(find.byKey(const ValueKey('shortcuts-0')), findsOneWidget);
+    await fling(-600);
+    await fling(-600); // on past the last shortcut page: the deck's next page
+    expect(find.text('Taskbar'), findsOneWidget);
+    await fling(600); // back to Pinned: it opens on its first shortcut page
+    expect(find.text('Pinned'), findsOneWidget);
+    await fling(600); // back from the first shortcut page: the deck's page before, round to the last
+    expect(find.text('Game stats'), findsOneWidget);
+  });
+
+  testWidgets('an app pinned on the second page of shortcuts is kept in its place', (tester) async {
+    useLandscapePhone(tester);
+    final session = FakeSession()..apps.value = const [AppItem(id: 'a1', name: 'Steam', icon: 'i')];
+    final layout = Layout.initial();
+    await tester.pumpWidget(host(DeckView(session: session, layout: layout)));
+    await tester.fling(deckPager, const Offset(-600, 0), 2000);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Pin an app here').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Steam'));
+    await tester.pumpAndSettle();
+    final tiles = layout.pages.first.tiles;
+    expect(tiles, hasLength(11)); // the first shortcut page's ten empty spots hold their places
+    expect(tiles.last, isA<AppTile>());
+    expect((tiles.last as AppTile).appId, 'a1');
+  });
+
   testWidgets('swiping the pages goes round without end', (tester) async {
     useLandscapePhone(tester);
     await tester.pumpWidget(host(DeckView(session: FakeSession(), layout: Layout.initial()))); // Pinned, Taskbar, Game stats
     Future<void> swipe(double dx) async {
-      await tester.fling(find.byType(PageView), Offset(dx, 0), 2000);
+      await swipeDeck(tester, dx);
       await tester.pumpAndSettle();
     }
 

@@ -77,17 +77,17 @@ void main() {
     testWidgets('only while the page is showing', (tester) async {
       await tester.pumpWidget(host(DeckView(session: session, layout: deck([PageKind.windows, PageKind.batteries, PageKind.windows]))));
       expect(subs(), isEmpty);
-      await tester.fling(find.byType(PageView), const Offset(-600, 0), 2000);
+      await swipeDeck(tester, -600);
       await tester.pumpAndSettle();
       expect(subs(), [('batteries', true)]);
-      await tester.fling(find.byType(PageView), const Offset(-600, 0), 2000);
+      await swipeDeck(tester, -600);
       await tester.pumpAndSettle();
       expect(subs(), [('batteries', true), ('batteries', false)]);
     });
 
     testWidgets('two pages of a kind side by side stay subscribed', (tester) async {
       await tester.pumpWidget(host(DeckView(session: session, layout: deck([PageKind.todo, PageKind.todo]))));
-      await tester.fling(find.byType(PageView), const Offset(-600, 0), 2000);
+      await swipeDeck(tester, -600);
       await tester.pumpAndSettle();
       expect(subs(), [('todo', true)]);
     });

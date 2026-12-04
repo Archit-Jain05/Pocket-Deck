@@ -39,3 +39,20 @@ void useLandscapePhone(WidgetTester tester) {
 
 WinItem win(int hwnd, String title, {bool active = false, bool minimised = false, int? tab}) =>
     WinItem(hwnd: hwnd, title: title, exe: 'x.exe', icon: 'k$hwnd', active: active, minimised: minimised, tab: tab);
+
+/// The deck's own pager (the pinned page has a second one inside it, for its second shortcut page).
+Finder get deckPager => find.byType(PageView).first;
+
+/// Swipes the deck sideways by [dx]. On the pinned page the first swipe may only
+/// move between its two shortcut pages; the next one then carries on to the deck's
+/// next page, so this swipes again if the pinned page is still showing.
+Future<void> swipeDeck(WidgetTester tester, double dx) async {
+  bool pinned() => find.byKey(const ValueKey('shortcuts-0')).evaluate().isNotEmpty || find.byKey(const ValueKey('shortcuts-1')).evaluate().isNotEmpty;
+  final onPinned = pinned();
+  await tester.fling(deckPager, Offset(dx, 0), 2000);
+  await tester.pumpAndSettle();
+  if (onPinned && pinned()) {
+    await tester.fling(deckPager, Offset(dx, 0), 2000);
+    await tester.pumpAndSettle();
+  }
+}

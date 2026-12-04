@@ -8,18 +8,23 @@ import '../protocol/msg.dart';
 import '../session.dart';
 import 'tile.dart';
 
-/// Ten spots for apps picked from the laptop's list. A tap opens an app; an
+/// Two pages of ten spots each (swipe sideways inside it to reach the second;
+/// swiping on past either end carries on to the deck's next page) for apps
+/// picked from the laptop's list. A tap opens an app; an
 /// empty spot is a dotted placeholder that pins an app right there. A long
 /// press on an app opens the edit mode. While
 /// [editing] (the title bar's pencil): × removes an app (its spot stays
 /// empty), a tap changes it, and long-press + drag moves it (onto another
 /// app: they swap).
 class PinnedPage extends StatefulWidget {
-  const PinnedPage({super.key, required this.session, required this.page, required this.onChanged, this.editing});
+  const PinnedPage({super.key, required this.session, required this.page, required this.onChanged, this.editing, this.deck});
   final Session session;
   final DeckPage page;
   final ValueChanged<DeckPage> onChanged;
   final ValueNotifier<bool>? editing;
+
+  /// The deck's pager, so a swipe past the last shortcut page carries on to its next page.
+  final PageController? deck;
 
   @override
   State<PinnedPage> createState() => _PinnedPageState();
@@ -27,6 +32,10 @@ class PinnedPage extends StatefulWidget {
 
 class _PinnedPageState extends State<PinnedPage> {
   static final _notEditing = ValueNotifier(false);
+  static const _subs = 2; // pages of shortcuts
+  static int get _total => DeckGrid.slots * _subs;
+  final _sub = PageController();
+  var _handOff = false; // a swipe is being passed on to the deck
 
   @override
   void initState() {
@@ -34,8 +43,31 @@ class _PinnedPageState extends State<PinnedPage> {
     if (widget.session.apps.value.isEmpty) widget.session.send(const AppsGet());
   }
 
-  /// The page's ten spots: its tiles, then empties.
-  List<Tile> get _spots => [...widget.page.tiles.take(DeckGrid.slots), for (var i = widget.page.tiles.length; i < DeckGrid.slots; i++) const EmptyTile()];
+  @override
+  void dispose() {
+    _sub.dispose();
+    super.dispose();
+  }
+
+  /// The page's twenty spots: its tiles, then empties.
+  List<Tile> get _spots => [...widget.page.tiles.take(_total), for (var i = widget.page.tiles.length; i < _total; i++) const EmptyTile()];
+
+  /// A swipe on the first shortcut page's left edge or the last one's right edge
+  /// moves the deck's own pager, then settles it on a page when the finger lifts.
+  bool _onScroll(ScrollNotification n) {
+    final deck = widget.deck;
+    if (n.depth != 0 || deck == null || !deck.hasClients || !deck.position.hasPixels) return false;
+    if (n is OverscrollNotification && n.dragDetails != null) {
+      deck.position.jumpTo(deck.offset + n.overscroll);
+      _handOff = true;
+    } else if (n is ScrollEndNotification && _handOff) {
+      _handOff = false;
+      final v = n.dragDetails?.primaryVelocity ?? 0, page = deck.page ?? 0;
+      final to = v < -300 ? page.ceil() : (v > 300 ? page.floor() : page.round());
+      deck.animateToPage(to, duration: const Duration(milliseconds: 240), curve: Curves.easeOutCubic);
+    }
+    return false;
+  }
 
   void _set(int spot, Tile tile) => _save(_spots..[spot] = tile);
 
@@ -123,31 +155,66 @@ class _PinnedPageState extends State<PinnedPage> {
                       ),
               ),
             );
-      return DeckGrid(
-        children: [
-          for (final (spot, t) in _spots.indexed)
-            switch (t) {
-              AppTile(:final appId, :final name) => switch (byId[appId]) {
-                final a? => spotFor(
-                  spot,
-                  app(spot, appId, a.name, LaptopIcon(session: widget.session, iconKey: a.icon)),
-                  dragIcon: LaptopIcon(session: widget.session, iconKey: a.icon),
-                ),
-                // Not listed yet: show it as pinned; the laptop checks the id.
-                null when apps.isEmpty => spotFor(
-                  spot,
-                  app(spot, appId, name, const Icon(LucideIcons.appWindow, size: 32, color: C.muted)),
-                  dragIcon: const Icon(LucideIcons.appWindow, size: 32, color: C.muted),
-                ),
-                null => spotFor(
-                  spot,
-                  app(spot, appId, '$name · not on the laptop', const Icon(LucideIcons.circleSlash, size: 32, color: C.muted), known: false, dim: true),
-                  dragIcon: const Icon(LucideIcons.circleSlash, size: 32, color: C.muted),
-                ),
-              },
-              _ => spotFor(spot, EmptyCell(key: ValueKey('$spot:empty'), tooltip: 'Pin an app here', onTap: () => _pin(spot))),
+      final cells = [
+        for (final (spot, t) in _spots.indexed)
+          switch (t) {
+            AppTile(:final appId, :final name) => switch (byId[appId]) {
+              final a? => spotFor(
+                spot,
+                app(spot, appId, a.name, LaptopIcon(session: widget.session, iconKey: a.icon)),
+                dragIcon: LaptopIcon(session: widget.session, iconKey: a.icon),
+              ),
+              // Not listed yet: show it as pinned; the laptop checks the id.
+              null when apps.isEmpty => spotFor(
+                spot,
+                app(spot, appId, name, const Icon(LucideIcons.appWindow, size: 32, color: C.muted)),
+                dragIcon: const Icon(LucideIcons.appWindow, size: 32, color: C.muted),
+              ),
+              null => spotFor(
+                spot,
+                app(spot, appId, '$name · not on the laptop', const Icon(LucideIcons.circleSlash, size: 32, color: C.muted), known: false, dim: true),
+                dragIcon: const Icon(LucideIcons.circleSlash, size: 32, color: C.muted),
+              ),
             },
-        ],
+            _ => spotFor(spot, EmptyCell(key: ValueKey('$spot:empty'), tooltip: 'Pin an app here', onTap: () => _pin(spot))),
+          },
+      ];
+      // Two grids side by side, with two dots under them for which one you're on.
+      return NotificationListener<ScrollNotification>(
+        onNotification: _onScroll,
+        child: Stack(
+          children: [
+            PageView(
+              controller: _sub,
+              children: [for (var p = 0; p < _subs; p++) DeckGrid(key: ValueKey('shortcuts-$p'), children: cells.sublist(p * DeckGrid.slots, (p + 1) * DeckGrid.slots))],
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 4,
+              child: IgnorePointer(
+                child: AnimatedBuilder(
+                  animation: _sub,
+                  builder: (context, _) {
+                    final at = _sub.hasClients && _sub.position.hasContentDimensions ? (_sub.page ?? 0).round() : 0;
+                    return Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      spacing: 8,
+                      children: [
+                        for (var p = 0; p < _subs; p++)
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(shape: BoxShape.circle, color: p == at ? C.text : C.line),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
       );
     },
   );

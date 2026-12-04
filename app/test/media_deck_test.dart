@@ -33,7 +33,7 @@ void main() {
   }
 
   Future<void> swipeBack(WidgetTester tester) async {
-    await tester.fling(find.byType(PageView), const Offset(600, 0), 2000);
+    await swipeDeck(tester, 600);
     await tester.pumpAndSettle();
   }
 
@@ -167,9 +167,9 @@ void main() {
 
   testWidgets('media starting while on the stats page, then a game: back to media, then to stats', (tester) async {
     await open(tester);
-    await tester.fling(find.byType(PageView), const Offset(-600, 0), 2000);
+    await swipeDeck(tester, -600);
     await tester.pumpAndSettle();
-    await tester.fling(find.byType(PageView), const Offset(-600, 0), 2000);
+    await swipeDeck(tester, -600);
     await tester.pumpAndSettle();
     await play(tester);
     await game(tester, 'started');
@@ -182,7 +182,7 @@ void main() {
   });
 
   Future<void> swipeOn(WidgetTester tester) async {
-    await tester.fling(find.byType(PageView), const Offset(-600, 0), 2000);
+    await swipeDeck(tester, -600);
     await tester.pumpAndSettle();
   }
 

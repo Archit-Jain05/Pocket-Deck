@@ -63,10 +63,10 @@ void main() {
       DeckPage(id: 'w', kind: PageKind.windows, title: 'Taskbar'),
     ]);
     await tester.pumpWidget(host(DeckView(session: session, layout: layout)));
-    await tester.fling(find.byType(PageView), const Offset(-600, 0), 2000);
+    await swipeDeck(tester, -600);
     await tester.pumpAndSettle();
     expect(subs().last, isTrue);
-    await tester.fling(find.byType(PageView), const Offset(-600, 0), 2000);
+    await swipeDeck(tester, -600);
     await tester.pumpAndSettle();
     expect(subs().last, isFalse);
   });
