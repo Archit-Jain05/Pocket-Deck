@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -21,30 +22,25 @@ class DeckGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-        child: LayoutBuilder(builder: (context, box) {
-          final cellW = (box.maxWidth - gap * (columns - 1)) / columns;
-          final cellH = (box.maxHeight - gap * (rows - 1)) / rows;
-          // Place each child in reading order; a Wide child that won't fit at a row's end starts the next row.
-          final placed = <Widget>[];
-          var col = 0, row = 0;
-          for (final (i, child) in children.indexed) {
-            final span = child is Wide ? 2 : 1;
-            if (col + span > columns) (col, row) = (0, row + 1);
-            if (row >= rows) break;
-            placed.add(Positioned(
-              key: ValueKey('tile-$i'),
-              left: col * (cellW + gap),
-              top: row * (cellH + gap),
-              width: span * cellW + (span - 1) * gap,
-              height: cellH,
-              child: child,
-            ));
-            col += span;
-          }
-          return Stack(children: placed);
-        }),
-      );
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+    child: LayoutBuilder(
+      builder: (context, box) {
+        final cellW = (box.maxWidth - gap * (columns - 1)) / columns;
+        final cellH = (box.maxHeight - gap * (rows - 1)) / rows;
+        // Place each child in reading order; a Wide child that won't fit at a row's end starts the next row.
+        final placed = <Widget>[];
+        var col = 0, row = 0;
+        for (final (i, child) in children.indexed) {
+          final span = child is Wide ? 2 : 1;
+          if (col + span > columns) (col, row) = (0, row + 1);
+          if (row >= rows) break;
+          placed.add(Positioned(key: ValueKey('tile-$i'), left: col * (cellW + gap), top: row * (cellH + gap), width: span * cellW + (span - 1) * gap, height: cellH, child: child));
+          col += span;
+        }
+        return Stack(children: placed);
+      },
+    ),
+  );
 }
 
 /// A grid child two cells wide.
@@ -58,11 +54,26 @@ class Wide extends StatelessWidget {
 
 /// One glass tile: an icon over up to two lines of label.
 class DeckTile extends StatelessWidget {
-  const DeckTile({super.key, required this.icon, required this.label, this.active = false, this.dim = false, this.onTap, this.onLongPress, this.onClose, this.closeTooltip, this.showLabel = true});
+  const DeckTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.active = false,
+    this.dim = false,
+    this.onTap,
+    this.onLongPress,
+    this.longPressDuration,
+    this.onClose,
+    this.closeTooltip,
+    this.showLabel = true,
+  });
   final Widget icon;
   final String label;
   final bool active, dim;
   final VoidCallback? onTap, onLongPress;
+
+  /// How long a press must last to count as a long one; null: the usual half second.
+  final Duration? longPressDuration;
 
   /// Shows a small × in the corner (closing a window, removing a pinned app).
   final VoidCallback? onClose;
@@ -73,39 +84,49 @@ class DeckTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MergeSemantics(
-        child: Semantics(
-          button: true,
-          selected: active,
-          child: Opacity(
-            opacity: dim ? 0.48 : 1,
-            child: Glass(
-              child: DecoratedBox(
-                position: DecorationPosition.foreground,
-                decoration: BoxDecoration(
+    child: Semantics(
+      button: true,
+      selected: active,
+      child: Opacity(
+        opacity: dim ? 0.48 : 1,
+        child: Glass(
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: active ? Border.all(color: C.accent, width: 2) : null,
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: _Pressable(
+                duration: onLongPress == null ? null : longPressDuration,
+                onLongPress: onLongPress,
+                child: InkWell(
                   borderRadius: BorderRadius.circular(16),
-                  border: active ? Border.all(color: C.accent, width: 2) : null,
-                ),
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: onTap == null
-                        ? null
-                        : () {
-                            onTap!();
-                          },
-                    onLongPress: onLongPress,
-                    child: Stack(children: [
+                  onTap: onTap == null
+                      ? null
+                      : () {
+                          onTap!();
+                        },
+                  // with its own duration the press is caught by [_Pressable] instead
+                  onLongPress: longPressDuration == null ? onLongPress : null,
+                  child: Stack(
+                    children: [
                       Padding(
                         padding: const EdgeInsets.all(8),
                         child: showLabel
                             ? Center(
-                                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                                  SizedBox.square(dimension: 48, child: Center(child: icon)),
-                                  const SizedBox(height: 8),
-                                  // A short tile, or large system text, cuts the name rather than overflowing.
-                                  Flexible(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium)),
-                                ]),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    SizedBox.square(dimension: 48, child: Center(child: icon)),
+                                    const SizedBox(height: 8),
+                                    // A short tile, or large system text, cuts the name rather than overflowing.
+                                    Flexible(
+                                      child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium),
+                                    ),
+                                  ],
+                                ),
                               )
                             : Semantics(
                                 label: label,
@@ -113,7 +134,9 @@ class DeckTile extends StatelessWidget {
                                   builder: (context, box) => Center(
                                     child: SizedBox.square(
                                       dimension: box.biggest.shortestSide * 0.62,
-                                      child: FittedBox(child: SizedBox.square(dimension: 48, child: Center(child: icon))),
+                                      child: FittedBox(
+                                        child: SizedBox.square(dimension: 48, child: Center(child: icon)),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -131,14 +154,35 @@ class DeckTile extends StatelessWidget {
                             },
                           ),
                         ),
-                    ]),
+                    ],
                   ),
                 ),
               ),
             ),
           ),
         ),
-      );
+      ),
+    ),
+  );
+}
+
+/// A press that counts as long after [duration] (null: no change, the child alone).
+class _Pressable extends StatelessWidget {
+  const _Pressable({required this.duration, required this.onLongPress, required this.child});
+  final Duration? duration;
+  final VoidCallback? onLongPress;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => duration == null
+      ? child
+      : RawGestureDetector(
+          behavior: HitTestBehavior.translucent,
+          gestures: {
+            LongPressGestureRecognizer: GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(() => LongPressGestureRecognizer(duration: duration), (r) => r.onLongPress = onLongPress),
+          },
+          child: child,
+        );
 }
 
 /// A laptop icon by key, with a plain glyph until (or unless) it arrives.
@@ -150,11 +194,10 @@ class LaptopIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => FutureBuilder(
-        future: session.icon(iconKey),
-        builder: (context, snap) => snap.data == null
-            ? Icon(fallback, size: 32, color: C.muted)
-            : Image.memory(snap.data!, width: 48, height: 48, filterQuality: FilterQuality.medium, gaplessPlayback: true),
-      );
+    future: session.icon(iconKey),
+    builder: (context, snap) =>
+        snap.data == null ? Icon(fallback, size: 32, color: C.muted) : Image.memory(snap.data!, width: 48, height: 48, filterQuality: FilterQuality.medium, gaplessPlayback: true),
+  );
 }
 
 /// A short centred note for an empty page.
@@ -164,8 +207,8 @@ class EmptyNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Text(text, style: Theme.of(context).textTheme.bodyLarge!.copyWith(color: C.muted)),
-      );
+    child: Text(text, style: Theme.of(context).textTheme.bodyLarge!.copyWith(color: C.muted)),
+  );
 }
 
 /// An empty spot: a dotted outline with a plus. Tap to fill it.
@@ -176,21 +219,21 @@ class EmptyCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tooltip(
-        message: tooltip,
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: () {
-              onTap();
-            },
-            child: CustomPaint(
-              painter: const _DottedOutline(),
-              child: const Center(child: Icon(LucideIcons.plus, size: 32, color: C.muted)),
-            ),
-          ),
+    message: tooltip,
+    child: Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () {
+          onTap();
+        },
+        child: CustomPaint(
+          painter: const _DottedOutline(),
+          child: const Center(child: Icon(LucideIcons.plus, size: 32, color: C.muted)),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _DottedOutline extends CustomPainter {

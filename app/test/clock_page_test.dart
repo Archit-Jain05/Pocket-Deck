@@ -184,6 +184,8 @@ void main() {
   testWidgets('a clock page can be added, and is saved and loaded', (tester) async {
     final session = FakeSession()..state.value = LinkState.connected;
     await tester.pumpWidget(PocketDeck(session: session));
+    await tester.tap(find.byKey(const ValueKey('page-title'))); // the page settings are in the page dial
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Edit pages'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add page'));

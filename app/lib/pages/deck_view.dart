@@ -265,7 +265,9 @@ class DeckViewState extends State<DeckView> {
   /// The page wheel, from the title: the chosen page, as yours (the switches leave you there).
   Future<void> _openWheel(List<DeckPage> shown, int at) async {
     final to = await pickPage(context, shown, at, kindIcon);
-    if (to != null && mounted && _controller.hasClients) _controller.jumpToPage(_rawNow - _rawNow % _n + to);
+    if (!mounted) return;
+    if (to == editPagesChoice) return _editPages(); // the small icon in the dial's corner
+    if (to != null && _controller.hasClients) _controller.jumpToPage(_rawNow - _rawNow % _n + to);
   }
 
   @override
@@ -349,15 +351,19 @@ class DeckViewState extends State<DeckView> {
                                 if (current?.kind == PageKind.pinned)
                                   ValueListenableBuilder(
                                     valueListenable: pinnedEditing,
-                                    builder: (context, editing, _) => IconButton(
-                                      tooltip: editing ? 'Done editing' : 'Edit pinned apps',
-                                      style: roundButton().copyWith(fixedSize: const WidgetStatePropertyAll(Size.square(32)), minimumSize: const WidgetStatePropertyAll(Size.square(32))),
-                                      padding: EdgeInsets.zero,
-                                      icon: Icon(editing ? LucideIcons.check : LucideIcons.pencil, size: 16, color: editing ? C.accent : C.text),
-                                      onPressed: () {
-                                        pinnedEditing.value = !editing;
-                                      },
-                                    ),
+                                    // no pencil: a long press on an app starts editing, and this tick
+                                    // is only there while editing, to finish
+                                    builder: (context, editing, _) => !editing
+                                        ? const SizedBox.shrink()
+                                        : IconButton(
+                                            tooltip: 'Done editing',
+                                            style: roundButton().copyWith(fixedSize: const WidgetStatePropertyAll(Size.square(32)), minimumSize: const WidgetStatePropertyAll(Size.square(32))),
+                                            padding: EdgeInsets.zero,
+                                            icon: const Icon(LucideIcons.check, size: 16, color: C.accent),
+                                            onPressed: () {
+                                              pinnedEditing.value = false;
+                                            },
+                                          ),
                                   ),
                                 IconButton(
                                   tooltip: 'Trackpad',
@@ -365,14 +371,6 @@ class DeckViewState extends State<DeckView> {
                                   icon: const Icon(LucideIcons.mouse, size: 20),
                                   onPressed: () {
                                     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TrackpadScreen(session: session)));
-                                  },
-                                ),
-                                IconButton(
-                                  tooltip: 'Edit pages',
-                                  style: roundButton(),
-                                  icon: const Icon(LucideIcons.layoutGrid, size: 20),
-                                  onPressed: () {
-                                    _editPages();
                                   },
                                 ),
                                 ValueListenableBuilder(

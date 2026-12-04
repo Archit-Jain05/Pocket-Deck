@@ -230,6 +230,8 @@ void main() {
 
   testWidgets('the media page cannot be removed or added again', (tester) async {
     await open(tester);
+    await tester.tap(find.byKey(const ValueKey('page-title'))); // the page settings are in the page dial
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Edit pages'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Rename Now playing'), findsOneWidget);

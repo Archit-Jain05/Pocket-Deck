@@ -106,7 +106,9 @@ void main() {
     final editing = ValueNotifier(false);
     await tester.pumpWidget(host(PinnedPage(session: session, page: page, onChanged: changed.add, editing: editing)));
     expect(editing.value, isFalse);
-    await tester.longPress(find.text('Google Chrome'));
+    final g = await tester.startGesture(tester.getCenter(find.text('Google Chrome')));
+    await tester.pump(const Duration(milliseconds: 900)); // a little longer than the usual half second
+    await g.up();
     await tester.pumpAndSettle();
     expect(editing.value, isTrue);
     expect(find.byTooltip('Remove Google Chrome'), findsOneWidget); // the x's are showing

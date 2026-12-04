@@ -77,7 +77,8 @@ class _PinnedPageState extends State<PinnedPage> {
         dim: dim,
         // Editing: a tap swaps the app. Otherwise it opens (if the laptop has it).
         onTap: editing ? () => _pin(spot) : (known ? () => widget.session.send(Launch(appId)) : null),
-        // A long press on an app opens the edit mode (the title bar's pencil does too).
+        // A long press on an app opens the edit mode, a little longer than the usual half second.
+        longPressDuration: const Duration(milliseconds: 800),
         onLongPress: editing || widget.editing == null
             ? null
             : () {

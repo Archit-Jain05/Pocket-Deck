@@ -27,6 +27,9 @@ Future<int?> pickPage(BuildContext context, List<DeckPage> pages, int current, I
   pageBuilder: (context, _, _) => _Dial(pages: pages, current: current, icon: icon),
 );
 
+/// What [pickPage] gives when the page settings icon is tapped instead of a page.
+const editPagesChoice = -1;
+
 /// While the dial is open, the phone's volume keys spin it: a page back (-1) or
 /// on (1). The deck turns its own pages with them otherwise.
 final dialKeys = ValueNotifier<void Function(int)?>(null);
@@ -94,74 +97,92 @@ class _DialState extends State<_Dial> with SingleTickerProviderStateMixin {
     final radius = math.min(size.width / 2, size.height * 0.98);
     final ring = radius * 0.7; // the names' circle
     final perPage = ring * _step; // how far a finger goes to turn one page
-    return Align(
-      alignment: Alignment.topCenter,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onHorizontalDragUpdate: (d) => _pos.value -= d.delta.dx / perPage,
-        // let go: it carries on a little with the flick, and settles on a name
-        onHorizontalDragEnd: (d) => _turnTo((_pos.value - (d.primaryVelocity ?? 0) / perPage * 0.18).round()),
-        onVerticalDragEnd: (d) {
-          if ((d.primaryVelocity ?? 0) < -300) Navigator.pop(context); // up, as it came
-        },
-        child: SizedBox(
-          width: radius * 2,
-          height: radius,
-          child: AnimatedBuilder(
-            animation: _pos,
-            builder: (context, _) => Stack(
-              clipBehavior: Clip.none,
-              children: [
-                // under everything: the glow behind the chosen name, and the ticks round the rim
-                Positioned.fill(child: CustomPaint(painter: _Rim(_pos.value, ring))),
-                // 3: the chosen page's icon, large and faint, in the empty middle
-                Positioned(
-                  left: radius - 48,
-                  top: radius * 0.5 - 48,
-                  width: 96,
-                  height: 96,
-                  child: IgnorePointer(
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 220),
-                      child: Icon(widget.icon(widget.pages[_page(_round)].kind), key: ValueKey(_page(_round)), size: 96, color: C.accent.withValues(alpha: 0.16)),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 16,
-                  child: Center(
-                    child: Text('Go to a page', style: t.bodyLarge!.copyWith(color: C.muted)),
-                  ),
-                ),
-                // the cross, near the middle of the half-disc: leave without choosing
-                Positioned(
-                  left: radius - 28,
-                  top: radius * 0.25 - 28,
-                  width: 56,
-                  height: 56,
-                  child: IconButton(
-                    tooltip: 'Cancel',
-                    style: IconButton.styleFrom(
-                      backgroundColor: const Color(0xFF1A1B1E),
-                      foregroundColor: C.text,
-                      side: const BorderSide(color: C.line),
-                      fixedSize: const Size.square(56),
-                    ),
-                    icon: const Icon(LucideIcons.x, size: 24),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ),
-                // the names within sight, counted from where the dial is: the same page
-                // can come round on both sides when there are only a few
-                for (var i = _pos.value.floor() - 3; i <= _pos.value.ceil() + 3; i++)
-                  if (((i - _pos.value) * _step).abs() < 1.5) _name(context, i, radius, ring),
-              ],
+    // The dial hangs from the top; the page settings are a small icon in the bottom right corner.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned(
+          right: 16,
+          bottom: 16,
+          child: SafeArea(
+            child: IconButton(
+              tooltip: 'Edit pages',
+              style: IconButton.styleFrom(foregroundColor: C.muted, fixedSize: const Size.square(40), minimumSize: const Size.square(40)),
+              icon: const Icon(LucideIcons.layoutGrid, size: 20),
+              onPressed: () => Navigator.pop(context, editPagesChoice),
             ),
           ),
         ),
-      ),
+        Align(
+          alignment: Alignment.topCenter,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragUpdate: (d) => _pos.value -= d.delta.dx / perPage,
+            // let go: it carries on a little with the flick, and settles on a name
+            onHorizontalDragEnd: (d) => _turnTo((_pos.value - (d.primaryVelocity ?? 0) / perPage * 0.18).round()),
+            onVerticalDragEnd: (d) {
+              if ((d.primaryVelocity ?? 0) < -300) Navigator.pop(context); // up, as it came
+            },
+            child: SizedBox(
+              width: radius * 2,
+              height: radius,
+              child: AnimatedBuilder(
+                animation: _pos,
+                builder: (context, _) => Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    // under everything: the glow behind the chosen name, and the ticks round the rim
+                    Positioned.fill(child: CustomPaint(painter: _Rim(_pos.value, ring))),
+                    // 3: the chosen page's icon, large and faint, in the empty middle
+                    Positioned(
+                      left: radius - 48,
+                      top: radius * 0.5 - 48,
+                      width: 96,
+                      height: 96,
+                      child: IgnorePointer(
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 220),
+                          child: Icon(widget.icon(widget.pages[_page(_round)].kind), key: ValueKey(_page(_round)), size: 96, color: C.accent.withValues(alpha: 0.16)),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: 16,
+                      child: Center(
+                        child: Text('Go to a page', style: t.bodyLarge!.copyWith(color: C.muted)),
+                      ),
+                    ),
+                    // the cross, near the middle of the half-disc: leave without choosing
+                    Positioned(
+                      left: radius - 28,
+                      top: radius * 0.25 - 28,
+                      width: 56,
+                      height: 56,
+                      child: IconButton(
+                        tooltip: 'Cancel',
+                        style: IconButton.styleFrom(
+                          backgroundColor: const Color(0xFF1A1B1E),
+                          foregroundColor: C.text,
+                          side: const BorderSide(color: C.line),
+                          fixedSize: const Size.square(56),
+                        ),
+                        icon: const Icon(LucideIcons.x, size: 24),
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                    ),
+                    // the names within sight, counted from where the dial is: the same page
+                    // can come round on both sides when there are only a few
+                    for (var i = _pos.value.floor() - 3; i <= _pos.value.ceil() + 3; i++)
+                      if (((i - _pos.value) * _step).abs() < 1.5) _name(context, i, radius, ring),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 

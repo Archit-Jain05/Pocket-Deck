@@ -176,6 +176,8 @@ void main() {
     useLandscapePhone(tester);
     final layout = Layout([DeckPage(id: 'p', kind: PageKind.pinned, title: 'Pinned')]);
     await tester.pumpWidget(host(DeckView(session: session, layout: layout)));
+    await tester.tap(find.byKey(const ValueKey('page-title'))); // the page settings are in the page dial
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Edit pages'));
     await tester.pumpAndSettle();
     await tapAndSettle(tester, find.text('Add page'));

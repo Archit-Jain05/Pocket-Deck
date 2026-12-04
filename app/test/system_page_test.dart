@@ -156,6 +156,8 @@ void main() {
 
   testWidgets('the page can be added from Edit pages and is kept', (tester) async {
     await tester.pumpWidget(host(DeckView(session: session, layout: Layout.initial())));
+    await tester.tap(find.byKey(const ValueKey('page-title'))); // the page settings are in the page dial
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Edit pages'));
     await tester.pumpAndSettle();
     await tap(tester, 'Add page');

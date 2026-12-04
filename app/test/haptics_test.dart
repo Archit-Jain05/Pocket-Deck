@@ -34,7 +34,7 @@ void main() {
 
   testWidgets('the click comes while the finger is still down, and only once', (tester) async {
     await open(tester);
-    final g = await tester.startGesture(tester.getCenter(find.byTooltip('Edit pages')));
+    final g = await tester.startGesture(tester.getCenter(find.byTooltip('Trackpad')));
     await tester.pump(const Duration(milliseconds: 50));
     expect(clicks, 1);
     await g.up();
@@ -47,7 +47,11 @@ void main() {
     expect(await tap(tester, find.byTooltip('Pin an app here').first), 1); // an empty tile
     tester.state<NavigatorState>(find.byType(Navigator)).pop();
     await tester.pumpAndSettle();
-    expect(await tap(tester, find.byTooltip('Edit pages')), 1); // a title bar button
+    expect(await tap(tester, find.byTooltip('Trackpad')), 1); // a title bar button
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+    expect(await tap(tester, find.byKey(const ValueKey('page-title'))), 1); // the title opens the page dial
+    expect(await tap(tester, find.byTooltip('Edit pages')), 1); // the icon in its corner
     await tester.scrollUntilVisible(find.text('Add page'), 100, scrollable: find.byType(Scrollable).last);
     await tester.pumpAndSettle();
     expect(await tap(tester, find.text('Add page')), 1); // a text button

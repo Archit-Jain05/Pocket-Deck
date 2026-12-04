@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketdeck/layout.dart';
 import 'package:pocketdeck/pages/deck_view.dart';
+import 'package:pocketdeck/pages/tile.dart';
 import 'package:pocketdeck/protocol/msg.dart';
 import 'package:pocketdeck/session.dart';
 
@@ -16,20 +17,28 @@ void main() {
     expect(find.byTooltip('Pin an app here'), findsNWidgets(10));
   });
 
-  testWidgets('a small pencil on pinned pages only turns on editing', (tester) async {
+  testWidgets('on a pinned page, a long press starts editing, a tick finishes it, and there is no pencil', (tester) async {
     final session = FakeSession()..apps.value = const [AppItem(id: 'a1', name: 'Steam', icon: 'i')];
     final layout = Layout.initial()..pages.first.tiles = [const AppTile('a1', 'Steam')];
     await tester.pumpWidget(host(DeckView(session: session, layout: layout)));
+    expect(find.byTooltip('Edit pinned apps'), findsNothing); // no pencil
+    expect(find.byTooltip('Done editing'), findsNothing);
     expect(find.byTooltip('Remove Steam'), findsNothing);
-    await tester.tap(find.byTooltip('Edit pinned apps'));
-    await tester.pump();
+    // a half second is no longer enough
+    var g = await tester.startGesture(tester.getCenter(find.byType(DeckTile).first));
+    await tester.pump(const Duration(milliseconds: 600));
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Remove Steam'), findsNothing);
+    g = await tester.startGesture(tester.getCenter(find.byType(DeckTile).first));
+    await tester.pump(const Duration(milliseconds: 900));
+    await g.up();
+    await tester.pumpAndSettle();
     expect(find.byTooltip('Remove Steam'), findsOneWidget);
     await tester.tap(find.byTooltip('Done editing'));
     await tester.pump();
     expect(find.byTooltip('Remove Steam'), findsNothing);
-    await tester.fling(find.byType(PageView), const Offset(-600, 0), 2000);
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Edit pinned apps'), findsNothing); // the Taskbar page
+    expect(find.byTooltip('Done editing'), findsNothing);
   });
 
   testWidgets('the page title is centred', (tester) async {
@@ -41,6 +50,8 @@ void main() {
   testWidgets('editing pages changes the deck and saves the layout', (tester) async {
     final session = FakeSession();
     await tester.pumpWidget(host(DeckView(session: session, layout: Layout.initial())));
+    await tester.tap(find.byKey(const ValueKey('page-title'))); // the page settings are in the page dial
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Edit pages'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Remove Pinned'));
@@ -210,6 +221,22 @@ void main() {
     expect(find.text('Pinned'), findsOneWidget); // the deck itself never moved
     await key(1); // dial shut: the keys turn the deck's pages again
     expect(find.text('Taskbar'), findsOneWidget);
+  });
+
+  testWidgets("the page settings are a small icon in the dial's bottom right corner, and not in the title bar", (tester) async {
+    useLandscapePhone(tester);
+    final session = FakeSession();
+    await tester.pumpWidget(host(DeckView(session: session, layout: Layout.initial())));
+    expect(find.byTooltip('Edit pages'), findsNothing); // not in the title bar any more
+    await openWheel(tester);
+    final icon = tester.getRect(find.byTooltip('Edit pages'));
+    final screen = tester.getRect(find.byType(DeckView));
+    expect(icon.width, lessThanOrEqualTo(48)); // small
+    expect(icon.right, greaterThan(screen.right - 32));
+    expect(icon.bottom, greaterThan(screen.bottom - 32));
+    await tester.tap(find.byTooltip('Edit pages'));
+    await tester.pumpAndSettle();
+    expect(find.text('Done'), findsOneWidget); // the page editor opened
   });
 
   testWidgets('the cross in the middle of the dial cancels: back on the page you were on', (tester) async {
