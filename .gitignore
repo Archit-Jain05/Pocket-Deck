@@ -7,3 +7,5 @@ local.properties
 paired.json
 desk/tools/*.exe
 .superpowers/
+desk/installer/publish/
+desk/installer/Output/
