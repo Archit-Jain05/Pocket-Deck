@@ -26,6 +26,26 @@ class Temp extends StatelessWidget {
 }
 
 /// How full something is, 0..1. Amber from 90%.
+/// [value] eased from the last one it had (0.6 s), so a reading slides to its
+/// new place instead of jumping; at once with animations off. Null stays null.
+class Smooth extends StatelessWidget {
+  const Smooth(this.value, {super.key, required this.builder});
+  final double? value;
+  final Widget Function(BuildContext context, double? value) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = value;
+    if (v == null || !v.isFinite) return builder(context, null);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: v),
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 600),
+      curve: Curves.easeOutCubic,
+      builder: (context, eased, _) => builder(context, eased),
+    );
+  }
+}
+
 class Bar extends StatelessWidget {
   const Bar(this.part, {super.key, this.color});
   final double? part;
@@ -35,7 +55,10 @@ class Bar extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
         height: 8,
         width: double.infinity,
-        child: CustomPaint(painter: _BarPainter(part ?? 0, color ?? ((part ?? 0) >= 0.9 ? C.watch : C.accent))),
+        child: Smooth(
+          part ?? 0,
+          builder: (context, eased) => CustomPaint(painter: _BarPainter(eased ?? 0, color ?? ((part ?? 0) >= 0.9 ? C.watch : C.accent))),
+        ),
       );
 }
 

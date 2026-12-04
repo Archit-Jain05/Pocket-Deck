@@ -59,7 +59,7 @@ class StatsPage extends StatelessWidget {
 
   Widget _cpu(Stats s, SystemStats sys, List<Stats> history) => _Band(
         'CPU',
-        '${s.cpu.round()}%',
+        s.cpu,
         temp: s.cpuTemp,
         detail: sys.cpuClock == null ? '' : '${(sys.cpuClock! / 1000).toStringAsFixed(1)} GHz',
         values: [for (final h in history) h.cpu],
@@ -68,7 +68,7 @@ class StatsPage extends StatelessWidget {
 
   Widget _memory(Stats s, List<Stats> history) => _Band(
         'RAM',
-        percent(s.ramTotal == 0 ? null : s.ramUsed / s.ramTotal * 100),
+        s.ramTotal == 0 ? null : s.ramUsed / s.ramTotal * 100,
         temp: null,
         detail: gigabytes(s.ramUsed, s.ramTotal),
         values: [for (final h in history) h.ramTotal == 0 ? null : h.ramUsed / h.ramTotal * 100],
@@ -79,8 +79,8 @@ class StatsPage extends StatelessWidget {
 /// A big reading with its last minute beside it.
 class _Band extends StatelessWidget {
   const _Band(this.label, this.value, {required this.temp, required this.detail, required this.values, required this.color});
-  final String label, value, detail;
-  final double? temp;
+  final String label, detail;
+  final double? value, temp; // value: a percentage
   final List<double?> values;
   final Color color;
 
@@ -92,7 +92,10 @@ class _Band extends StatelessWidget {
         width: 150,
         child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label, style: tag(t)),
-          FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: mono(t.displayMedium!).copyWith(fontSize: 52, height: 1.1))),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Smooth(value, builder: (context, v) => Text(percent(v), style: mono(t.displayMedium!).copyWith(fontSize: 52, height: 1.1))),
+          ),
           if (temp != null) Temp(temp),
           if (detail.isNotEmpty) FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(detail, style: t.bodySmall!.copyWith(color: C.muted, fontFeatures: tnum))),
         ]),

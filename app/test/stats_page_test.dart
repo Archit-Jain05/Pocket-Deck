@@ -82,6 +82,18 @@ void main() {
     expect(find.textContaining('Charging'), findsOneWidget);
   });
 
+  testWidgets('a new reading slides to its place instead of jumping', (tester) async {
+    await show(tester, s: stats(cpu: 20));
+    expect(find.text('20%'), findsOneWidget);
+    session.stats.value = stats(cpu: 80);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    final mid = int.parse(tester.widgetList<Text>(find.byType(Text)).map((t) => t.data ?? '').firstWhere((d) => RegExp(r'^\d+%$').hasMatch(d) && d != '50%').replaceAll('%', ''));
+    expect(mid, inExclusiveRange(20, 80)); // on its way
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('80%'), findsOneWidget);
+  });
+
   testWidgets('missing figures show a dash, not 0', (tester) async {
     await show(tester, sys: null, s: stats(gpu: null, cpuTemp: null, gpuTemp: null, fps: null));
     expect(find.text('0'), findsNothing);

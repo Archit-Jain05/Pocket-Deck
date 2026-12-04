@@ -14,6 +14,7 @@ import '../session.dart';
 import '../weather.dart';
 import 'batteries_page.dart' show batteryIcon;
 import 'clock_look.dart';
+import 'stats_parts.dart' show Smooth;
 
 const _red = Color(0xFFFF453A);
 const _green = Color(0xFF34C759);
@@ -22,15 +23,7 @@ const _dim = Color(0xFF8E8E93);
 
 /// Everything a face may show.
 class ClockData {
-  const ClockData({
-    required this.time,
-    required this.look,
-    required this.session,
-    this.place,
-    this.weather,
-    this.batteries = const [],
-    required this.onPickCity,
-  });
+  const ClockData({required this.time, required this.look, required this.session, this.place, this.weather, this.batteries = const [], required this.onPickCity});
   final DateTime time;
   final ClockLook look;
   final Session session;
@@ -54,15 +47,15 @@ String clockText(BuildContext context, DateTime t, ClockLook look, {bool pad = f
 }
 
 IconData skyIcon(int? code) => switch (code ?? -1) {
-      0 || 1 => LucideIcons.sun,
-      2 => LucideIcons.cloudSun,
-      45 || 48 => LucideIcons.cloudFog,
-      >= 51 && <= 57 => LucideIcons.cloudDrizzle,
-      (>= 61 && <= 67) || (>= 80 && <= 82) => LucideIcons.cloudRain,
-      (>= 71 && <= 77) || 85 || 86 => LucideIcons.cloudSnow,
-      >= 95 => LucideIcons.cloudLightning,
-      _ => LucideIcons.cloud,
-    };
+  0 || 1 => LucideIcons.sun,
+  2 => LucideIcons.cloudSun,
+  45 || 48 => LucideIcons.cloudFog,
+  >= 51 && <= 57 => LucideIcons.cloudDrizzle,
+  (>= 61 && <= 67) || (>= 80 && <= 82) => LucideIcons.cloudRain,
+  (>= 71 && <= 77) || 85 || 86 => LucideIcons.cloudSnow,
+  >= 95 => LucideIcons.cloudLightning,
+  _ => LucideIcons.cloud,
+};
 
 TextStyle bold(BuildContext context, double size, [Color colour = C.text, FontWeight weight = FontWeight.w700]) =>
     Theme.of(context).textTheme.headlineLarge!.copyWith(fontSize: size, height: 1, fontWeight: weight, color: colour, fontFeatures: tnum);
@@ -74,7 +67,10 @@ Paint _stroke(Color c, double width) => Paint()
   ..strokeCap = StrokeCap.round;
 
 void _text(Canvas canvas, String text, Offset at, TextStyle s) {
-  final p = TextPainter(text: TextSpan(text: text, style: s), textDirection: TextDirection.ltr)..layout();
+  final p = TextPainter(
+    text: TextSpan(text: text, style: s),
+    textDirection: TextDirection.ltr,
+  )..layout();
   p.paint(canvas, at - Offset(p.width / 2, p.height / 2));
 }
 
@@ -98,24 +94,33 @@ class _WeatherBlock extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: d.onPickCity,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-        Row(spacing: 8, children: [
-          Flexible(child: Text(place.name, style: bold(context, h * 0.1), maxLines: 1, overflow: TextOverflow.ellipsis)),
-          Icon(LucideIcons.navigation, size: h * 0.07, color: C.text),
-        ]),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(w == null ? '—' : '${w.temp.round()}°', style: bold(context, h * 0.4, d.look.colour).copyWith(letterSpacing: -h * 0.01)),
-        ),
-        SizedBox(height: h * 0.05),
-        if (w != null) ...[
-          Icon(skyIcon(w.code), size: h * 0.08, color: C.text),
-          SizedBox(height: h * 0.02),
-          Text(w.sky ?? w.outlook, style: bold(context, h * 0.07), maxLines: 1, overflow: TextOverflow.ellipsis),
-          Text('H:${w.today.round()}°${w.low == null ? '' : '  L:${w.low!.round()}°'}', style: bold(context, h * 0.07, _dim)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Row(
+            spacing: 8,
+            children: [
+              Flexible(
+                child: Text(place.name, style: bold(context, h * 0.1), maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+              Icon(LucideIcons.navigation, size: h * 0.07, color: C.text),
+            ],
+          ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(w == null ? '—' : '${w.temp.round()}°', style: bold(context, h * 0.4, d.look.colour).copyWith(letterSpacing: -h * 0.01)),
+          ),
+          SizedBox(height: h * 0.05),
+          if (w != null) ...[
+            Icon(skyIcon(w.code), size: h * 0.08, color: C.text),
+            SizedBox(height: h * 0.02),
+            Text(w.sky ?? w.outlook, style: bold(context, h * 0.07), maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text('H:${w.today.round()}°${w.low == null ? '' : '  L:${w.low!.round()}°'}', style: bold(context, h * 0.07, _dim)),
+          ],
         ],
-      ]),
+      ),
     );
   }
 }
@@ -126,24 +131,33 @@ class WeatherFace extends StatelessWidget {
   final ClockData d;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-        final h = box.maxHeight, side = math.min(h * 0.9, box.maxWidth * 0.4);
-        return Row(spacing: 24, children: [
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final h = box.maxHeight, side = math.min(h * 0.9, box.maxWidth * 0.4);
+      return Row(
+        spacing: 24,
+        children: [
           Expanded(child: _WeatherBlock(d, height: h)),
           SizedBox(
             width: side,
             height: side,
-            child: Column(spacing: side * 0.08, children: [
-              for (var row = 0; row < 2; row++)
-                Expanded(
-                  child: Row(spacing: side * 0.08, children: [
-                    for (var i = row * 2; i < row * 2 + 2; i++) Expanded(child: _Ring(i < d.batteries.length ? d.batteries[i] : null)),
-                  ]),
-                ),
-            ]),
+            child: Column(
+              spacing: side * 0.08,
+              children: [
+                for (var row = 0; row < 2; row++)
+                  Expanded(
+                    child: Row(
+                      spacing: side * 0.08,
+                      children: [for (var i = row * 2; i < row * 2 + 2; i++) Expanded(child: _Ring(i < d.batteries.length ? d.batteries[i] : null))],
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ]);
-      });
+        ],
+      );
+    },
+  );
 }
 
 /// One device's battery as a ring round its icon; an empty ring for none.
@@ -159,16 +173,26 @@ class _Ring extends StatelessWidget {
       label: b == null ? null : '${b.name}: ${level == null ? 'unknown' : '$level%'}${b.charging ? ', charging' : ''}',
       child: AspectRatio(
         aspectRatio: 1,
-        child: CustomPaint(
-          painter: _RingPainter(b == null || level == null ? 0 : level / 100, colour),
-          child: b == null
-              ? null
-              : LayoutBuilder(
-                  builder: (context, box) => Stack(alignment: Alignment.center, children: [
-                    Icon(batteryIcon(b.kind), size: box.maxWidth * 0.36, color: C.text),
-                    if (b.charging) Positioned(top: box.maxWidth * 0.04, child: Icon(LucideIcons.zap, size: box.maxWidth * 0.16, color: C.text)),
-                  ]),
-                ),
+        child: Smooth(
+          b == null || level == null ? 0 : level / 100,
+          builder: (context, part) => CustomPaint(
+            painter: _RingPainter(part ?? 0, colour),
+            child: b == null
+                ? null
+                : LayoutBuilder(
+                    builder: (context, box) => Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Icon(batteryIcon(b.kind), size: box.maxWidth * 0.36, color: C.text),
+                        if (b.charging)
+                          Positioned(
+                            top: box.maxWidth * 0.04,
+                            child: Icon(LucideIcons.zap, size: box.maxWidth * 0.16, color: C.text),
+                          ),
+                      ],
+                    ),
+                  ),
+          ),
         ),
       ),
     );
@@ -199,28 +223,37 @@ class TilesFace extends StatelessWidget {
   final ClockData d;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-        final h = box.maxHeight, side = math.min(h * 0.92, box.maxWidth * 0.44);
-        final tiles = [...d.look.tiles.take(4)];
-        return Row(spacing: 24, children: [
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final h = box.maxHeight, side = math.min(h * 0.92, box.maxWidth * 0.44);
+      final tiles = [...d.look.tiles.take(4)];
+      return Row(
+        spacing: 24,
+        children: [
           Expanded(child: _WeatherBlock(d, height: h)),
           SizedBox(
             width: side,
             height: side,
             child: ListenableBuilder(
               listenable: Listenable.merge([d.session.controls, d.session.volume]),
-              builder: (context, _) => Column(spacing: side * 0.05, children: [
-                for (var row = 0; row < 2; row++)
-                  Expanded(
-                    child: Row(spacing: side * 0.05, children: [
-                      for (var i = row * 2; i < row * 2 + 2; i++) Expanded(child: i < tiles.length ? _ControlTile(d.session, tiles[i]) : const SizedBox()),
-                    ]),
-                  ),
-              ]),
+              builder: (context, _) => Column(
+                spacing: side * 0.05,
+                children: [
+                  for (var row = 0; row < 2; row++)
+                    Expanded(
+                      child: Row(
+                        spacing: side * 0.05,
+                        children: [for (var i = row * 2; i < row * 2 + 2; i++) Expanded(child: i < tiles.length ? _ControlTile(d.session, tiles[i]) : const SizedBox())],
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
-        ]);
-      });
+        ],
+      );
+    },
+  );
 }
 
 class _ControlTile extends StatelessWidget {
@@ -252,13 +285,18 @@ class _ControlTile extends StatelessWidget {
     final (bool? on, String state, IconData icon, VoidCallback? tap) = switch (id) {
       'wifi' => (wifi, wifi == true ? s?.network ?? 'On' : 'Off', wifi == false ? LucideIcons.wifiOff : LucideIcons.wifi, wifi == null ? null : () => _radio(context, 'wifi', 'Wi-Fi', wifi)),
       'bluetooth' => (bt, bt == true ? 'On' : 'Off', LucideIcons.bluetooth, bt == null ? null : () => _radio(context, 'bluetooth', 'Bluetooth', bt)),
-      'mic' => (mic == null ? null : !mic, mic == true ? 'Muted' : 'On', mic == true ? LucideIcons.micOff : LucideIcons.mic, mic == null ? null : () => session.send(SystemCmd('mic_mute', mic ? 0 : 1))),
+      'mic' => (
+        mic == null ? null : !mic,
+        mic == true ? 'Muted' : 'On',
+        mic == true ? LucideIcons.micOff : LucideIcons.mic,
+        mic == null ? null : () => session.send(SystemCmd('mic_mute', mic ? 0 : 1)),
+      ),
       'mute' => (
-          v == null ? null : !v.muted,
-          v == null ? '' : (v.muted ? 'Muted' : '${(v.level * 100).round()}%'),
-          v?.muted == true ? LucideIcons.volumeX : LucideIcons.volume2,
-          () => session.send(const VolumeCmd(op: 'mute')),
-        ),
+        v == null ? null : !v.muted,
+        v == null ? '' : (v.muted ? 'Muted' : '${(v.level * 100).round()}%'),
+        v?.muted == true ? LucideIcons.volumeX : LucideIcons.volume2,
+        () => session.send(const VolumeCmd(op: 'mute')),
+      ),
       'saver' => (saver, saver == true ? 'On' : 'Off', LucideIcons.batteryMedium, null), // Windows lets it be read, not switched
       _ => (null, '', LucideIcons.battery, null),
     };
@@ -277,12 +315,15 @@ class _ControlTile extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, box) => Padding(
               padding: EdgeInsets.all(box.maxHeight * 0.12),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(icon, size: box.maxHeight * 0.24, color: lit ? const Color(0xFFFF9F0A) : _dim),
-                const Spacer(),
-                Text(tileNames[id]!, style: bold(context, box.maxHeight * 0.14, ink, FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
-                Text(on == null ? '—' : state, style: bold(context, box.maxHeight * 0.13, lit ? Colors.black54 : _dim, FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis),
-              ]),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(icon, size: box.maxHeight * 0.24, color: lit ? const Color(0xFFFF9F0A) : _dim),
+                  const Spacer(),
+                  Text(tileNames[id]!, style: bold(context, box.maxHeight * 0.14, ink, FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(on == null ? '—' : state, style: bold(context, box.maxHeight * 0.13, lit ? Colors.black54 : _dim, FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis),
+                ],
+              ),
             ),
           ),
         ),
@@ -301,9 +342,9 @@ class AnalogFace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(d.time)),
-        child: CustomPaint(painter: _Wide(d.time, d.look.colour, bold(context, 1)), size: Size.infinite),
-      );
+    label: MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(d.time)),
+    child: CustomPaint(painter: _Wide(d.time, d.look.colour, bold(context, 1)), size: Size.infinite),
+  );
 }
 
 void _hands(Canvas canvas, Offset c, double r, DateTime time, Color accent) {
@@ -370,17 +411,20 @@ class DialFace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, box) => Row(spacing: 32, children: [
-          SizedBox.square(
-            dimension: math.min(box.maxHeight, box.maxWidth * 0.5),
-            child: Semantics(
-              label: MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(d.time)),
-              child: CustomPaint(painter: _Round(d.time, d.look.colour, bold(context, 1), d.place?.name)),
-            ),
+    builder: (context, box) => Row(
+      spacing: 32,
+      children: [
+        SizedBox.square(
+          dimension: math.min(box.maxHeight, box.maxWidth * 0.5),
+          child: Semantics(
+            label: MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(d.time)),
+            child: CustomPaint(painter: _Round(d.time, d.look.colour, bold(context, 1), d.place?.name)),
           ),
-          Expanded(child: _WeatherBlock(d, height: box.maxHeight)),
-        ]),
-      );
+        ),
+        Expanded(child: _WeatherBlock(d, height: box.maxHeight)),
+      ],
+    ),
+  );
 }
 
 class _Round extends CustomPainter {
@@ -421,22 +465,34 @@ class DigitalFace extends StatelessWidget {
   final ClockData d;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-        final side = box.maxHeight * 0.13;
-        return Row(spacing: box.maxHeight * 0.1, children: [
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final side = box.maxHeight * 0.13;
+      return Row(
+        spacing: box.maxHeight * 0.1,
+        children: [
           Expanded(
             child: FittedBox(child: Text(clockText(context, d.time, d.look), style: bold(context, 400, d.look.colour).copyWith(letterSpacing: -8, height: 1.05))),
           ),
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(height: box.maxHeight * 0.12),
-            Text.rich(TextSpan(children: [
-              TextSpan(text: '${weekday(d.time)} ', style: bold(context, side, d.look.colour)),
-              TextSpan(text: '${d.time.day}', style: bold(context, side)),
-            ])),
-            if (d.weather != null) Text('${d.weather!.temp.round()}°', style: bold(context, side)),
-          ]),
-        ]);
-      });
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(height: box.maxHeight * 0.12),
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: '${weekday(d.time)} ', style: bold(context, side, d.look.colour)),
+                    TextSpan(text: '${d.time.day}', style: bold(context, side)),
+                  ],
+                ),
+              ),
+              if (d.weather != null) Text('${d.weather!.temp.round()}°', style: bold(context, side)),
+            ],
+          ),
+        ],
+      );
+    },
+  );
 }
 
 /// Big round digits in see-through colour, overlapping, with two pale dots
@@ -455,30 +511,37 @@ class GlowFace extends StatelessWidget {
       label: text,
       excludeSemantics: true,
       child: FittedBox(
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          for (final (i, ch) in hours.split('').indexed) _glyph(context, ch, colour, i),
-          Column(mainAxisSize: MainAxisSize.min, spacing: 90, children: [
-            for (var i = 0; i < 2; i++) Container(width: 64, height: 64, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
-          ]),
-          for (final (i, ch) in minutes.split('').indexed) _glyph(context, ch, colour, i + 2),
-        ]),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (i, ch) in hours.split('').indexed) _glyph(context, ch, colour, i),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 90,
+              children: [
+                for (var i = 0; i < 2; i++)
+                  Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+                  ),
+              ],
+            ),
+            for (final (i, ch) in minutes.split('').indexed) _glyph(context, ch, colour, i + 2),
+          ],
+        ),
       ),
     );
   }
 
   /// One digit, pulled into its neighbour, each a little lighter than the last.
   Widget _glyph(BuildContext context, String ch, Color colour, int i) => Transform.translate(
-        offset: Offset(i.isEven ? 24 : -24, 0),
-        child: Text(
-          ch,
-          style: Theme.of(context).textTheme.displayLarge!.copyWith(
-                fontSize: 420,
-                height: 1,
-                fontWeight: FontWeight.w800,
-                color: Color.lerp(colour, Colors.white, i * 0.08)!.withValues(alpha: 0.82),
-              ),
-        ),
-      );
+    offset: Offset(i.isEven ? 24 : -24, 0),
+    child: Text(
+      ch,
+      style: Theme.of(context).textTheme.displayLarge!.copyWith(fontSize: 420, height: 1, fontWeight: FontWeight.w800, color: Color.lerp(colour, Colors.white, i * 0.08)!.withValues(alpha: 0.82)),
+    ),
+  );
 }
 
 /// A quiet bedside face: the time in a warm colour, and two small pills under
@@ -488,35 +551,55 @@ class NightFace extends StatelessWidget {
   final ClockData d;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-        final colour = d.look.colour, h = box.maxHeight;
-        final dark = Color.lerp(colour, Colors.black, 0.86)!;
-        final b = d.batteries.isEmpty ? null : d.batteries.first;
-        Widget pill(List<Widget> children) => Container(
-              height: h * 0.17,
-              width: h * 0.46,
-              padding: EdgeInsets.symmetric(horizontal: h * 0.04),
-              decoration: BoxDecoration(color: dark, borderRadius: BorderRadius.circular(h * 0.05)),
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, spacing: h * 0.03, children: children),
-            );
-        return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final colour = d.look.colour, h = box.maxHeight;
+      final dark = Color.lerp(colour, Colors.black, 0.86)!;
+      final b = d.batteries.isEmpty ? null : d.batteries.first;
+      Widget pill(List<Widget> children) => Container(
+        height: h * 0.17,
+        width: h * 0.46,
+        padding: EdgeInsets.symmetric(horizontal: h * 0.04),
+        decoration: BoxDecoration(color: dark, borderRadius: BorderRadius.circular(h * 0.05)),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, spacing: h * 0.03, children: children),
+      );
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
           SizedBox(
             height: h * 0.5,
             child: FittedBox(child: Text(clockText(context, d.time, d.look, pad: true), style: bold(context, 300, colour, FontWeight.w400))),
           ),
           SizedBox(height: h * 0.06),
-          Row(mainAxisAlignment: MainAxisAlignment.center, spacing: h * 0.04, children: [
-            pill([
-              Container(width: h * 0.04, height: h * 0.04, decoration: BoxDecoration(color: colour, shape: BoxShape.circle)),
-              Flexible(child: FittedBox(child: Text('${weekday(d.time)} ${d.time.day}', style: bold(context, h * 0.07, colour, FontWeight.w500)))),
-            ]),
-            pill([
-              SizedBox.square(dimension: h * 0.09, child: CustomPaint(painter: _RingPainter(b?.level == null ? 0 : b!.level! / 100, colour))),
-              Flexible(child: FittedBox(child: Text(b?.level == null ? '—' : '${b!.level}%', style: bold(context, h * 0.07, colour, FontWeight.w500)))),
-            ]),
-          ]),
-        ]);
-      });
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            spacing: h * 0.04,
+            children: [
+              pill([
+                Container(
+                  width: h * 0.04,
+                  height: h * 0.04,
+                  decoration: BoxDecoration(color: colour, shape: BoxShape.circle),
+                ),
+                Flexible(
+                  child: FittedBox(child: Text('${weekday(d.time)} ${d.time.day}', style: bold(context, h * 0.07, colour, FontWeight.w500))),
+                ),
+              ]),
+              pill([
+                SizedBox.square(
+                  dimension: h * 0.09,
+                  child: CustomPaint(painter: _RingPainter(b?.level == null ? 0 : b!.level! / 100, colour)),
+                ),
+                Flexible(
+                  child: FittedBox(child: Text(b?.level == null ? '—' : '${b!.level}%', style: bold(context, h * 0.07, colour, FontWeight.w500))),
+                ),
+              ]),
+            ],
+          ),
+        ],
+      );
+    },
+  );
 }
 
 // ---------------------------------------------------------------- dashboard
@@ -530,61 +613,91 @@ class DashFace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([d.session.stats, d.session.system]),
-        builder: (context, _) {
-          final s = d.session.stats.value, sys = d.session.system.value;
-          final accent = d.look.colour;
-          final ram = s == null || s.ramTotal == 0 ? null : s.ramUsed / s.ramTotal * 100;
-          final battery = sys?.battery?.percent;
-          return LayoutBuilder(builder: (context, box) {
-            final h = box.maxHeight;
-            Widget gauge(String label, double? value, String unit, double size, {bool big = false}) => SizedBox.square(
-                  dimension: size,
-                  child: CustomPaint(
-                    painter: _Gauge(value, accent, bold(context, 1), big: big),
-                    child: Center(
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Text(label, style: bold(context, size * 0.07, _dim, FontWeight.w500)),
-                        Text(value == null ? '—' : '${value.round()}', style: bold(context, size * (big ? 0.26 : 0.2))),
-                        Text(unit, style: bold(context, size * 0.07, _dim, FontWeight.w500)),
-                      ]),
-                    ),
+    listenable: Listenable.merge([d.session.stats, d.session.system]),
+    builder: (context, _) {
+      final s = d.session.stats.value, sys = d.session.system.value;
+      final accent = d.look.colour;
+      final ram = s == null || s.ramTotal == 0 ? null : s.ramUsed / s.ramTotal * 100;
+      final battery = sys?.battery?.percent;
+      return LayoutBuilder(
+        builder: (context, box) {
+          final h = box.maxHeight;
+          // the needle's arc and the figure slide to each new reading
+          Widget gauge(String label, double? value, String unit, double size, {bool big = false}) => SizedBox.square(
+            dimension: size,
+            child: Smooth(
+              value,
+              builder: (context, v) => CustomPaint(
+                painter: _Gauge(v, accent, bold(context, 1), big: big),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(label, style: bold(context, size * 0.07, _dim, FontWeight.w500)),
+                      Text(v == null ? '—' : '${v.round()}', style: bold(context, size * (big ? 0.26 : 0.2))),
+                      Text(unit, style: bold(context, size * 0.07, _dim, FontWeight.w500)),
+                    ],
                   ),
-                );
-            Widget bar(String label, double? part, String value, Color colour) => Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: h * 0.02, children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(value: (part ?? 0).clamp(0.0, 1.0), minHeight: h * 0.025, color: colour, backgroundColor: _grey),
-                    ),
-                    Row(children: [
-                      Expanded(child: Text(label, style: bold(context, h * 0.045, _dim, FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                      Text(value, style: bold(context, h * 0.045, colour, FontWeight.w600)),
-                    ]),
-                  ]),
-                );
-            final cpuTemp = s?.cpuTemp, gpuTemp = s?.gpuTemp, gpu = s?.gpu;
-            return Column(children: [
-              Row(spacing: 16, children: [
-                Text('${d.time.month}/${d.time.day}', style: bold(context, h * 0.055, C.text, FontWeight.w500)),
-                Text(clockText(context, d.time, d.look), style: bold(context, h * 0.055, C.text, FontWeight.w500)),
-              ]),
-              Expanded(
-                child: Row(children: [
-                  Expanded(child: Center(child: gauge('Battery', battery, '%', h * 0.42))),
-                  gauge('CPU', s?.cpu, '%', h * 0.7, big: true),
-                  Expanded(child: Center(child: gauge('Memory', ram, '%', h * 0.42))),
-                ]),
+                ),
               ),
-              Row(spacing: h * 0.08, children: [
-                bar('CPU temp', cpuTemp == null ? null : cpuTemp / 100, cpuTemp == null ? '—' : '${cpuTemp.round()}°', cpuTemp != null && cpuTemp >= 85 ? _red : accent),
-                bar('GPU', gpu == null ? null : gpu / 100, gpu == null ? '—' : '${gpu.round()}%', _green),
-                bar('GPU temp', gpuTemp == null ? null : gpuTemp / 100, gpuTemp == null ? '—' : '${gpuTemp.round()}°', gpuTemp != null && gpuTemp >= 85 ? _red : const Color(0xFFFF6B6B)),
-              ]),
-            ]);
-          });
+            ),
+          );
+          Widget bar(String label, double? part, String value, Color colour) => Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: h * 0.02,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: Smooth(
+                    part ?? 0,
+                    builder: (context, p) => LinearProgressIndicator(value: (p ?? 0).clamp(0.0, 1.0), minHeight: h * 0.025, color: colour, backgroundColor: _grey),
+                  ),
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(label, style: bold(context, h * 0.045, _dim, FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
+                    Text(value, style: bold(context, h * 0.045, colour, FontWeight.w600)),
+                  ],
+                ),
+              ],
+            ),
+          );
+          final cpuTemp = s?.cpuTemp, gpuTemp = s?.gpuTemp, gpu = s?.gpu;
+          return Column(
+            children: [
+              Row(
+                spacing: 16,
+                children: [
+                  Text('${d.time.month}/${d.time.day}', style: bold(context, h * 0.055, C.text, FontWeight.w500)),
+                  Text(clockText(context, d.time, d.look), style: bold(context, h * 0.055, C.text, FontWeight.w500)),
+                ],
+              ),
+              Expanded(
+                child: Row(
+                  children: [
+                    Expanded(child: Center(child: gauge('Battery', battery, '%', h * 0.42))),
+                    gauge('CPU', s?.cpu, '%', h * 0.7, big: true),
+                    Expanded(child: Center(child: gauge('Memory', ram, '%', h * 0.42))),
+                  ],
+                ),
+              ),
+              Row(
+                spacing: h * 0.08,
+                children: [
+                  bar('CPU temp', cpuTemp == null ? null : cpuTemp / 100, cpuTemp == null ? '—' : '${cpuTemp.round()}°', cpuTemp != null && cpuTemp >= 85 ? _red : accent),
+                  bar('GPU', gpu == null ? null : gpu / 100, gpu == null ? '—' : '${gpu.round()}%', _green),
+                  bar('GPU temp', gpuTemp == null ? null : gpuTemp / 100, gpuTemp == null ? '—' : '${gpuTemp.round()}°', gpuTemp != null && gpuTemp >= 85 ? _red : const Color(0xFFFF6B6B)),
+                ],
+              ),
+            ],
+          );
         },
       );
+    },
+  );
 }
 
 /// A speedometer: ticks round three quarters of a circle, numbered every 20 on
