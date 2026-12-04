@@ -438,7 +438,13 @@ class DialFace extends StatelessWidget {
             child: CustomPaint(painter: _Round(d.time, d.look.colour, bold(context, 1), d.place?.name)),
           ),
         ),
-        Expanded(child: _WeatherBlock(d, height: box.maxHeight)),
+        // a little in from the dial, so the temperature sits clear of it
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(left: 32),
+            child: _WeatherBlock(d, height: box.maxHeight),
+          ),
+        ),
       ],
     ),
   );
