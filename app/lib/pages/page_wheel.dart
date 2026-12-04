@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../layout.dart';
 import '../look/look.dart';
@@ -105,6 +106,24 @@ class _DialState extends State<_Dial> with SingleTickerProviderStateMixin {
                   top: 16,
                   child: Center(
                     child: Text('Go to a page', style: t.bodySmall!.copyWith(color: C.muted)),
+                  ),
+                ),
+                // the cross, near the middle of the half-disc: leave without choosing
+                Positioned(
+                  left: radius - 28,
+                  top: radius * 0.4 - 28,
+                  width: 56,
+                  height: 56,
+                  child: IconButton(
+                    tooltip: 'Cancel',
+                    style: IconButton.styleFrom(
+                      backgroundColor: const Color(0xFF1A1B1E),
+                      foregroundColor: C.text,
+                      side: const BorderSide(color: C.line),
+                      fixedSize: const Size.square(56),
+                    ),
+                    icon: const Icon(LucideIcons.x, size: 24),
+                    onPressed: () => Navigator.pop(context),
                   ),
                 ),
                 for (var i = 0; i <= _last; i++)

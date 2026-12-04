@@ -164,6 +164,19 @@ void main() {
     expect(find.bySemanticsLabel('Open Game stats'), findsOneWidget);
   });
 
+  testWidgets('the cross in the middle of the dial cancels: back on the page you were on', (tester) async {
+    useLandscapePhone(tester);
+    final session = FakeSession();
+    await tester.pumpWidget(host(DeckView(session: session, layout: Layout.initial())));
+    await openWheel(tester);
+    await tester.tap(find.bySemanticsLabel('Taskbar'), warnIfMissed: false); // turned, but not chosen
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Cancel'), findsNothing);
+    expect(find.text('Pinned'), findsOneWidget); // still where it was
+  });
+
   testWidgets('tapping beside the wheel puts it away without moving', (tester) async {
     useLandscapePhone(tester);
     final session = FakeSession();
