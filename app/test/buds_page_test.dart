@@ -20,7 +20,7 @@ void main() {
 
   testWidgets('shows both buds as one battery, and the case when it reports', (tester) async {
     await show(tester, const BudsState(name: "Archit's Buds2", connected: true, left: 80, right: 70, caseLevel: 60));
-    expect(find.text("Archit's Buds2"), findsOneWidget);
+    expect(find.text("Archit's Buds2"), findsNothing); // no name: the room goes to the controls
     expect(find.text('75%'), findsOneWidget); // the two buds together
     expect(find.text('Buds'), findsOneWidget);
     expect(find.text('60%'), findsOneWidget);

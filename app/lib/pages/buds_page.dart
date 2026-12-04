@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -79,7 +81,6 @@ class _BudsPageState extends State<BudsPage> {
         child: Column(
           spacing: 8,
           children: [
-            Text(buds.name ?? 'Galaxy Buds', style: t.titleMedium!.copyWith(color: C.muted)),
             Expanded(
               child: Row(
                 spacing: 8,
@@ -139,20 +140,17 @@ class _BudsPageState extends State<BudsPage> {
                             ),
                             Expanded(
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 8),
+                                padding: const EdgeInsets.only(top: 8),
                                 child: TweenAnimationBuilder<double>(
                                   tween: Tween(end: preset.toDouble()),
                                   duration: const Duration(milliseconds: 300),
                                   curve: Curves.easeOut,
-                                  builder: (context, at, _) => CustomPaint(painter: _Curve(at), size: Size.infinite),
+                                  builder: (context, at, _) => CustomPaint(
+                                    painter: _Curve(at, t.bodySmall!.copyWith(color: C.muted, fontFeatures: tnum)),
+                                    size: Size.infinite,
+                                  ),
                                 ),
                               ),
-                            ),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                for (final label in ['Bass', 'Mid', 'Treble']) Text(label, style: t.bodySmall!.copyWith(color: C.muted)),
-                              ],
                             ),
                           ],
                         ),
@@ -207,9 +205,9 @@ class _BudsPageState extends State<BudsPage> {
   );
 }
 
-/// What each preset does to the sound, from bass (left) to treble (right), in
-/// decibels over seven bands. Shown as a curve; a sketch of the preset's character,
-/// not a measurement.
+/// What each preset does to the sound, in decibels at seven bands from 63 Hz to
+/// 16 kHz. A sketch of each preset's character, not a measurement of the buds.
+const _freqs = <double>[63, 160, 400, 1000, 2500, 6300, 16000];
 const _bands = [
   [0.0, 0, 0, 0, 0, 0, 0], // normal
   [6.0, 5, 3, 1, 0, 0, 0], // bass boost
@@ -219,48 +217,101 @@ const _bands = [
   [0.0, 0, 0, 1, 3, 5, 6], // treble boost
 ];
 
+/// An equaliser response graph: frequency on a log scale along the bottom,
+/// gain in dB up the left, a grid behind, and the curve through the bands with
+/// a soft fill to the 0 dB line and a dot at each band.
 class _Curve extends CustomPainter {
-  const _Curve(this.preset);
-  final double preset; // fractional while it moves from one to the next
+  const _Curve(this.preset, this.label);
+  final double preset; // fractional while it moves from one preset to the next
+  final TextStyle label;
+
+  static const _range = 12.0; // dB either way
+  static const _low = 20.0, _high = 20000.0;
 
   List<double> get _gains {
     final from = preset.floor().clamp(0, _bands.length - 1), to = preset.ceil().clamp(0, _bands.length - 1), f = preset - preset.floor();
-    return [for (var i = 0; i < 7; i++) _bands[from][i] + (_bands[to][i] - _bands[from][i]) * f];
+    return [for (var i = 0; i < _freqs.length; i++) _bands[from][i] + (_bands[to][i] - _bands[from][i]) * f];
   }
+
+  TextPainter _text(String s) => TextPainter(
+    text: TextSpan(text: s, style: label),
+    textDirection: TextDirection.ltr,
+  )..layout();
 
   @override
   void paint(Canvas canvas, Size size) {
-    const range = 8.0; // decibels either way
-    final g = _gains;
-    Offset at(int i) => Offset(size.width * i / (g.length - 1), size.height / 2 - g[i] / range * size.height / 2);
-    final mid = size.height / 2;
-    // faint lines every 4 dB, the middle (no change) a little stronger
-    for (final db in [-4.0, 0.0, 4.0]) {
-      final y = mid - db / range * mid;
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), Paint()..color = C.line.withValues(alpha: db == 0 ? 1 : 0.5));
+    // room for the dB labels on the left and the Hz labels underneath
+    final dbWidth = _text('+12').width + 8, hzHeight = _text('1k').height + 8;
+    final plot = Rect.fromLTRB(dbWidth, 4, size.width, size.height - hzHeight);
+    double x(double hz) => plot.left + plot.width * (math.log(hz / _low) / math.log(_high / _low));
+    double y(double db) => plot.center.dy - db / _range * plot.height / 2;
+
+    final grid = Paint()
+      ..color = C.line.withValues(alpha: 0.5)
+      ..strokeWidth = 1;
+    // gain lines and their labels
+    for (final db in const <double>[-12, -6, 0, 6, 12]) {
+      canvas.drawLine(
+        Offset(plot.left, y(db)),
+        Offset(plot.right, y(db)),
+        db == 0
+            ? (Paint()
+                ..color = C.muted.withValues(alpha: 0.6)
+                ..strokeWidth = 1)
+            : grid,
+      );
+      final tp = _text(db > 0 ? '+${db.round()}' : '${db.round()}');
+      tp.paint(canvas, Offset(dbWidth - 8 - tp.width, y(db) - tp.height / 2));
     }
-    final path = Path()..moveTo(at(0).dx, at(0).dy);
-    for (var i = 0; i < g.length - 1; i++) {
-      final a = at(i), b = at(i + 1), h = (b.dx - a.dx) / 2;
+    // frequency lines (log) and their labels
+    for (final (hz, name) in [(50.0, '50'), (100.0, '100'), (500.0, '500'), (1000.0, '1k'), (5000.0, '5k'), (10000.0, '10k')]) {
+      canvas.drawLine(Offset(x(hz), plot.top), Offset(x(hz), plot.bottom), grid);
+      final tp = _text(name);
+      tp.paint(canvas, Offset((x(hz) - tp.width / 2).clamp(plot.left, plot.right - tp.width), plot.bottom + 8));
+    }
+
+    // the curve: flat to the edges, smooth through the bands
+    final g = _gains;
+    final points = [Offset(plot.left, y(g.first)), for (var i = 0; i < g.length; i++) Offset(x(_freqs[i]), y(g[i])), Offset(plot.right, y(g.last))];
+    final path = Path()..moveTo(points.first.dx, points.first.dy);
+    for (var i = 0; i < points.length - 1; i++) {
+      final a = points[i], b = points[i + 1], h = (b.dx - a.dx) / 2;
       path.cubicTo(a.dx + h, a.dy, b.dx - h, b.dy, b.dx, b.dy);
     }
+    final zero = y(0);
     final fill = Path.from(path)
-      ..lineTo(size.width, mid)
-      ..lineTo(0, mid)
+      ..lineTo(plot.right, zero)
+      ..lineTo(plot.left, zero)
       ..close();
-    canvas.drawPath(fill, Paint()..color = C.accent.withValues(alpha: 0.18));
+    canvas.save();
+    canvas.clipRect(plot);
+    canvas.drawPath(
+      fill,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [C.accent.withValues(alpha: 0.32), C.accent.withValues(alpha: 0.04), C.accent.withValues(alpha: 0.32)],
+        ).createShader(plot),
+    );
     canvas.drawPath(
       path,
       Paint()
         ..color = C.accent
         ..style = PaintingStyle.stroke
         ..strokeWidth = 3
-        ..strokeCap = StrokeCap.round,
+        ..strokeJoin = StrokeJoin.round,
     );
+    canvas.restore();
+    for (var i = 0; i < g.length; i++) {
+      final p = Offset(x(_freqs[i]), y(g[i]));
+      canvas.drawCircle(p, 5, Paint()..color = C.accent);
+      canvas.drawCircle(p, 2, Paint()..color = const Color(0xFF0B0C0F));
+    }
   }
 
   @override
-  bool shouldRepaint(_Curve old) => old.preset != preset;
+  bool shouldRepaint(_Curve old) => old.preset != preset || old.label != label;
 }
 
 /// A wide tile: its icon, then its name, then (for a switch) the switch, in the
@@ -294,16 +345,19 @@ class _WideTile extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
-                  spacing: 16,
+                  spacing: switchLike ? 8 : 16,
                   children: [
                     Icon(icon, size: 32, color: C.text),
                     Expanded(
-                      child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodyLarge),
+                      child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: switchLike ? Theme.of(context).textTheme.bodyMedium : Theme.of(context).textTheme.bodyLarge),
                     ),
                     if (switchLike)
                       ExcludeSemantics(
                         child: IgnorePointer(
-                          child: Switch(value: active, onChanged: (_) {}),
+                          child: Transform.scale(
+                            scale: 0.8,
+                            child: Switch(value: active, onChanged: (_) {}),
+                          ),
                         ),
                       ),
                   ],
