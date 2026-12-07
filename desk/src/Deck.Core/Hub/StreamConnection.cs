@@ -3,8 +3,11 @@ using System.Text;
 namespace Deck.Core;
 
 /// One client over any byte stream (TCP socket, RFCOMM socket).
-public sealed class StreamConnection(string id, Stream stream) : IConnection
+public sealed class StreamConnection(string id, Stream stream, TimeSpan? sendLimit = null) : IConnection
 {
+    // A phone that vanished without closing (Bluetooth does this) can leave a write
+    // waiting for ever, and the broadcasts behind it with it.
+    readonly TimeSpan _limit = sendLimit ?? TimeSpan.FromSeconds(5);
     readonly SemaphoreSlim _write = new(1, 1);
 
     public string Id => id;
@@ -15,10 +18,15 @@ public sealed class StreamConnection(string id, Stream stream) : IConnection
         await _write.WaitAsync();
         try
         {
-            await stream.WriteAsync(bytes);
-            await stream.FlushAsync();
+            await WriteAsync(bytes).WaitAsync(_limit); // throws: the hub then drops this client
         }
         finally { _write.Release(); }
+    }
+
+    async Task WriteAsync(byte[] bytes)
+    {
+        await stream.WriteAsync(bytes);
+        await stream.FlushAsync();
     }
 
     public void Close() => stream.Dispose();
