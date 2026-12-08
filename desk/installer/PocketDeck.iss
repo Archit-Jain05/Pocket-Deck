@@ -1,7 +1,7 @@
 ; Builds PocketDeck-Desk-Setup.exe. From the repo root:
 ;   dotnet publish desk\src\Desk -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishReadyToRun=true -o desk\installer\publish
 ;   ISCC desk\installer\PocketDeck.iss
-#define Version "1.3.0"
+#define Version "1.4.0"
 
 [Setup]
 AppId={{6E0F5C7A-2B64-4C0B-9B5D-5A1D0E7C9F31}
@@ -17,7 +17,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 LicenseFile=..\..\LICENSE
 OutputDir=Output
-OutputBaseFilename=PocketDeck-Desk-Setup-1.3.0
+OutputBaseFilename=PocketDeck-Desk-Setup-1.4.0
 Compression=lzma2
 SolidCompression=yes
 UninstallDisplayIcon={app}\Desk.exe
