@@ -50,8 +50,9 @@ class PlatformBtChannel implements BtChannel {
 /// iPhone, an L2CAP channel to the Mac advertising the service it named in
 /// `welcome` ([connect] takes that service's ID).
 class BtLink implements Link {
-  BtLink._(this._channel, this.lines, this._sub);
+  BtLink._(this._channel, this._out, this._sub);
   final BtChannel _channel;
+  final StreamController<String> _out;
   final StreamSubscription<List<int>> _sub;
 
   static Future<BtLink> connect(String address, {BtChannel? channel}) async {
@@ -81,11 +82,11 @@ class BtLink implements Link {
       unawaited(out.close()); // nobody listens yet, so its done future would never come
       rethrow;
     }
-    return BtLink._(ch, out.stream, sub);
+    return BtLink._(ch, out, sub);
   }
 
   @override
-  final Stream<String> lines;
+  Stream<String> get lines => _out.stream;
 
   @override
   void send(String line) => _channel.write(utf8.encode('$line\n')).ignore();
@@ -93,6 +94,7 @@ class BtLink implements Link {
   @override
   Future<void> close() async {
     await _sub.cancel();
+    unawaited(_out.close()); // the session's read loop must end too, or it never reconnects
     await _channel.close();
   }
 }

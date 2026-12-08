@@ -121,6 +121,8 @@ class Session {
     required this.store,
     this.retry = const Duration(seconds: 2),
     this.iconTimeout = const Duration(seconds: 15), // Bluetooth is slow
+    this.heartbeat = const Duration(seconds: 3),
+    this.deadAfter = const Duration(seconds: 9),
   }) {
     stats.addListener(() {
       final s = stats.value;
@@ -136,6 +138,11 @@ class Session {
   final Future<Link> Function() open;
   final Store store;
   final Duration retry, iconTimeout;
+
+  /// A ping every [heartbeat]; once the laptop has answered one, [deadAfter] of silence drops the link and reconnects.
+  final Duration heartbeat, deadAfter;
+  final _heard = Stopwatch();
+  var _laptopPongs = false;
 
   final state = ValueNotifier(LinkState.searching);
 
@@ -199,8 +206,23 @@ class Session {
           break;
         }
         link.send(Hello(v: 1, device: store.device, token: store.token).encode());
-        await for (final line in link.lines) {
-          _onLine(line);
+        _heard
+          ..reset()
+          ..start();
+        _laptopPongs = false; // an older laptop never answers: then silence proves nothing
+        final beat = Timer.periodic(heartbeat, (_) {
+          if (_laptopPongs && _heard.elapsed > deadAfter) {
+            link.close();
+          } else {
+            link.send(const Ping().encode());
+          }
+        });
+        try {
+          await for (final line in link.lines) {
+            _onLine(line);
+          }
+        } finally {
+          beat.cancel();
         }
       } catch (e) {
         // refused, timed out or broken: retry below
@@ -214,6 +236,7 @@ class Session {
   }
 
   void _onLine(String line) {
+    _heard.reset();
     final Msg m;
     try {
       m = Msg.parse(line);
@@ -235,6 +258,8 @@ class Session {
       case Denied(:final reason) when reason != 'version':
         if (state.value == LinkState.pairing) pairFailed.value = true;
         state.value = LinkState.pairing;
+      case Pong():
+        _laptopPongs = true;
       case Windows(:final items):
         windows.value = items;
       case Apps(:final items):
@@ -254,6 +279,11 @@ class Session {
         game.value = m;
       case Stats():
         stats.value = m;
+      case StatsHistory(:final items) when items.isNotEmpty:
+        statsHistory
+          ..clear()
+          ..addAll(items.take(items.length - 1));
+        stats.value = items.last; // its listener adds it and redraws
       case SystemStats():
         system.value = m;
       case SystemState():

@@ -33,7 +33,7 @@ void main() {
   late List<FakeLink> links;
   late Session session;
 
-  Session make({Duration retry = const Duration(milliseconds: 10), Duration iconTimeout = const Duration(milliseconds: 50)}) =>
+  Session make({Duration retry = const Duration(milliseconds: 10), Duration iconTimeout = const Duration(milliseconds: 50), Duration heartbeat = const Duration(seconds: 3), Duration deadAfter = const Duration(seconds: 9)}) =>
       Session(
         open: () async {
           final l = FakeLink();
@@ -43,6 +43,8 @@ void main() {
         store: store,
         retry: retry,
         iconTimeout: iconTimeout,
+        heartbeat: heartbeat,
+        deadAfter: deadAfter,
       );
 
   setUp(() async {
@@ -221,5 +223,45 @@ void main() {
     await store.save();
     final again = await Store.load(store.file);
     expect((again.token, again.device), ('tok', 'Tablet'));
+  });
+
+  test('stats history replaces what the graph had', () async {
+    Stats at(double cpu) => Stats(cpu: cpu, ramUsed: 1, ramTotal: 2, down: 0, up: 0);
+    session.start();
+    await settle();
+    links.single.receive(at(1));
+    links.single.receive(StatsHistory([at(2), at(3)]));
+    await settle();
+    expect(session.statsHistory.map((s) => s.cpu), [2, 3]);
+  });
+
+  group('heartbeat', () {
+    Future<FakeLink> up() async {
+      session = make(heartbeat: const Duration(milliseconds: 20), deadAfter: const Duration(milliseconds: 80));
+      session.start();
+      await settle();
+      return links.single;
+    }
+
+    test('pings the laptop while connected', () async {
+      final l = await up();
+      await Future<void>.delayed(const Duration(milliseconds: 70));
+      expect(l.sent.whereType<Ping>(), isNotEmpty);
+    });
+
+    test('a laptop that answered and then goes silent is dropped and reconnected', () async {
+      final l = await up();
+      l.receive(const Pong());
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      expect(l.closed, isTrue);
+      expect(links.length, greaterThan(1));
+    });
+
+    test('a laptop that never answers (an older Desk) is left alone', () async {
+      final l = await up();
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      expect(l.closed, isFalse);
+      expect(links.length, 1);
+    });
   });
 }

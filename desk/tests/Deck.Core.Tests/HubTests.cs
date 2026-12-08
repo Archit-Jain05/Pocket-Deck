@@ -123,4 +123,23 @@ public class HubTests
         Assert.Single(a.Sent);
         Assert.Empty(handler.Commands);
     }
+
+    [Fact] public async Task Subscribing_to_stats_brings_the_last_minute() {
+        var (hub, pairing, _, _, a) = Make.Hub();
+        await hub.OnLineAsync(a, PairWith(pairing.Open()));
+        for (var i = 0; i < 70; i++) hub.Remember(new Stats(i, null, null, null, 1, 2, 0, 0, null));
+        await hub.OnLineAsync(a, """{"t":"stats_sub","on":true}""");
+        var past = Assert.IsType<StatsHistory>(a.Sent.Last()).Items;
+        Assert.Equal(60, past.Count);
+        Assert.Equal(69, past[^1].Cpu);
+    }
+
+    [Fact] public async Task A_paired_phone_gets_a_pong_for_each_ping() {
+        var (hub, pairing, _, _, a) = Make.Hub();
+        await hub.OnLineAsync(a, PairWith(pairing.Open()));
+        Assert.False(hub.ExpectsPings(a));
+        await hub.OnLineAsync(a, """{"t":"ping"}""");
+        Assert.IsType<Pong>(a.Sent.Last());
+        Assert.True(hub.ExpectsPings(a));
+    }
 }

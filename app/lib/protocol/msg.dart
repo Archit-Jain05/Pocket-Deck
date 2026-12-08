@@ -39,6 +39,9 @@ sealed class Msg {
         'apps_get' => const AppsGet(),
         'mouse' => MouseCmd(op: j['op'] as String, dx: j['dx'] as int? ?? 0, dy: j['dy'] as int? ?? 0),
         'stats_sub' => StatsSub(j['on'] as bool),
+        'ping' => const Ping(),
+        'stats_history' => StatsHistory([for (final i in j['items'] as List) _fromJson({...i as Map<String, Object?>, 't': 'stats'}) as Stats]),
+        'pong' => const Pong(),
         'welcome' => Welcome(
             v: j['v'] as int,
             laptop: j['laptop'] as String,
@@ -174,6 +177,33 @@ class AppsGet extends Msg {
   String get t => 'apps_get';
   @override
   Map<String, Object?> get fields => const {};
+}
+
+/// Sent every few seconds; the laptop answers with [Pong]. Silence after that means the link died.
+class Ping extends Msg {
+  const Ping();
+  @override
+  String get t => 'ping';
+  @override
+  Map<String, Object?> get fields => const {};
+}
+
+class Pong extends Msg {
+  const Pong();
+  @override
+  String get t => 'pong';
+  @override
+  Map<String, Object?> get fields => const {};
+}
+
+/// The last minute of stats, oldest first, sent when the phone subscribes.
+class StatsHistory extends Msg {
+  const StatsHistory(this.items);
+  final List<Stats> items;
+  @override
+  String get t => 'stats_history';
+  @override
+  Map<String, Object?> get fields => {'items': [for (final s in items) s.fields]};
 }
 
 class StatsSub extends Msg {

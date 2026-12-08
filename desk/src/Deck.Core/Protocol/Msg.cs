@@ -20,6 +20,8 @@ namespace Deck.Core;
 [JsonDerivedType(typeof(BudsSub), "buds_sub")]
 [JsonDerivedType(typeof(BudsCmd), "buds_set")]
 [JsonDerivedType(typeof(BudsState), "buds_state")]
+[JsonDerivedType(typeof(Ping), "ping")]
+[JsonDerivedType(typeof(Pong), "pong")]
 [JsonDerivedType(typeof(Welcome), "welcome")]
 [JsonDerivedType(typeof(Denied), "denied")]
 [JsonDerivedType(typeof(Windows), "windows")]
@@ -28,6 +30,7 @@ namespace Deck.Core;
 [JsonDerivedType(typeof(VolumeState), "volume_state")]
 [JsonDerivedType(typeof(Game), "game")]
 [JsonDerivedType(typeof(Stats), "stats")]
+[JsonDerivedType(typeof(StatsHistory), "stats_history")]
 [JsonDerivedType(typeof(SystemStats), "system")]
 [JsonDerivedType(typeof(Error), "error")]
 [JsonDerivedType(typeof(CommandsGet), "commands_get")]
@@ -49,6 +52,9 @@ public abstract record Msg;
 
 // Phone → laptop
 public sealed record Hello(int V, string Device, string? Token = null) : Msg;
+/// <summary>Every few seconds from the phone; the laptop answers with <see cref="Pong"/>, so both sides can tell a silent dead link from a quiet one.</summary>
+public sealed record Ping : Msg;
+public sealed record Pong : Msg;
 public sealed record Pair(string Code, string Device) : Msg;
 public sealed record Launch(string Id) : Msg;
 public sealed record WindowCmd(long Hwnd, string Op, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Tab = null) : Msg; // toggle | front | minimise | close | a snap; Tab: a terminal's tab
@@ -70,6 +76,8 @@ public sealed record Icon(string Key, string Png) : Msg;
 public sealed record VolumeState(double Level, bool Muted) : Msg;
 public sealed record Game(string State, string Name, int Pid) : Msg;  // started | ended
 public sealed record Stats(double Cpu, double? Gpu, double? CpuTemp, double? GpuTemp, long RamUsed, long RamTotal, double Down, double Up, double? Fps) : Msg;
+/// <summary>The last minute of stats, oldest first, for a phone that has just asked for them.</summary>
+public sealed record StatsHistory(IReadOnlyList<Stats> Items) : Msg;
 public sealed record Error(string Message) : Msg;
 public sealed record MediaState(string State, string Title, string Artist, string App, double Position, double Duration, bool CanSeek, string? Art = null) : Msg; // playing | paused | stopped
 

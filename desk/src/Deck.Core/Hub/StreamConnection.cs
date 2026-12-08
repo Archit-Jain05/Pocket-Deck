@@ -3,11 +3,14 @@ using System.Text;
 namespace Deck.Core;
 
 /// One client over any byte stream (TCP socket, RFCOMM socket).
-public sealed class StreamConnection(string id, Stream stream, TimeSpan? sendLimit = null) : IConnection
+public sealed class StreamConnection(string id, Stream stream, TimeSpan? sendLimit = null, TimeSpan? idleLimit = null) : IConnection
 {
     // A phone that vanished without closing (Bluetooth does this) can leave a write
     // waiting for ever, and the broadcasts behind it with it.
     readonly TimeSpan _limit = sendLimit ?? TimeSpan.FromSeconds(5);
+    // A phone that pings every few seconds and then goes quiet has lost the link without closing it:
+    // let go, so it can reconnect (Bluetooth would otherwise keep the dead socket and refuse a new one).
+    readonly TimeSpan _idle = idleLimit ?? TimeSpan.FromSeconds(12);
     readonly SemaphoreSlim _write = new(1, 1);
 
     public string Id => id;
@@ -40,7 +43,7 @@ public sealed class StreamConnection(string id, Stream stream, TimeSpan? sendLim
         try
         {
             int n;
-            while ((n = await stream.ReadAsync(buf)) > 0)
+            while ((n = await (hub.ExpectsPings(this) ? stream.ReadAsync(buf).AsTask().WaitAsync(_idle) : stream.ReadAsync(buf).AsTask())) > 0)
                 foreach (var line in framer.Push(buf.AsSpan(0, n)))
                     await hub.OnLineAsync(this, line);
         }

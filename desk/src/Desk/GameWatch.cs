@@ -83,7 +83,8 @@ public sealed class GameWatch(Hub hub, Handler handler, ForegroundProbe probe, P
                     await hub.BroadcastAsync(game);
                 }
 
-                if (hub.Subscribers == 0 && handler.CurrentGame is null)
+                // Measured whenever a phone is connected, so the graphs have a past; sent only when wanted.
+                if (!hub.AnyPaired && handler.CurrentGame is null)
                 {
                     statsIdle = true;
                     ReleaseIdleMetrics();
@@ -92,7 +93,14 @@ public sealed class GameWatch(Hub hub, Handler handler, ForegroundProbe probe, P
                 var metrics = Metrics();
                 if (statsIdle) metrics.Restart();
                 statsIdle = false;
-                await hub.BroadcastAsync(metrics.Sample(presentMon.Fps()));
+                var stats = metrics.Sample(presentMon.Fps());
+                hub.Remember(stats);
+                if (hub.Subscribers == 0 && handler.CurrentGame is null)
+                {
+                    metrics.DropDetails();
+                    continue;
+                }
+                await hub.BroadcastAsync(stats);
                 // The rest is only worth reading for a phone that asked.
                 if (hub.Subscribers > 0) await hub.BroadcastAsync(metrics.Details(presentMon.WorstFrameMs()));
                 else metrics.DropDetails();
