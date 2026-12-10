@@ -25,6 +25,8 @@ sealed class FakeSources : IWidgetSources
     public bool SwitchWorks = true;
     public IReadOnlyList<ClaudeSession> ClaudeSessions() => [.. Sessions];
     public string? StartClaude(string folder, string? resume) { if (StartProblem is null) Started.Add((folder, resume)); return StartProblem; }
+    public string? DeleteProblem;
+    public string? DeleteClaude(string id) { if (DeleteProblem is null) Sessions.RemoveAll(s => s.Id == id); return DeleteProblem; }
     public Task<bool> CswapSwitchAsync(int number) { if (SwitchWorks) Switched.Add(number); return Task.FromResult(SwitchWorks); }
 
     public string? Read(string name) { Reads++; return Registry.GetValueOrDefault(name); }

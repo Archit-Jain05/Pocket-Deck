@@ -141,6 +141,34 @@ public class ClaudeServiceTests
         Assert.Equal([(@"D:\Work\p1", "id1"), (@"D:\Work\p1", null)], source.Started);
     }
 
+    [Fact] public async Task A_new_session_starts_in_the_folder_last_worked_in() {
+        var (service, source, phone, _) = Make();
+        await service.OnCommandAsync(phone, new ClaudeStart(""));
+        Assert.Equal([(@"D:\Work\p1", (string?)null)], source.Started);
+    }
+
+    [Fact] public async Task Delete_removes_only_a_listed_session_and_watchers_see_it_go() {
+        var (service, source, phone, _) = Make();
+        source.Sessions.Add(Session(2));
+        await service.OnCommandAsync(phone, new WidgetSub("claude", true));
+        await service.TickAsync();
+        await service.OnCommandAsync(phone, new ClaudeDelete("nope"));
+        Assert.IsType<Error>(phone.Sent.Last());
+        Assert.Equal(2, source.Sessions.Count);
+        await service.OnCommandAsync(phone, new ClaudeDelete("id2"));
+        await service.TickAsync();
+        Assert.Equal(["id1"], source.Sessions.Select(s => s.Id));
+        Assert.Equal(["Chat 1"], Names(phone.Sent.Last()));
+    }
+
+    [Fact] public async Task A_delete_that_fails_says_why() {
+        var (service, source, phone, _) = Make();
+        source.DeleteProblem = "The laptop couldn't delete that conversation.";
+        await service.OnCommandAsync(phone, new ClaudeDelete("id1"));
+        Assert.Equal(source.DeleteProblem, Assert.IsType<Error>(phone.Sent.Single()).Message);
+        Assert.Single(source.Sessions);
+    }
+
     [Fact] public async Task A_start_that_fails_says_why() {
         var (service, source, phone, _) = Make();
         source.StartProblem = "Windows Terminal isn't installed on the laptop.";

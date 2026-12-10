@@ -66,6 +66,8 @@ public sealed class PulseSources : IWidgetSources
     public string? StartClaude(string folder, string? resume) => ClaudeSource.Start(folder, resume, Find("claude.exe"),
         Find("pwsh.exe") ?? Installed(@"PowerShell\7\pwsh.exe"));
 
+    public string? DeleteClaude(string id) => ClaudeSource.Delete(id);
+
     static string? Installed(string under) =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), under) is var p && File.Exists(p) ? p : null;
 

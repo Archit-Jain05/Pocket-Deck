@@ -73,6 +73,32 @@ static class ClaudeSource
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
+    /// Sends a session's file (and its folder of side files) to the Recycle Bin, so a delete can be undone
+    /// from the laptop. Only a session id (a GUID) is accepted, never a path. Null on success, else what's wrong.
+    public static string? Delete(string id)
+    {
+        if (!Guid.TryParseExact(id, "D", out _)) return "That isn't a session.";
+        var root = Path.Combine(Home, ".claude", "projects");
+        try
+        {
+            var file = Directory.Exists(root)
+                ? new DirectoryInfo(root).EnumerateDirectories().Select(d => Path.Combine(d.FullName, id + ".jsonl")).FirstOrDefault(File.Exists)
+                : null;
+            if (file is null) return "That conversation is already gone.";
+            Log($"delete {id}");
+            Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(file, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+            var side = Path.Combine(Path.GetDirectoryName(file)!, id);
+            if (Directory.Exists(side))
+                Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(side, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            Log($"delete failed: {e.GetType().Name} {e.Message}");
+            return "The laptop couldn't delete that conversation.";
+        }
+    }
+
     /// Opens a Windows Terminal in [folder] running Claude Code, as the user
     /// (never elevated). Null on success, else what's wrong.
     public static string? Start(string folder, string? resume, string? claude, string? shell)

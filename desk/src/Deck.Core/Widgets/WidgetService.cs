@@ -47,11 +47,28 @@ public sealed class WidgetService(IWidgetSources source, Func<IConnection, bool>
                 _wake.Release();
                 break;
 
+            case ClaudeStart { Id: "" }: // the phone's New session tile: where you last worked, else your home folder
+                if (source.StartClaude(Sessions().FirstOrDefault()?.Folder ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), null) is { } trouble)
+                    await from.SendAsync(new Error(trouble));
+                break;
+
             case ClaudeStart s:
                 if (Sessions().FirstOrDefault(c => c.Id == s.Id) is not { } chat)
                     await from.SendAsync(new Error("That session isn't on the laptop's list any more."));
                 else if (source.StartClaude(chat.Folder, s.Resume ? chat.Id : null) is { } problem)
                     await from.SendAsync(new Error(problem));
+                break;
+
+            case ClaudeDelete d:
+                if (Sessions().FirstOrDefault(c => c.Id == d.Id) is not { } doomed)
+                    await from.SendAsync(new Error("That session isn't on the laptop's list any more."));
+                else if (source.DeleteClaude(doomed.Id) is { } failure)
+                    await from.SendAsync(new Error(failure));
+                else
+                {
+                    lock (_gate) _sessions = null; // gone from every watching phone
+                    _wake.Release();
+                }
                 break;
 
             case RepoOpen r:

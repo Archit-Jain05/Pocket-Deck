@@ -9,6 +9,7 @@ final _widgetTypes = <String, Msg Function(Map<String, Object?>)>{
   'claude': (j) => ClaudeState(_list(j['sessions'], ClaudeSession.fromJson)),
   'claude_start': (j) => ClaudeStart(j['id'] as String, resume: j['resume'] as bool),
   'claude_close': (j) => ClaudeClose(j['id'] as String),
+  'claude_delete': (j) => ClaudeDelete(j['id'] as String),
   'claude_switch': (j) => ClaudeSwitch(j['number'] as int),
   'github': (j) => GitHubState(
         available: j['available'] as bool,
@@ -81,6 +82,16 @@ class ClaudeClose extends Msg {
   final String id;
   @override
   String get t => 'claude_close';
+  @override
+  Map<String, Object?> get fields => {'id': id};
+}
+
+/// Delete a listed session; the laptop sends its conversation to the Recycle Bin.
+class ClaudeDelete extends Msg {
+  const ClaudeDelete(this.id);
+  final String id;
+  @override
+  String get t => 'claude_delete';
   @override
   Map<String, Object?> get fields => {'id': id};
 }

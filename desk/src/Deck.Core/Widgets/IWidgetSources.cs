@@ -24,6 +24,9 @@ public interface IWidgetSources
     /// Opens Claude Code in a folder, reopening session [resume] if given. Null on success, else what's wrong.
     string? StartClaude(string folder, string? resume);
 
+    /// Moves session [id]'s saved conversation to the Recycle Bin. Null on success, else what's wrong.
+    string? DeleteClaude(string id);
+
     /// The GitHub CLI's reply to GitHubParser.Query, or null if it can't be had.
     Task<string?> GitHubAsync();
 

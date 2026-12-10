@@ -15,6 +15,9 @@ public sealed record TodoTick(string Id, bool Done) : WidgetMsg;
 /// a new one starts in its folder.
 public sealed record ClaudeStart(string Id, bool Resume = false) : WidgetMsg;
 
+/// Delete a listed session: its conversation goes to the laptop's Recycle Bin.
+public sealed record ClaudeDelete(string Id) : WidgetMsg;
+
 /// Make a listed cswap account (by its number) the active one.
 public sealed record ClaudeSwitch(int Number) : WidgetMsg;
 
