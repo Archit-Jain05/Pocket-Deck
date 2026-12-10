@@ -25,6 +25,9 @@ class Store {
   /// The dock clock's weather city; null: no weather, nothing goes online.
   Place? place;
 
+  /// The home server's dashboard address (its widget key is in secure storage, not here).
+  String? serverAddress;
+
   /// The Bluetooth device to fall back to when there's no cable, and its name.
   String? btAddress, btName;
 
@@ -76,6 +79,7 @@ class Store {
       }
       s.trackpadSpeed.value = ((j['trackpadSpeed'] as num?)?.toDouble() ?? 1).clamp(0.5, 2.5);
       s.place = Place.fromJson(j['place']);
+      s.serverAddress = j['serverAddress'] as String?;
       try {
         if (j['wifi'] case final Map<String, Object?> w) s.wifi = WifiInfo.fromJson(w);
       } on TypeError {
@@ -101,7 +105,7 @@ class Store {
   /// Saves what's here now. Saves run one after another in the order asked
   /// (callers often don't wait), so the last one asked for is what's kept.
   Future<void> save() {
-    final json = jsonEncode({'token': token, 'device': device, 'btAddress': btAddress, 'btName': btName, 'showAppLabels': showAppLabels.value, 'stayBright': stayBright.value, 'trackpadSpeed': trackpadSpeed.value, 'pagesOpen': pagesOpen.value, 'showLyrics': showLyrics.value, 'cassette': cassette.value, 'clockFace': clockFace.value, 'clockLooks': clockLooks, 'layout': layout?.toJson(), 'place': place?.toJson(), 'wifi': wifi?.toJson(), 'bluetooth': bluetooth});
+    final json = jsonEncode({'token': token, 'device': device, 'btAddress': btAddress, 'btName': btName, 'showAppLabels': showAppLabels.value, 'stayBright': stayBright.value, 'trackpadSpeed': trackpadSpeed.value, 'pagesOpen': pagesOpen.value, 'showLyrics': showLyrics.value, 'cassette': cassette.value, 'clockFace': clockFace.value, 'clockLooks': clockLooks, 'layout': layout?.toJson(), 'place': place?.toJson(), 'serverAddress': serverAddress, 'wifi': wifi?.toJson(), 'bluetooth': bluetooth});
     return _saving = _saving.catchError((Object _) {}).then((_) => _write(json));
   }
 
