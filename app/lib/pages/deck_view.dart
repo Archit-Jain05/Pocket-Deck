@@ -18,6 +18,7 @@ import 'ai_limits_page.dart';
 import 'batteries_page.dart';
 import 'custom_page.dart';
 import 'buds_page.dart';
+import 'server_page.dart';
 import 'github_page.dart';
 import 'media_page.dart';
 import 'page_wheel.dart';
@@ -47,12 +48,18 @@ class DeckViewState extends State<DeckView> {
   late var _controller = PageController(initialPage: _raw(0));
   int get _n => math.max(1, _shown.length);
   int _raw(int place) => _n * _loops + place;
-  int get _rawNow => _controller.hasClients && _controller.position.hasPixels ? _controller.page!.round() : _raw(page.value);
+  int get _rawNow => _controller.hasClients && _controller.position.hasPixels
+      ? _controller.page!.round()
+      : _raw(page.value);
   final page = ValueNotifier(0);
   late Layout layout = widget.layout..addMediaPage();
   final _switch = GameSwitch();
-  final _mediaSwitch = GameSwitch(); // the same idea; a running game comes first
-  late final _playback = Playback(onStart: _mediaStarted, onStop: _mediaStopped);
+  final _mediaSwitch =
+      GameSwitch(); // the same idea; a running game comes first
+  late final _playback = Playback(
+    onStart: _mediaStarted,
+    onStop: _mediaStopped,
+  );
   var _jumping = false; // a page change of ours, not the user's
   var _movedInGame = false;
   var _mediaOwed = false; // media should have the screen once the game ends
@@ -76,7 +83,9 @@ class DeckViewState extends State<DeckView> {
   /// or had one a moment ago: a player between tracks can drop it briefly.
   bool get _mediaActive {
     final m = session.media.value;
-    return _playback.on || (m != null && (m.state != 'stopped' || m.app.isNotEmpty || m.title.isNotEmpty));
+    return _playback.on ||
+        (m != null &&
+            (m.state != 'stopped' || m.app.isNotEmpty || m.title.isNotEmpty));
   }
 
   var _mediaWas = false;
@@ -113,7 +122,11 @@ class DeckViewState extends State<DeckView> {
     final to = _rawNow + (call.arguments as int);
     buzz();
     // yours, as a swipe would be: the switches leave you there
-    await _controller.animateToPage(to, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
+    await _controller.animateToPage(
+      to,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   /// Moves to a page without the user swiping (the game and media switches use this).
@@ -121,7 +134,9 @@ class DeckViewState extends State<DeckView> {
     final last = _shown.length - 1;
     if (index < 0 || last < 0 || !_controller.hasClients) return;
     _jumping = true;
-    _controller.jumpToPage(_rawNow - _rawNow % _n + math.min(index, last)); // past the end: that page has gone
+    _controller.jumpToPage(
+      _rawNow - _rawNow % _n + math.min(index, last),
+    ); // past the end: that page has gone
     _jumping = false;
   }
 
@@ -163,7 +178,10 @@ class DeckViewState extends State<DeckView> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final p = _controller.hasClients ? _controller.position : null;
-      if (tries > 0 && (p == null || !p.hasContentDimensions || p.maxScrollExtent + 1 < index * p.viewportDimension)) {
+      if (tries > 0 &&
+          (p == null ||
+              !p.hasContentDimensions ||
+              p.maxScrollExtent + 1 < index * p.viewportDimension)) {
         _whenPagerHas(index, then, tries - 1);
       } else {
         then();
@@ -177,7 +195,9 @@ class DeckViewState extends State<DeckView> {
       _mediaOwed = true;
       return;
     }
-    if (_mediaSwitch.started(current: page.value, statsIndex: layout.mediaIndex) case final to?) jumpTo(to);
+    if (_mediaSwitch.started(current: page.value, statsIndex: layout.mediaIndex)
+        case final to?)
+      jumpTo(to);
   }
 
   /// Back to where the switch to media came from, unless you moved since.
@@ -195,7 +215,13 @@ class DeckViewState extends State<DeckView> {
       // Taking over from media: the game goes back to where media would have.
       final under = _mediaSwitch.ended(current: page.value);
       _mediaOwed = under != null;
-      jumpTo(_switch.started(current: under ?? page.value, statsIndex: layout.statsIndex) ?? layout.statsIndex);
+      jumpTo(
+        _switch.started(
+              current: under ?? page.value,
+              statsIndex: layout.statsIndex,
+            ) ??
+            layout.statsIndex,
+      );
     } else if (g.state == 'ended' && _gamePid != null) {
       _gamePid = null;
       if (_switch.ended(current: page.value) case final to?) jumpTo(to);
@@ -215,8 +241,14 @@ class DeckViewState extends State<DeckView> {
   /// page shows its dashboard face.
   void _syncStats() {
     final shown = _shown, at = page.value;
-    final dash = at < shown.length && shown[at].kind == PageKind.clock && session.store.clockFace.value == 'dash';
-    final want = (at < shown.length && shown[at].kind == PageKind.stats) || _gameOn || dash;
+    final dash =
+        at < shown.length &&
+        shown[at].kind == PageKind.clock &&
+        session.store.clockFace.value == 'dash';
+    final want =
+        (at < shown.length && shown[at].kind == PageKind.stats) ||
+        _gameOn ||
+        dash;
     if (want == _subscribed) return;
     _subscribed = want;
     session.send(StatsSub(want));
@@ -240,7 +272,12 @@ class DeckViewState extends State<DeckView> {
   }
 
   Future<void> _editPages() async {
-    final edited = await editPages(context, layout, appLabels: session.store.showAppLabels, onSettingChanged: () => session.store.save());
+    final edited = await editPages(
+      context,
+      layout,
+      appLabels: session.store.showAppLabels,
+      onSettingChanged: () => session.store.save(),
+    );
     if (edited == null || !mounted) return;
     setState(() => layout = edited..addMediaPage());
     _newPager(math.min(page.value, math.max(0, _shown.length - 1)));
@@ -248,28 +285,80 @@ class DeckViewState extends State<DeckView> {
   }
 
   Widget _page(DeckPage p) => switch (p.kind) {
-    PageKind.pinned => PinnedPage(key: ValueKey(p.id), session: widget.session, page: p, onChanged: (_) => _save(), editing: pinnedEditing),
-    PageKind.windows => WindowsPage(key: ValueKey(p.id), session: widget.session),
+    PageKind.pinned => PinnedPage(
+      key: ValueKey(p.id),
+      session: widget.session,
+      page: p,
+      onChanged: (_) => _save(),
+      editing: pinnedEditing,
+    ),
+    PageKind.windows => WindowsPage(
+      key: ValueKey(p.id),
+      session: widget.session,
+    ),
     PageKind.stats => StatsPage(key: ValueKey(p.id), session: widget.session),
-    PageKind.custom => CustomPage(key: ValueKey(p.id), session: widget.session, page: p, onChanged: (_) => _save()),
-    PageKind.workflows => WorkflowsPage(key: ValueKey(p.id), session: widget.session, page: p, onChanged: (_) => _save()),
+    PageKind.custom => CustomPage(
+      key: ValueKey(p.id),
+      session: widget.session,
+      page: p,
+      onChanged: (_) => _save(),
+    ),
+    PageKind.workflows => WorkflowsPage(
+      key: ValueKey(p.id),
+      session: widget.session,
+      page: p,
+      onChanged: (_) => _save(),
+    ),
     PageKind.clock => ClockPage(key: ValueKey(p.id), session: widget.session),
     PageKind.system => SystemPage(key: ValueKey(p.id), session: widget.session),
     PageKind.media => MediaPage(key: ValueKey(p.id), session: widget.session),
-    PageKind.aiLimits => AiLimitsPage(key: ValueKey(p.id), session: widget.session),
-    PageKind.batteries => BatteriesPage(key: ValueKey(p.id), session: widget.session),
+    PageKind.aiLimits => AiLimitsPage(
+      key: ValueKey(p.id),
+      session: widget.session,
+    ),
+    PageKind.batteries => BatteriesPage(
+      key: ValueKey(p.id),
+      session: widget.session,
+    ),
     PageKind.todo => TodoPage(key: ValueKey(p.id), session: widget.session),
     PageKind.claude => ClaudePage(key: ValueKey(p.id), session: widget.session),
     PageKind.github => GitHubPage(key: ValueKey(p.id), session: widget.session),
     PageKind.buds => BudsPage(key: ValueKey(p.id), session: widget.session),
+    PageKind.server => ServerPage(key: ValueKey(p.id), session: widget.session),
   };
+
+  /// Long press the title, then slide: the finger's place along the screen is the page, like a scrollbar
+  /// that turns pages at once. Letting go leaves you there.
+  final _scrubbing = ValueNotifier(false);
+  int _scrubbed = -1;
+
+  void _scrubTo(double x) {
+    final w = MediaQuery.sizeOf(context).width;
+    if (w <= 0 || !_controller.hasClients) return;
+    final to = (x / w * _n).floor().clamp(0, _n - 1);
+    if (to == _scrubbed) return;
+    _scrubbed = to;
+    buzz();
+    _controller.jumpToPage(_rawNow - _rawNow % _n + to);
+  }
+
+  void _scrubStart(LongPressStartDetails d) {
+    _scrubbing.value = true;
+    _scrubbed = -1;
+    buzz();
+    _scrubTo(d.globalPosition.dx);
+  }
+
+  void _scrubEnd() => _scrubbing.value = false;
 
   /// The page wheel, from the title: the chosen page, as yours (the switches leave you there).
   Future<void> _openWheel(List<DeckPage> shown, int at) async {
     final to = await pickPage(context, shown, at, kindIcon);
     if (!mounted) return;
-    if (to == editPagesChoice) return _editPages(); // the small icon in the dial's corner
-    if (to != null && _controller.hasClients) _controller.jumpToPage(_rawNow - _rawNow % _n + to);
+    if (to == editPagesChoice)
+      return _editPages(); // the small icon in the dial's corner
+    if (to != null && _controller.hasClients)
+      _controller.jumpToPage(_rawNow - _rawNow % _n + to);
   }
 
   @override
@@ -282,6 +371,7 @@ class DeckViewState extends State<DeckView> {
     _playback.dispose();
     _controller.dispose();
     page.dispose();
+    _scrubbing.dispose();
     pinnedEditing.dispose();
     super.dispose();
   }
@@ -290,37 +380,94 @@ class DeckViewState extends State<DeckView> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return SafeArea(
-      // One slim bar on top (page icons · title · buttons), so the tiles get the height.
-      // The clock has the whole screen: its bar slides away there, and stays away.
-      child: Column(
+      child: Stack(
         children: [
-          ListenableBuilder(
-            listenable: page,
-            builder: (context, bar) => ClipRect(
-              child: AnimatedAlign(
-                key: const ValueKey('deck-bar'),
-                duration: const Duration(milliseconds: 240),
-                curve: Curves.easeOutCubic,
-                alignment: Alignment.bottomCenter,
-                heightFactor: _onClock ? 0 : 1,
-                child: bar,
+          _deck(t),
+          // While scrubbing: a track of dots, one per page, the current one lit.
+          Positioned(
+            top: 56,
+            left: 24,
+            right: 24,
+            child: IgnorePointer(
+              child: ValueListenableBuilder(
+                valueListenable: _scrubbing,
+                builder: (context, on, _) => AnimatedOpacity(
+                  opacity: on ? 1 : 0,
+                  duration: const Duration(milliseconds: 120),
+                  child: ValueListenableBuilder(
+                    valueListenable: page,
+                    builder: (context, at, _) => Container(
+                      key: const ValueKey('page-scrub'),
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: const Color(0xE61A1B1E),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: C.line),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          for (var i = 0; i < _shown.length; i++)
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 100),
+                              width: i == at ? 18 : 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: i == at ? C.accent : C.muted,
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: ValueListenableBuilder(
-                valueListenable: page,
-                builder: (context, at, _) {
-                  final shown = _shown;
-                  final current = at < shown.length ? shown[at] : null;
-                  return Row(
-                    children: [
-                      const Spacer(),
-                      // The title opens the page wheel: spin to a page and tap it.
-                      Semantics(
-                        button: true,
-                        label: '${current?.title ?? ''}: choose a page',
-                        excludeSemantics: true,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _deck(TextTheme t) {
+    // One slim bar on top (page icons · title · buttons), so the tiles get the height.
+    // The clock has the whole screen: its bar slides away there, and stays away.
+    return Column(
+      children: [
+        ListenableBuilder(
+          listenable: page,
+          builder: (context, bar) => ClipRect(
+            child: AnimatedAlign(
+              key: const ValueKey('deck-bar'),
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.bottomCenter,
+              heightFactor: _onClock ? 0 : 1,
+              child: bar,
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: ValueListenableBuilder(
+              valueListenable: page,
+              builder: (context, at, _) {
+                final shown = _shown;
+                final current = at < shown.length ? shown[at] : null;
+                return Row(
+                  children: [
+                    const Spacer(),
+                    // The title opens the page wheel: spin to a page and tap it.
+                    Semantics(
+                      button: true,
+                      label: '${current?.title ?? ''}: choose a page',
+                      excludeSemantics: true,
+                      child: GestureDetector(
+                        onLongPressStart: _scrubStart,
+                        onLongPressMoveUpdate: (d) =>
+                            _scrubTo(d.globalPosition.dx),
+                        onLongPressEnd: (_) => _scrubEnd(),
+                        onLongPressCancel: _scrubEnd,
                         child: InkWell(
                           key: const ValueKey('page-title'),
                           borderRadius: BorderRadius.circular(12),
@@ -331,89 +478,125 @@ class DeckViewState extends State<DeckView> {
                               mainAxisSize: MainAxisSize.min,
                               spacing: 8,
                               children: [
-                                const SizedBox(width: 16), // balances the chevron, so the title stays centred
+                                const SizedBox(
+                                  width: 16,
+                                ), // balances the chevron, so the title stays centred
                                 Flexible(
-                                  child: Text(current?.title ?? '', style: t.titleLarge, overflow: TextOverflow.ellipsis),
+                                  child: Text(
+                                    current?.title ?? '',
+                                    style: t.titleLarge,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
-                                const Icon(LucideIcons.chevronDown, size: 16, color: C.muted),
+                                const Icon(
+                                  LucideIcons.chevronDown,
+                                  size: 16,
+                                  color: C.muted,
+                                ),
                               ],
                             ),
                           ),
                         ),
                       ),
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              spacing: 8,
-                              children: [
-                                if (current?.kind == PageKind.pinned)
-                                  ValueListenableBuilder(
-                                    valueListenable: pinnedEditing,
-                                    // no pencil: a long press on an app starts editing, and this tick
-                                    // is only there while editing, to finish
-                                    builder: (context, editing, _) => !editing
-                                        ? const SizedBox.shrink()
-                                        : IconButton(
-                                            tooltip: 'Done editing',
-                                            style: roundButton().copyWith(fixedSize: const WidgetStatePropertyAll(Size.square(32)), minimumSize: const WidgetStatePropertyAll(Size.square(32))),
-                                            padding: EdgeInsets.zero,
-                                            icon: const Icon(LucideIcons.check, size: 16, color: C.accent),
-                                            onPressed: () {
-                                              pinnedEditing.value = false;
-                                            },
+                    ),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: 8,
+                            children: [
+                              if (current?.kind == PageKind.pinned)
+                                ValueListenableBuilder(
+                                  valueListenable: pinnedEditing,
+                                  // no pencil: a long press on an app starts editing, and this tick
+                                  // is only there while editing, to finish
+                                  builder: (context, editing, _) => !editing
+                                      ? const SizedBox.shrink()
+                                      : IconButton(
+                                          tooltip: 'Done editing',
+                                          style: roundButton().copyWith(
+                                            fixedSize:
+                                                const WidgetStatePropertyAll(
+                                                  Size.square(32),
+                                                ),
+                                            minimumSize:
+                                                const WidgetStatePropertyAll(
+                                                  Size.square(32),
+                                                ),
                                           ),
-                                  ),
-                                IconButton(
-                                  tooltip: 'Trackpad',
+                                          padding: EdgeInsets.zero,
+                                          icon: const Icon(
+                                            LucideIcons.check,
+                                            size: 16,
+                                            color: C.accent,
+                                          ),
+                                          onPressed: () {
+                                            pinnedEditing.value = false;
+                                          },
+                                        ),
+                                ),
+                              IconButton(
+                                tooltip: 'Trackpad',
+                                style: roundButton(),
+                                icon: const Icon(LucideIcons.mouse, size: 20),
+                                onPressed: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) =>
+                                          TrackpadScreen(session: session),
+                                    ),
+                                  );
+                                },
+                              ),
+                              ValueListenableBuilder(
+                                valueListenable: session.store.stayBright,
+                                builder: (context, locked, _) => IconButton(
+                                  tooltip: locked
+                                      ? 'Let the screen dim'
+                                      : 'Keep the screen bright',
                                   style: roundButton(),
-                                  icon: const Icon(LucideIcons.mouse, size: 20),
+                                  icon: Icon(
+                                    locked
+                                        ? LucideIcons.lock
+                                        : LucideIcons.lockOpen,
+                                    size: 20,
+                                    color: locked ? C.accent : C.text,
+                                  ),
                                   onPressed: () {
-                                    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TrackpadScreen(session: session)));
+                                    session.store.stayBright.value = !locked;
+                                    session.store.save();
                                   },
                                 ),
-                                ValueListenableBuilder(
-                                  valueListenable: session.store.stayBright,
-                                  builder: (context, locked, _) => IconButton(
-                                    tooltip: locked ? 'Let the screen dim' : 'Keep the screen bright',
-                                    style: roundButton(),
-                                    icon: Icon(locked ? LucideIcons.lock : LucideIcons.lockOpen, size: 20, color: locked ? C.accent : C.text),
-                                    onPressed: () {
-                                      session.store.stayBright.value = !locked;
-                                      session.store.save();
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ),
-          Expanded(
-            child: Builder(
-              builder: (context) {
-                final shown = _shown;
-                return PageView.builder(
-                  key: ValueKey(_controller),
-                  controller: _controller,
-                  onPageChanged: _onPage,
-                  // no end: the pages come round again
-                  itemBuilder: (context, raw) => _page(shown[raw % shown.length]),
+                    ),
+                  ],
                 );
               },
             ),
           ),
-        ],
-      ),
+        ),
+        Expanded(
+          child: Builder(
+            builder: (context) {
+              final shown = _shown;
+              return PageView.builder(
+                key: ValueKey(_controller),
+                controller: _controller,
+                onPageChanged: _onPage,
+                // no end: the pages come round again
+                itemBuilder: (context, raw) => _page(shown[raw % shown.length]),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }
