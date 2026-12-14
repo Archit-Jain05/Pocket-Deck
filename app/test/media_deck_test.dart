@@ -49,9 +49,9 @@ void main() {
     expect(Layout.fromJson(old.toJson()).mediaIndex, 1);
   });
 
-  test('the media page is kept last, with its name', () {
+  test('the media page stays where it was put, with its name', () {
     final layout = Layout([DeckPage(id: 'm', kind: PageKind.media, title: 'Music'), DeckPage(id: 'p', kind: PageKind.pinned, title: 'Pinned')])..addMediaPage();
-    expect(layout.pages.map((p) => p.title), ['Pinned', 'Music']);
+    expect(layout.pages.map((p) => p.title), ['Music', 'Pinned']);
   });
 
   testWidgets('a deck with an old layout shows the media page when something plays', (tester) async {

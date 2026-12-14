@@ -2,11 +2,12 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../look/look.dart';
 import '../session.dart';
 
-enum ThingKind { mug, coil, plane }
+enum ThingKind { mug, coil, lamp }
 
 /// Something in the runner's way. Sizes are in the game's own units: the world is
 /// 100 high on every screen, and as wide as the screen's shape makes it.
@@ -14,11 +15,12 @@ class Thing {
   Thing(this.kind, this.x);
   final ThingKind kind;
   double x;
-  double get width => switch (kind) { ThingKind.mug => 7, ThingKind.coil => 12, ThingKind.plane => 11 };
-  double get height => switch (kind) { ThingKind.mug => 10, ThingKind.coil => 6, ThingKind.plane => 5 };
+  double get width => switch (kind) { ThingKind.mug => 7, ThingKind.coil => 12, ThingKind.lamp => 11 };
+  double get height => switch (kind) { ThingKind.mug => 10, ThingKind.coil => 6, ThingKind.lamp => 92 };
 
-  /// Off the ground: a plane passes over a runner who stays down.
-  double get bottom => kind == ThingKind.plane ? 17 : 0;
+  /// Off the ground: a lamp hangs to head height from the ceiling, so the only
+  /// way past is under it.
+  double get bottom => kind == ThingKind.lamp ? 8.5 : 0;
 }
 
 /// Cat Hop's rules, apart from the drawing.
@@ -26,17 +28,21 @@ class CatHop {
   CatHop([Random? random]) : _random = random ?? Random();
   final Random _random;
 
-  static const runnerX = 20.0, size = 11.0, _jump = 165.0, _gravity = 520.0, _slack = 1.5;
+  static const runnerX = 20.0, size = 11.0, duckSize = 7.0, topSpeed = 180.0, _jump = 165.0, _gravity = 520.0, _slack = 1.5;
 
   var y = 0.0;
   var _rise = 0.0;
   var speed = 70.0;
+  var duck = false;
   var distance = 0.0;
   var over = false;
   final things = <Thing>[];
   var _next = 0.0; // how far to run before the next thing comes in
 
   int get score => distance ~/ 10;
+
+  /// How tall the cat is now.
+  double get height => duck && y == 0 ? duckSize : size;
 
   void jump() {
     if (!over && y == 0) _rise = _jump;
@@ -45,10 +51,10 @@ class CatHop {
   /// Moves on [dt] seconds; things come in at [width], the right edge.
   void step(double dt, double width) {
     if (over) return;
-    speed = min(150, speed + dt * 1.2);
+    speed = min(topSpeed, speed + dt * 2.5); // faster and faster
     distance += speed * dt;
     y += _rise * dt;
-    _rise -= _gravity * dt;
+    _rise -= _gravity * (duck ? 2.5 : 1) * dt; // ducking in the air drops the cat
     if (y <= 0) y = _rise = 0;
 
     for (final t in things) {
@@ -66,7 +72,7 @@ class CatHop {
         t.x + _slack < runnerX + size &&
         t.x + t.width - _slack > runnerX &&
         y + _slack < t.bottom + t.height &&
-        y + size - _slack > t.bottom);
+        y + height - _slack > t.bottom);
   }
 }
 
@@ -79,13 +85,15 @@ class GamePage extends StatefulWidget {
   State<GamePage> createState() => _GamePageState();
 }
 
-class _GamePageState extends State<GamePage> with SingleTickerProviderStateMixin {
+class _GamePageState extends State<GamePage> with TickerProviderStateMixin {
   late final Ticker _ticker = createTicker(_tick);
+  late final _cheer = AnimationController(vsync: this, duration: const Duration(seconds: 3));
+  late var _toBeat = widget.session.store.gameBest;
+  var _cheered = false;
   final _frame = ValueNotifier(0);
   var _game = CatHop();
   var _width = 200.0;
   var _last = Duration.zero;
-  var _endedAt = DateTime(0);
 
   void _tick(Duration now) {
     // a long gap (the app was away) mustn't throw the runner through a wall
@@ -93,31 +101,46 @@ class _GamePageState extends State<GamePage> with SingleTickerProviderStateMixin
     _last = now;
     _game.step(dt, _width);
     _frame.value++;
+    // the first run ever has no record to break
+    if (!_cheered && _toBeat > 0 && _game.score > _toBeat) {
+      _cheered = true;
+      buzz();
+      _cheer.forward(from: 0);
+    }
     if (_game.over) {
       _ticker.stop();
-      _endedAt = DateTime.now();
-      final store = widget.session.store;
-      if (_game.score > store.gameBest) {
-        store.gameBest = _game.score;
-        store.save();
-      }
+      _keep();
       setState(() {});
     }
   }
 
+  void _keep() {
+    final store = widget.session.store;
+    if (_game.score > store.gameBest) {
+      store.gameBest = _game.score;
+      store.save();
+    }
+  }
+
+  void _start() => setState(() {
+        if (_game.over) _game = CatHop();
+        _toBeat = widget.session.store.gameBest;
+        _cheered = false;
+        _cheer.reset();
+        _last = Duration.zero;
+        _ticker.start();
+      });
+
+  /// A touch anywhere but the Duck button. After a crash only Restart starts again.
   void _tap() {
     if (_ticker.isActive) return _game.jump();
-    // not straight away: the tap that was meant as a last jump shouldn't restart
-    if (_game.over && DateTime.now().difference(_endedAt) < const Duration(milliseconds: 500)) return;
-    setState(() {
-      if (_game.over) _game = CatHop();
-      _last = Duration.zero;
-      _ticker.start();
-    });
+    if (!_game.over) _start();
   }
 
   @override
   void dispose() {
+    _keep(); // swiped away mid-run
+    _cheer.dispose();
     _ticker.dispose();
     _frame.dispose();
     super.dispose();
@@ -128,33 +151,99 @@ class _GamePageState extends State<GamePage> with SingleTickerProviderStateMixin
     final t = Theme.of(context).textTheme;
     return Padding(
       padding: const EdgeInsets.all(8),
-      child: Listener(
-        behavior: HitTestBehavior.opaque,
-        onPointerDown: (_) => _tap(),
-        child: Glass(
-          child: LayoutBuilder(builder: (context, box) {
-            _width = 100 * box.maxWidth / max(1, box.maxHeight);
-            return Stack(children: [
-              Positioned.fill(child: CustomPaint(painter: _Scene(_game, _frame))),
-              Positioned(
-                top: 16,
-                right: 16,
-                child: ValueListenableBuilder(
-                  valueListenable: _frame,
-                  builder: (context, _, _) => Text('${_game.score}   best ${widget.session.store.gameBest}', style: mono(t.titleMedium!)),
+      child: Glass(
+        child: LayoutBuilder(builder: (context, box) {
+          _width = 100 * box.maxWidth / max(1, box.maxHeight);
+          return Stack(children: [
+            Positioned.fill(
+              child: Listener(
+                behavior: HitTestBehavior.opaque,
+                onPointerDown: (_) => _tap(),
+                child: CustomPaint(painter: _Scene(_game, _frame)),
+              ),
+            ),
+            Positioned(
+              top: 16,
+              right: 16,
+              child: ValueListenableBuilder(
+                valueListenable: _frame,
+                builder: (context, _, _) => Text('${_game.score}   best ${max(widget.session.store.gameBest, _game.score)}', style: mono(t.titleMedium!)),
+              ),
+            ),
+            Positioned(
+              left: 16,
+              bottom: 8,
+              child: Listener(
+                onPointerDown: (_) => _game.duck = true,
+                onPointerUp: (_) => _game.duck = false,
+                onPointerCancel: (_) => _game.duck = false,
+                child: Container(
+                  width: 96,
+                  height: 48,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(8)),
+                  child: Text('Duck', style: t.titleMedium),
                 ),
               ),
-              if (!_ticker.isActive)
-                Align(
-                  alignment: const Alignment(0, -0.3),
-                  child: Text(_game.over ? 'Bonk! Tap to run again' : 'Cat Hop: tap to jump', style: t.titleLarge, textAlign: TextAlign.center),
+            ),
+            if (!_ticker.isActive)
+              Align(
+                alignment: const Alignment(0, -0.3),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(mainAxisSize: MainAxisSize.min, spacing: 16, children: [
+                    // the words let a tap through to the game
+                    IgnorePointer(child: Text(_game.over ? 'Bonk! You scored ${_game.score}' : 'Cat Hop: tap to jump', style: t.titleLarge)),
+                    if (_game.over) FilledButton.icon(onPressed: _start, icon: const Icon(LucideIcons.rotateCcw), label: const Text('Restart')),
+                  ]),
                 ),
-            ]);
-          }),
-        ),
+              ),
+            Positioned(top: 48, left: 0, right: 0, child: _Achievement(_cheer)),
+          ]);
+        }),
       ),
     );
   }
+}
+
+/// "New high score": drops in with a bounce, stays, and lifts away.
+class _Achievement extends StatelessWidget {
+  const _Achievement(this.run);
+  final Animation<double> run;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: AnimatedBuilder(
+          animation: run,
+          builder: (context, _) {
+            if (run.value == 0 || run.isCompleted) return const SizedBox.shrink();
+            final in_ = Curves.elasticOut.transform((run.value / 0.3).clamp(0, 1));
+            final out = Curves.easeIn.transform(((run.value - 0.85) / 0.15).clamp(0, 1));
+            return Opacity(
+              opacity: 1 - out,
+              child: Transform.translate(
+                offset: Offset(0, -24 * out),
+                child: Transform.scale(
+                  scale: in_,
+                  child: Center(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(32), border: Border.all(color: C.watch, width: 2)),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                        child: Row(mainAxisSize: MainAxisSize.min, spacing: 16, children: [
+                          // the trophy spins once as it lands
+                          Transform.rotate(angle: (1 - (run.value / 0.3).clamp(0, 1)) * 2 * pi, child: const Icon(LucideIcons.trophy, size: 32, color: C.watch)),
+                          Text('New high score!', style: Theme.of(context).textTheme.titleLarge),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      );
 }
 
 class _Scene extends CustomPainter {
@@ -190,23 +279,32 @@ class _Scene extends CustomPainter {
           for (var i = 0; i < 3; i++) {
             canvas.drawCircle(Offset(t.x + 3 + i * 3, 3), 3, line..color = C.muted..strokeWidth = 1.2);
           }
-        case ThingKind.plane:
-          final b = t.bottom;
+        case ThingKind.lamp:
+          final b = t.bottom, mid = t.x + t.width / 2;
+          canvas.drawLine(Offset(mid, b + 8), Offset(mid, 100), line..color = C.muted..strokeWidth = 0.8);
           canvas.drawPath(
             Path()
-              ..moveTo(t.x, b + 2.5)
-              ..lineTo(t.x + t.width, b + t.height)
-              ..lineTo(t.x + 7, b + 2.5)
-              ..lineTo(t.x + t.width, b)
+              ..moveTo(t.x, b + 1.5)
+              ..lineTo(mid - 2.5, b + 9)
+              ..lineTo(mid + 2.5, b + 9)
+              ..lineTo(t.x + t.width, b + 1.5)
               ..close(),
             fill,
           );
+          canvas.drawCircle(Offset(mid, b + 1.2), 1.4, Paint()..color = C.watch);
       }
     }
   }
 
   /// A cat side on, facing the way it runs: [y] is how high its paws are.
   void _cat(Canvas canvas, double x, double y) {
+    canvas.save();
+    // ducking: the whole cat flattens and stretches
+    if (game.duck && y == 0) {
+      canvas.translate(x, 0);
+      canvas.scale(1.15, CatHop.duckSize / CatHop.size);
+      canvas.translate(-x, 0);
+    }
     final running = y == 0 && (game.distance ~/ 8).isEven;
     final fur = Paint()..color = C.accent;
     final limb = Paint()
@@ -245,6 +343,7 @@ class _Scene extends CustomPainter {
       ..strokeWidth = 0.3;
     canvas.drawLine(Offset(x + 12.5, y + 8), Offset(x + 16, y + 8.8), whisker);
     canvas.drawLine(Offset(x + 12.5, y + 7.5), Offset(x + 16, y + 6.8), whisker);
+    canvas.restore();
   }
 
   @override

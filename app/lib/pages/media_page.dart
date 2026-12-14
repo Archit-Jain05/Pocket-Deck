@@ -26,111 +26,234 @@ class MediaPage extends StatelessWidget {
   final Fetch fetch; // for the lyrics
 
   /// A small round button beside the transport.
-  Widget _small(String tooltip, IconData icon, Color colour, VoidCallback onPressed) => SizedBox.square(
-        dimension: 40,
-        child: IconButton(tooltip: tooltip, style: roundButton(), padding: EdgeInsets.zero, icon: Icon(icon, size: 18, color: colour), onPressed: onPressed),
-      );
+  Widget _small(
+    String tooltip,
+    IconData icon,
+    Color colour,
+    VoidCallback onPressed,
+  ) => SizedBox.square(
+    dimension: 40,
+    child: IconButton(
+      tooltip: tooltip,
+      style: roundButton(),
+      padding: EdgeInsets.zero,
+      icon: Icon(icon, size: 18, color: colour),
+      onPressed: onPressed,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
-        valueListenable: session.media,
-        builder: (context, m, _) {
-          if (m == null || (m.state == 'stopped' && m.title.isEmpty)) return _Idle(session: session);
-          final t = Theme.of(context).textTheme;
-          final playing = m.state == 'playing';
-          Widget skip(String label, IconData icon, String op, double size) => SizedBox.square(
-                dimension: size,
-                child: CdjButton(label: label, colour: C.watch, onTap: () => session.send(Media(op)), child: Icon(icon)),
-              );
-          return ValueListenableBuilder(
-            valueListenable: session.store.showLyrics,
-            builder: (context, words, _) => Stack(fit: StackFit.expand, children: [
-              if (words && m.art != null) LyricsBackdrop(key: ValueKey(m.art), session: session, art: m.art!),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: LayoutBuilder(builder: (context, box) {
+    valueListenable: session.media,
+    builder: (context, m, _) {
+      if (m == null || (m.state == 'stopped' && m.title.isEmpty))
+        return _Idle(session: session);
+      final t = Theme.of(context).textTheme;
+      final playing = m.state == 'playing';
+      Widget skip(String label, IconData icon, String op, double size) =>
+          SizedBox.square(
+            dimension: size,
+            child: CdjButton(
+              label: label,
+              colour: C.watch,
+              onTap: () => session.send(Media(op)),
+              child: Icon(icon),
+            ),
+          );
+      return ValueListenableBuilder(
+        valueListenable: session.store.showLyrics,
+        builder: (context, words, _) => Stack(
+          fit: StackFit.expand,
+          children: [
+            if (words && m.art != null)
+              LyricsBackdrop(
+                key: ValueKey(m.art),
+                session: session,
+                art: m.art!,
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              child: LayoutBuilder(
+                builder: (context, box) {
                   final side = math.min(box.maxHeight, box.maxWidth * 0.42);
                   // Smaller while the words are up, to give them the height.
-                  final play = [words ? 64.0 : 76.0, box.maxHeight * 0.28, (box.maxWidth - side) * 0.18].reduce(math.min);
-                  return Row(spacing: 24, children: [
-                    SizedBox.square(
-                      dimension: side,
-                      child: ValueListenableBuilder(
-                        valueListenable: session.store.cassette,
-                        builder: (context, tape, _) => tape ? Cassette(session: session, media: m) : Turntable(session: session, media: m),
-                      ),
-                    ),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        // The track, or its words.
-                        Expanded(
-                          child: words
-                              ? LyricsView(session: session, media: m, fetch: fetch)
-                              : Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                                  // The title gives way first on a short screen.
-                                  Flexible(child: Text(m.title, style: t.headlineSmall, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis)),
-                                  Text(m.artist, style: t.titleMedium!.copyWith(color: C.muted), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
-                                ]),
+                  final play = [
+                    words ? 64.0 : 76.0,
+                    box.maxHeight * 0.28,
+                    (box.maxWidth - side) * 0.18,
+                  ].reduce(math.min);
+                  return Row(
+                    spacing: 24,
+                    children: [
+                      SizedBox.square(
+                        dimension: side,
+                        child: ValueListenableBuilder(
+                          valueListenable: session.store.cassette,
+                          builder: (context, tape, _) => tape
+                              ? Cassette(session: session, media: m)
+                              : Turntable(session: session, media: m),
                         ),
-                        const SizedBox(height: 8),
-                        MediaProgress(session: session),
-                        SizedBox(height: words ? 8 : 24),
-                        SizedBox(
-                          height: play,
-                          // scaled down together where the column is narrow
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: SizedBox(
-                              height: play,
-                              child: Row(mainAxisSize: MainAxisSize.min, spacing: 16, children: [
-                                skip('Previous', LucideIcons.skipBack, 'prev', play * 0.72),
-                                SizedBox.square(
-                                  dimension: play,
-                                  child: CdjButton(
-                                    label: playing ? 'Pause' : 'Play',
-                                    colour: CdjButton.green,
-                                    blink: !playing,
-                                    onTap: () => session.send(const Media('playpause')),
-                                    // both symbols, as printed on the deck
-                                    child: const FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(LucideIcons.play), Icon(LucideIcons.pause)]),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // The track, or its words.
+                            Expanded(
+                              child: words
+                                  ? LyricsView(
+                                      session: session,
+                                      media: m,
+                                      fetch: fetch,
+                                    )
+                                  : Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        // The title gives way first on a short screen.
+                                        Flexible(
+                                          child: Text(
+                                            m.title,
+                                            style: t.headlineSmall,
+                                            textAlign: TextAlign.center,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        Text(
+                                          m.artist,
+                                          style: t.titleMedium!.copyWith(
+                                            color: C.muted,
+                                          ),
+                                          textAlign: TextAlign.center,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ],
                                     ),
+                            ),
+                            const SizedBox(height: 8),
+                            MediaProgress(session: session),
+                            SizedBox(height: words ? 8 : 24),
+                            SizedBox(
+                              height: play,
+                              // scaled down together where the column is narrow
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: SizedBox(
+                                  height: play,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    spacing: 16,
+                                    children: [
+                                      skip(
+                                        'Previous',
+                                        LucideIcons.skipBack,
+                                        'prev',
+                                        play * 0.72,
+                                      ),
+                                      SizedBox.square(
+                                        dimension: play,
+                                        child: CdjButton(
+                                          label: playing ? 'Pause' : 'Play',
+                                          colour: CdjButton.green,
+                                          blink: !playing,
+                                          onTap: () => session.send(
+                                            const Media('playpause'),
+                                          ),
+                                          // both symbols, as printed on the deck
+                                          child: const FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(LucideIcons.play),
+                                                Icon(LucideIcons.pause),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      skip(
+                                        'Next',
+                                        LucideIcons.skipForward,
+                                        'next',
+                                        play * 0.72,
+                                      ),
+                                      // Only where the player can tell (on the Mac: Spotify once connected, Music, YouTube).
+                                      if (m.liked case final liked?)
+                                        _small(
+                                          liked ? 'Remove from liked' : 'Like',
+                                          LucideIcons.heart,
+                                          liked ? C.accent : C.muted,
+                                          () => session.send(MediaLike(!liked)),
+                                        ),
+                                      _small(
+                                        words ? 'Hide lyrics' : 'Show lyrics',
+                                        LucideIcons.micVocal,
+                                        words ? C.accent : C.muted,
+                                        () {
+                                          session.store.showLyrics.value =
+                                              !words;
+                                          session.store.save();
+                                        },
+                                      ),
+                                      _small(
+                                        'Full screen lyrics',
+                                        LucideIcons.maximize2,
+                                        C.muted,
+                                        () {
+                                          Navigator.of(context).push(
+                                            MaterialPageRoute<void>(
+                                              builder: (_) => LyricsScreen(
+                                                session: session,
+                                                fetch: fetch,
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                      ValueListenableBuilder(
+                                        valueListenable: session.store.cassette,
+                                        builder: (context, tape, _) => _small(
+                                          tape
+                                              ? 'Show the record'
+                                              : 'Show the cassette',
+                                          tape
+                                              ? LucideIcons.disc3
+                                              : LucideIcons.cassetteTape,
+                                          C.muted,
+                                          () {
+                                            session.store.cassette.value =
+                                                !tape;
+                                            session.store.save();
+                                          },
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                skip('Next', LucideIcons.skipForward, 'next', play * 0.72),
-                                // Only where the player can tell (on the Mac: Spotify once connected, Music, YouTube).
-                                if (m.liked case final liked?)
-                                  _small(liked ? 'Remove from liked' : 'Like', LucideIcons.heart, liked ? C.accent : C.muted, () => session.send(MediaLike(!liked))),
-                                _small(words ? 'Hide lyrics' : 'Show lyrics', LucideIcons.micVocal, words ? C.accent : C.muted, () {
-                                  session.store.showLyrics.value = !words;
-                                  session.store.save();
-                                }),
-                                _small('Full screen lyrics', LucideIcons.maximize2, C.muted, () {
-                                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LyricsScreen(session: session, fetch: fetch)));
-                                }),
-                                ValueListenableBuilder(
-                                  valueListenable: session.store.cassette,
-                                  builder: (context, tape, _) =>
-                                      _small(tape ? 'Show the record' : 'Show the cassette', tape ? LucideIcons.disc3 : LucideIcons.cassetteTape, C.muted, () {
-                                    session.store.cassette.value = !tape;
-                                    session.store.save();
-                                  }),
-                                ),
-                              ]),
+                              ),
                             ),
-                          ),
+                          ],
                         ),
-                      ]),
-                    ),
-                    SizedBox(width: 80, child: VolumeSlider(session: session, vertical: true)),
-                  ]);
-                }),
+                      ),
+                      SizedBox(
+                        width: 80,
+                        child: VolumeSlider(session: session, vertical: true),
+                      ),
+                    ],
+                  );
+                },
               ),
-            ]),
-          );
-        },
+            ),
+          ],
+        ),
       );
+    },
+  );
 }
 
 /// Time gone, a glowing bar to seek with, and the time left.
@@ -191,27 +314,55 @@ class _MediaProgressState extends State<MediaProgress> {
     final known = m.duration > 0;
     final at = _held ?? positionNow(m, widget.session.mediaAge.elapsed);
     final style = mono(Theme.of(context).textTheme.bodyMedium!);
-    return Row(spacing: 8, children: [
-      Text(clock(at), style: style),
-      Expanded(
-        child: SliderTheme(
-          data: SliderTheme.of(context).copyWith(trackHeight: 16, trackShape: const _Segments(), thumbShape: const _Needle(), overlayShape: SliderComponentShape.noOverlay),
-          child: Slider(
-            key: const ValueKey('seek'),
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-            max: known ? m.duration : 1,
-            value: known ? at.clamp(0, m.duration).toDouble() : 0,
-            onChangeStart: (_) {
-              buzz();
-              _release();
-            },
-            onChanged: known && m.canSeek ? (v) => setState(() => _held = v) : null,
-            onChangeEnd: _seek,
+    // The times of something hours long shrink rather than squeeze the bar out.
+    return LayoutBuilder(
+      builder: (context, box) {
+        Widget time(String text, TextStyle look) => ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: box.maxWidth / 4),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(text, style: look),
           ),
-        ),
-      ),
-      Text(known ? '-${clock(math.max(0, m.duration - at))}' : '--:--', style: style.copyWith(color: C.muted)),
-    ]);
+        );
+        return Row(
+          spacing: 8,
+          children: [
+            time(clock(at), style),
+            Expanded(
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 16,
+                  trackShape: const _Segments(),
+                  thumbShape: const _Needle(),
+                  overlayShape: SliderComponentShape.noOverlay,
+                ),
+                child: Slider(
+                  key: const ValueKey('seek'),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 8,
+                    horizontal: 8,
+                  ),
+                  max: known ? m.duration : 1,
+                  value: known ? at.clamp(0, m.duration).toDouble() : 0,
+                  onChangeStart: (_) {
+                    buzz();
+                    _release();
+                  },
+                  onChanged: known && m.canSeek
+                      ? (v) => setState(() => _held = v)
+                      : null,
+                  onChangeEnd: _seek,
+                ),
+              ),
+            ),
+            time(
+              known ? '-${clock(math.max(0, m.duration - at))}' : '--:--',
+              style.copyWith(color: C.muted),
+            ),
+          ],
+        );
+      },
+    );
   }
 }
 
@@ -221,26 +372,41 @@ class _Segments extends SliderTrackShape with BaseSliderTrackShape {
   const _Segments();
 
   @override
-  void paint(PaintingContext context, Offset offset,
-      {required RenderBox parentBox,
-      required SliderThemeData sliderTheme,
-      required Animation<double> enableAnimation,
-      required Offset thumbCenter,
-      required TextDirection textDirection,
-      Offset? secondaryOffset,
-      bool isEnabled = false,
-      bool isDiscrete = false,
-      double additionalActiveTrackHeight = 0}) {
-    final track = getPreferredRect(parentBox: parentBox, offset: offset, sliderTheme: sliderTheme, isEnabled: isEnabled, isDiscrete: isDiscrete);
+  void paint(
+    PaintingContext context,
+    Offset offset, {
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required Animation<double> enableAnimation,
+    required Offset thumbCenter,
+    required TextDirection textDirection,
+    Offset? secondaryOffset,
+    bool isEnabled = false,
+    bool isDiscrete = false,
+    double additionalActiveTrackHeight = 0,
+  }) {
+    final track = getPreferredRect(
+      parentBox: parentBox,
+      offset: offset,
+      sliderTheme: sliderTheme,
+      isEnabled: isEnabled,
+      isDiscrete: isDiscrete,
+    );
     const bar = 3.0, gap = 2.0;
     final count = ((track.width + gap) / (bar + gap)).floor();
-    final lit = Paint()..shader = const LinearGradient(colors: [Color(0xFF1D4ED8), C.accent, Color(0xFF93E0FF)]).createShader(track);
+    final lit = Paint()
+      ..shader = const LinearGradient(
+        colors: [Color(0xFF1D4ED8), C.accent, Color(0xFF93E0FF)],
+      ).createShader(track);
     final unlit = Paint()..color = C.edge.withValues(alpha: 0.45);
     for (var i = 0; i < count; i++) {
       final x = track.left + i * (bar + gap);
       // every eighth stands a little taller, as beat marks
       final h = i % 8 == 0 ? track.height : track.height * 0.7;
-      final r = RRect.fromRectAndRadius(Rect.fromLTWH(x, track.center.dy - h / 2, bar, h), const Radius.circular(1.5));
+      final r = RRect.fromRectAndRadius(
+        Rect.fromLTWH(x, track.center.dy - h / 2, bar, h),
+        const Radius.circular(1.5),
+      );
       context.canvas.drawRRect(r, x + bar / 2 <= thumbCenter.dx ? lit : unlit);
     }
   }
@@ -254,24 +420,31 @@ class _Needle extends SliderComponentShape {
   Size getPreferredSize(bool isEnabled, bool isDiscrete) => const Size(4, 28);
 
   @override
-  void paint(PaintingContext context, Offset center,
-      {required Animation<double> activationAnimation,
-      required Animation<double> enableAnimation,
-      required bool isDiscrete,
-      required TextPainter labelPainter,
-      required RenderBox parentBox,
-      required SliderThemeData sliderTheme,
-      required TextDirection textDirection,
-      required double value,
-      required double textScaleFactor,
-      required Size sizeWithOverflow}) {
+  void paint(
+    PaintingContext context,
+    Offset center, {
+    required Animation<double> activationAnimation,
+    required Animation<double> enableAnimation,
+    required bool isDiscrete,
+    required TextPainter labelPainter,
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required TextDirection textDirection,
+    required double value,
+    required double textScaleFactor,
+    required Size sizeWithOverflow,
+  }) {
     final h = 28 + 4 * activationAnimation.value;
-    final needle = RRect.fromRectAndRadius(Rect.fromCenter(center: center, width: 3, height: h), const Radius.circular(1.5));
+    final needle = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: center, width: 3, height: h),
+      const Radius.circular(1.5),
+    );
     context.canvas.drawRRect(
-        needle.inflate(2),
-        Paint()
-          ..color = C.accent.withValues(alpha: 0.7)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+      needle.inflate(2),
+      Paint()
+        ..color = C.accent.withValues(alpha: 0.7)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+    );
     context.canvas.drawRRect(needle, Paint()..color = const Color(0xFFFFFFFF));
   }
 }
@@ -284,17 +457,26 @@ class _Idle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Column(mainAxisSize: MainAxisSize.min, spacing: 24, children: [
-          Text('Nothing is playing', style: Theme.of(context).textTheme.bodyLarge!.copyWith(color: C.muted)),
-          SizedBox.square(
-            dimension: 76,
-            child: CdjButton(
-              label: 'Play',
-              colour: CdjButton.green,
-              onTap: () => session.send(const Media('playpause')),
-              child: const Icon(LucideIcons.play),
-            ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 24,
+      children: [
+        Text(
+          'Nothing is playing',
+          style: Theme.of(
+            context,
+          ).textTheme.bodyLarge!.copyWith(color: C.muted),
+        ),
+        SizedBox.square(
+          dimension: 76,
+          child: CdjButton(
+            label: 'Play',
+            colour: CdjButton.green,
+            onTap: () => session.send(const Media('playpause')),
+            child: const Icon(LucideIcons.play),
           ),
-        ]),
-      );
+        ),
+      ],
+    ),
+  );
 }

@@ -44,8 +44,8 @@ String kindName(PageKind k) => switch (k) {
       PageKind.game => 'Cat Hop',
     };
 
-/// Add, rename, reorder and remove pages. The stats and media pages can move
-/// but not go. Works on a copy: null if left without Done.
+/// Add, rename, reorder, hide and remove pages. The stats and media pages can
+/// be hidden but not removed. One page besides Now playing always shows. Works on a copy: null if left without Done.
 /// [appLabels] (if given) is the "Show app names on pinned tiles" switch;
 /// [onSettingChanged] is called after each flip so it can be saved.
 Future<Layout?> editPages(BuildContext context, Layout layout, {ValueNotifier<bool>? appLabels, VoidCallback? onSettingChanged}) =>
@@ -64,7 +64,9 @@ class _EditPages extends StatefulWidget {
 }
 
 class _EditPagesState extends State<_EditPages> {
-  late final pages = [for (final p in widget.layout.pages) DeckPage(id: p.id, kind: p.kind, title: p.title, tiles: [...p.tiles])];
+  late final pages = [for (final p in widget.layout.pages) DeckPage(id: p.id, kind: p.kind, title: p.title, tiles: [...p.tiles], hidden: p.hidden)];
+
+  bool _lastShowing(DeckPage p) => p.kind != PageKind.media && !p.hidden && pages.where((q) => q.kind != PageKind.media && !q.hidden).length == 1;
 
   Future<void> add() async {
     final kind = await showModalBottomSheet<PageKind>(
@@ -86,7 +88,10 @@ class _EditPagesState extends State<_EditPages> {
         ),
       ),
     );
-    if (kind != null) setState(() => pages.add(DeckPage(id: DeckPage.newId(), kind: kind, title: kindName(kind))));
+    if (kind == null) return;
+    // ahead of Now playing while that is still at the end, where new decks have it
+    final at = pages.isNotEmpty && pages.last.kind == PageKind.media ? pages.length - 1 : pages.length;
+    setState(() => pages.insert(at, DeckPage(id: DeckPage.newId(), kind: kind, title: kindName(kind))));
   }
 
   Future<void> rename(DeckPage p) async {
@@ -140,11 +145,16 @@ class _EditPagesState extends State<_EditPages> {
                 key: ValueKey(p.id),
                 leading: Icon(kindIcon(p.kind), color: C.accent),
                 title: Text(p.title),
-                subtitle: Text(p.kind == PageKind.media ? 'Shown last, while something is playing' : kindName(p.kind), style: const TextStyle(color: C.muted)),
+                subtitle: Text(p.hidden ? 'Hidden' : p.kind == PageKind.media ? 'Shows here while something is playing' : kindName(p.kind), style: const TextStyle(color: C.muted)),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  IconButton(
+                    tooltip: '${p.hidden ? 'Show' : 'Hide'} ${p.title}',
+                    icon: Icon(p.hidden ? LucideIcons.eyeOff : LucideIcons.eye),
+                    onPressed: _lastShowing(p) ? null : () => setState(() => p.hidden = !p.hidden),
+                  ),
                   IconButton(tooltip: 'Rename ${p.title}', icon: const Icon(LucideIcons.pencil), onPressed: () => rename(p)),
                   if (p.kind != PageKind.stats && p.kind != PageKind.media)
-                    IconButton(tooltip: 'Remove ${p.title}', icon: const Icon(LucideIcons.trash2), onPressed: () => setState(() => pages.remove(p))),
+                    IconButton(tooltip: 'Remove ${p.title}', icon: const Icon(LucideIcons.trash2), onPressed: _lastShowing(p) ? null : () => setState(() => pages.remove(p))),
                 ]),
               ),
           ],

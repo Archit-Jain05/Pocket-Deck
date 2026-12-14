@@ -71,15 +71,17 @@ class DeckViewState extends State<DeckView> {
   final pinnedEditing = ValueNotifier(false);
   int? _gamePid;
 
-  /// The pages to swipe between. Now playing (always last) is there only while
-  /// the laptop has a media session: playing or paused, in any player. With every
-  /// player closed it is gone.
-  List<DeckPage> get _shown => _mediaActive
-      ? layout.pages
-      : [
-          for (final p in layout.pages)
-            if (p.kind != PageKind.media) p,
-        ];
+  /// The pages to swipe between: those not hidden. Now playing is there only
+  /// while the laptop has a media session: playing or paused, in any player.
+  List<DeckPage> get _shown => _shownWith(_mediaActive);
+
+  List<DeckPage> _shownWith(bool media) => [
+        for (final p in layout.pages)
+          if (!p.hidden && (media || p.kind != PageKind.media)) p,
+      ];
+
+  /// Where the page of this kind is on the deck now; -1 if it isn't.
+  int _placeOf(PageKind kind) => _shown.indexWhere((p) => p.kind == kind);
 
   /// Whether the laptop has a media session at all (a closed player leaves none),
   /// or had one a moment ago: a player between tracks can drop it briefly.
@@ -148,15 +150,28 @@ class DeckViewState extends State<DeckView> {
     _refreshMedia();
   }
 
-  /// Shows or hides Now playing as the session comes and goes.
-  void _refreshMedia() {
+  /// Shows or hides Now playing as the session comes and goes, staying on the
+  /// same page (or going to [goTo]) though the ones after it move along.
+  void _refreshMedia([String? goTo]) {
     if (!mounted) return;
     final active = _mediaActive;
-    if (active != _mediaWas) {
-      _mediaWas = active;
-      // On the page that just went away: the one before it.
-      _newPager(math.min(page.value, math.max(0, _shown.length - 1)));
+    if (active == _mediaWas) {
+      if (goTo != null) jumpTo(_shown.indexWhere((p) => p.id == goTo));
+      return;
     }
+    final old = _shownWith(_mediaWas), now = _shownWith(active);
+    _mediaWas = active;
+    int? moved(int i) {
+      final to = i < old.length ? now.indexWhere((p) => p.id == old[i].id) : -1;
+      return to < 0 ? null : to;
+    }
+
+    _switch.remap(moved);
+    _mediaSwitch.remap(moved);
+    var at = goTo == null ? -1 : now.indexWhere((p) => p.id == goTo);
+    // On the page that just went away: the one before it.
+    if (at < 0) at = moved(page.value) ?? math.max(0, math.min(page.value - 1, now.length - 1));
+    _newPager(at);
   }
 
   /// A fresh pager for a new number of pages, starting on [at]: an old one
@@ -169,7 +184,9 @@ class DeckViewState extends State<DeckView> {
   }
 
   void _mediaStarted() {
-    _whenPagerHas(layout.mediaIndex, () {
+    final at = _placeOf(PageKind.media);
+    if (at < 0) return; // hidden
+    _whenPagerHas(at, () {
       if (mounted && _playback.on) _goToMedia();
     });
   }
@@ -197,15 +214,16 @@ class DeckViewState extends State<DeckView> {
       _mediaOwed = true;
       return;
     }
-    if (_mediaSwitch.started(current: page.value, statsIndex: layout.mediaIndex)
+    if (_mediaSwitch.started(current: page.value, statsIndex: _placeOf(PageKind.media))
         case final to?)
       jumpTo(to);
   }
 
   /// Back to where the switch to media came from, unless you moved since.
   void _mediaStopped() {
-    if (_mediaSwitch.ended(current: page.value) case final to?) jumpTo(to);
-    _refreshMedia();
+    final to = _mediaSwitch.ended(current: page.value);
+    final was = _shownWith(_mediaWas);
+    _refreshMedia(to != null && to < was.length ? was[to].id : null);
   }
 
   void _onGame() {
@@ -217,13 +235,8 @@ class DeckViewState extends State<DeckView> {
       // Taking over from media: the game goes back to where media would have.
       final under = _mediaSwitch.ended(current: page.value);
       _mediaOwed = under != null;
-      jumpTo(
-        _switch.started(
-              current: under ?? page.value,
-              statsIndex: layout.statsIndex,
-            ) ??
-            layout.statsIndex,
-      );
+      final stats = _placeOf(PageKind.stats); // -1: hidden, stay put
+      jumpTo(_switch.started(current: under ?? page.value, statsIndex: stats) ?? stats);
     } else if (g.state == 'ended' && _gamePid != null) {
       _gamePid = null;
       if (_switch.ended(current: page.value) case final to?) jumpTo(to);

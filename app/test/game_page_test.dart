@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -36,21 +37,47 @@ void main() {
     expect(jumped.over, isFalse);
   });
 
-  test('a plane passes over a runner who stays down', () {
-    final game = facing(ThingKind.plane);
-    run(game, 0.8);
-    expect(game.over, isFalse);
+  test('a lamp is only passed by ducking', () {
+    final standing = facing(ThingKind.lamp);
+    run(standing, 0.8);
+    expect(standing.over, isTrue);
+    final jumping = facing(ThingKind.lamp);
+    run(jumping, 0.15);
+    jumping.jump();
+    run(jumping, 0.7);
+    expect(jumping.over, isTrue);
+    final ducking = facing(ThingKind.lamp)..duck = true;
+    run(ducking, 0.8);
+    expect(ducking.over, isFalse);
   });
 
-  testWidgets('a tap starts, and the best score is kept', (tester) async {
+  test('it gets faster the longer the run', () {
+    final game = CatHop();
+    for (var i = 0; i < 1000; i++) {
+      game
+        ..things.clear()
+        ..step(0.01, 200);
+    }
+    expect(game.speed, greaterThan(90));
+  });
+
+  testWidgets('a crash offers Restart, and beating the best score is celebrated', (tester) async {
     useLandscapePhone(tester);
-    final session = FakeSession();
+    final session = FakeSession()..store.gameBest = 1;
     await tester.pumpWidget(host(GamePage(session: session)));
-    await tester.tap(find.text('Cat Hop: tap to jump'));
+    await tester.tap(find.text('Cat Hop: tap to jump'), warnIfMissed: false);
+    for (var i = 0; i < 16; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.text('New high score!'), findsOneWidget);
     for (var i = 0; i < 200; i++) {
       await tester.pump(const Duration(milliseconds: 50)); // never jumping: it hits something
     }
-    expect(find.text('Bonk! Tap to run again'), findsOneWidget);
-    expect(session.store.gameBest, greaterThan(0));
+    expect(find.textContaining('Bonk!'), findsOneWidget);
+    expect(session.store.gameBest, greaterThan(1));
+    await tester.tap(find.text('Restart'));
+    await tester.pump();
+    expect(find.text('Restart'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
   });
 }

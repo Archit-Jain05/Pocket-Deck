@@ -62,13 +62,16 @@ class KeysTile extends Tile {
 }
 
 class DeckPage {
-  DeckPage({required this.id, required this.kind, required this.title, List<Tile>? tiles}) : tiles = tiles ?? [];
+  DeckPage({required this.id, required this.kind, required this.title, List<Tile>? tiles, this.hidden = false}) : tiles = tiles ?? [];
   String id;
   PageKind kind;
   String title;
   List<Tile> tiles;
 
-  Map<String, Object?> toJson() => {'id': id, 'kind': kind.name, 'title': title, 'tiles': [for (final t in tiles) t.toJson()]};
+  /// Kept in the list, with what's on it, but not on the deck.
+  bool hidden;
+
+  Map<String, Object?> toJson() => {'id': id, 'kind': kind.name, 'title': title, 'tiles': [for (final t in tiles) t.toJson()], if (hidden) 'hidden': true};
 
   static DeckPage? fromJson(Map<String, Object?> j) {
     final kind = PageKind.values.asNameMap()[j['kind']];
@@ -80,6 +83,7 @@ class DeckPage {
       // The taskbar page was first called "Windows"; a name the user chose stays.
       title: kind == PageKind.windows && title == 'Windows' ? 'Taskbar' : title,
       tiles: [for (final t in j['tiles'] as List? ?? const []) ?Tile.fromJson(t as Map<String, Object?>)],
+      hidden: j['hidden'] as bool? ?? false,
     );
   }
 
@@ -94,11 +98,10 @@ class Layout {
 
   int get mediaIndex => pages.indexWhere((p) => p.kind == PageKind.media);
 
-  /// The media page is always there, and always last: it comes and goes on the
-  /// deck, and mustn't move the other pages. Older layouts get one.
+  /// There's always a media page (it can be hidden): it comes and goes on the
+  /// deck with the music, where the user put it. Layouts without one get it last.
   void addMediaPage() {
-    final i = mediaIndex;
-    pages.add(i < 0 ? _mediaPage() : pages.removeAt(i));
+    if (mediaIndex < 0) pages.add(_mediaPage());
   }
 
   static DeckPage _mediaPage() => DeckPage(id: 'media', kind: PageKind.media, title: 'Now playing');

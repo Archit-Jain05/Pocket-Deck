@@ -19,6 +19,12 @@ class GameSwitch {
     if (_back != null && page != _target) _moved = true;
   }
 
+  /// Pages came or went around the ones remembered: [to] says where each is now.
+  void remap(int? Function(int) to) {
+    if (_back case final b?) _back = to(b);
+    if (_target case final t?) _target = to(t);
+  }
+
   /// The page to go back to, or null.
   int? ended({required int current}) {
     final back = _moved ? null : _back;

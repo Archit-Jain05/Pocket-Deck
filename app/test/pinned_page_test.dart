@@ -208,14 +208,14 @@ void main() {
       expect(result!.pages.map((p) => p.kind), [PageKind.windows, PageKind.stats, PageKind.media]);
     });
 
-    testWidgets('adding a custom page puts it at the end', (tester) async {
+    testWidgets('adding a custom page puts it at the end, ahead of Now playing', (tester) async {
       final result = await open(tester, Layout.initial(), () async {
         await tester.tap(find.text('Add page'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Buttons'));
         await tester.pumpAndSettle();
       });
-      expect(result!.pages.last.kind, PageKind.custom);
+      expect(result!.pages[result.pages.length - 2].kind, PageKind.custom);
       expect(result.pages, hasLength(5));
     });
 
