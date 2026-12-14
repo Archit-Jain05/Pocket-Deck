@@ -6,7 +6,7 @@ namespace Deck.Windows;
 public static class Input
 {
     // Keys Windows reads as their numpad twins unless marked extended.
-    static readonly HashSet<ushort> Extended = [0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2D, 0x2E, 0x5B];
+    static readonly HashSet<ushort> Extended = [0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2D, 0x2E, 0x5B, 0x5D, 0x6F, 0x90];
 
     /// Presses the keys down in order and releases them in reverse, in one SendInput.
     public static void Press(IReadOnlyList<ushort> vks)

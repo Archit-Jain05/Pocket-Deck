@@ -20,6 +20,7 @@ IconData kindIcon(PageKind k) => switch (k) {
       PageKind.github => LucideIcons.gitBranch,
       PageKind.buds => LucideIcons.headphones,
       PageKind.server => LucideIcons.server,
+      PageKind.keyboard => LucideIcons.keyboard,
     };
 
 String kindName(PageKind k) => switch (k) {
@@ -38,6 +39,7 @@ String kindName(PageKind k) => switch (k) {
       PageKind.github => 'GitHub',
       PageKind.buds => 'Buds',
       PageKind.server => 'Server',
+      PageKind.keyboard => 'Keyboard',
     };
 
 /// Add, rename, reorder and remove pages. The stats and media pages can move
@@ -72,7 +74,7 @@ class _EditPagesState extends State<_EditPages> {
         child: SingleChildScrollView(
           child: LayoutBuilder(
             builder: (context, box) => Wrap(children: [
-              for (final k in [PageKind.pinned, PageKind.windows, PageKind.custom, PageKind.workflows, PageKind.clock, PageKind.system, PageKind.aiLimits, PageKind.batteries, PageKind.todo, PageKind.claude, PageKind.github, PageKind.buds, PageKind.server])
+              for (final k in [PageKind.pinned, PageKind.windows, PageKind.custom, PageKind.workflows, PageKind.clock, PageKind.system, PageKind.aiLimits, PageKind.batteries, PageKind.todo, PageKind.claude, PageKind.github, PageKind.buds, PageKind.server, PageKind.keyboard])
                 SizedBox(
                   width: box.maxWidth / 3,
                   child: ListTile(leading: Icon(kindIcon(k)), title: Text(kindName(k)), onTap: () => Navigator.pop(context, k)),

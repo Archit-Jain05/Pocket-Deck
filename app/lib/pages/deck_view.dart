@@ -20,6 +20,7 @@ import 'custom_page.dart';
 import 'buds_page.dart';
 import 'server_page.dart';
 import 'github_page.dart';
+import 'keyboard_page.dart';
 import 'media_page.dart';
 import 'page_wheel.dart';
 import 'pinned_page.dart';
@@ -325,6 +326,7 @@ class DeckViewState extends State<DeckView> {
     PageKind.github => GitHubPage(key: ValueKey(p.id), session: widget.session),
     PageKind.buds => BudsPage(key: ValueKey(p.id), session: widget.session),
     PageKind.server => ServerPage(key: ValueKey(p.id), session: widget.session),
+    PageKind.keyboard => KeyboardPage(key: ValueKey(p.id), session: widget.session),
   };
 
   /// Long press the title, then slide: the finger's place along the screen is the page, like a scrollbar
@@ -538,6 +540,15 @@ class DeckViewState extends State<DeckView> {
                                           },
                                         ),
                                 ),
+                              IconButton(
+                                tooltip: 'Refresh connection',
+                                style: roundButton(),
+                                icon: const Icon(
+                                  LucideIcons.refreshCw,
+                                  size: 20,
+                                ),
+                                onPressed: session.reconnectNow,
+                              ),
                               IconButton(
                                 tooltip: 'Trackpad',
                                 style: roundButton(),

@@ -18,6 +18,15 @@ public static class KeyCombo
         for (var c = 'a'; c <= 'z'; c++) k[c.ToString()] = (ushort)char.ToUpperInvariant(c);
         for (var c = '0'; c <= '9'; c++) k[c.ToString()] = c;
         for (var n = 1; n <= 24; n++) k[$"f{n}"] = (ushort)(0x70 + n - 1);
+        // The phone's keyboard page: punctuation by name ('+' separates a combo), Win on its own, and the numpad.
+        foreach (var (name, vk) in new (string, ushort)[]
+        {
+            ("backtick", 0xC0), ("minus", 0xBD), ("equals", 0xBB), ("lbracket", 0xDB), ("rbracket", 0xDD), ("backslash", 0xDC),
+            ("semicolon", 0xBA), ("quote", 0xDE), ("comma", 0xBC), ("period", 0xBE), ("slash", 0xBF),
+            ("capslock", 0x14), ("menu", 0x5D), ("win", 0x5B), ("numlock", 0x90),
+            ("numdivide", 0x6F), ("nummultiply", 0x6A), ("numsubtract", 0x6D), ("numadd", 0x6B), ("numdecimal", 0x6E),
+        }) k[name] = vk;
+        for (var n = 0; n <= 9; n++) k[$"num{n}"] = (ushort)(0x60 + n);
         return k;
     }
 
