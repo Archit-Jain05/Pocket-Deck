@@ -117,10 +117,14 @@ class _KeyboardPageState extends State<KeyboardPage> {
       if (key != null) widget.session.send(Keys(key));
     }
     _last = now;
-    if (!now.startsWith(_guard)) {
-      _text.value = const TextEditingValue(text: _guard, selection: TextSelection.collapsed(offset: 1));
-      _last = _guard;
-    }
+    // Enter finishes what was being typed; a Backspace past the start eats the guard.
+    if (now.substring(same).contains('\n') || !now.startsWith(_guard)) _clear();
+  }
+
+  /// Empties the preview only: nothing is pressed on the laptop.
+  void _clear() {
+    _text.value = const TextEditingValue(text: _guard, selection: TextSelection.collapsed(offset: 1));
+    _last = _guard;
   }
 
   void _press(String key) {
@@ -190,33 +194,42 @@ class _KeyboardPageState extends State<KeyboardPage> {
         onPressed: () => setState(() {
           _phone = !_phone;
           _held.clear();
-          _text.text = _last = _guard;
+          _clear();
           _upright(_phone);
         }),
       );
 
+  /// A preview of what was typed, sitting right above the phone's keyboard.
   Widget _phoneInput() => Padding(
         padding: const EdgeInsets.all(8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 8,
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _text,
-                autofocus: true,
-                expands: true,
-                maxLines: null,
-                autocorrect: false,
-                enableSuggestions: false,
-                keyboardType: TextInputType.multiline,
-                textAlignVertical: TextAlignVertical.top,
-                decoration: const InputDecoration(hintText: 'Type here, it goes to the laptop', filled: true, fillColor: C.surface, border: InputBorder.none),
-                onChanged: _changed,
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            spacing: 8,
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _text,
+                  autofocus: true,
+                  minLines: 1,
+                  maxLines: 3,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  keyboardType: TextInputType.multiline,
+                  decoration: InputDecoration(
+                    hintText: 'Type here, it goes to the laptop',
+                    filled: true,
+                    fillColor: C.surface,
+                    border: const OutlineInputBorder(borderSide: BorderSide.none, borderRadius: BorderRadius.all(Radius.circular(8))),
+                    suffixIcon: IconButton(tooltip: 'Clear the preview', icon: const Icon(LucideIcons.x, size: 20), onPressed: _clear),
+                  ),
+                  onChanged: _changed,
+                ),
               ),
-            ),
-            SizedBox.square(dimension: 48, child: _toggle()),
-          ],
+              SizedBox.square(dimension: 48, child: _toggle()),
+            ],
+          ),
         ),
       );
 

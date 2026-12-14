@@ -59,10 +59,16 @@ void main() {
     final box = find.byType(TextField);
     await tester.enterText(box, '\u200bHi!\n');
     expect(sent(), ['shift+h', 'i', 'shift+1', 'enter']);
+    String preview() => tester.widget<TextField>(box).controller!.text;
+    expect(preview(), '\u200b'); // Enter finished it
     session.sent.clear();
+    await tester.enterText(box, '\u200bHi!');
     await tester.enterText(box, '\u200bHa');
-    expect(sent(), ['backspace', 'backspace', 'backspace', 'a']);
+    expect(sent(), ['shift+h', 'i', 'shift+1', 'backspace', 'backspace', 'a']);
     session.sent.clear();
+    await tester.tap(find.byTooltip('Clear the preview'));
+    expect(preview(), '\u200b');
+    expect(sent(), isEmpty); // the laptop keeps its text
     await tester.enterText(box, ''); // Backspace past the start of the box
     await tester.enterText(box, '');
     expect(sent().toSet(), {'backspace'});
