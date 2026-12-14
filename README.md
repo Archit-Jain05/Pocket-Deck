@@ -19,7 +19,7 @@ A stream deck of your own: turn an Android phone or tablet (and, early, an iPhon
 | Folder | What it is |
 |---|---|
 | `app/` | The Flutter app (Android, with an iPhone build). |
-| `desk/` | **Desk**, the C# tray program on a Windows 11 laptop, with its tests. |
+| `desk/` | **Desk**, the C# (WinUI 3) tray app on a Windows 11 laptop, with its tests. |
 | `desk-mac/` | **Mac Desk**, the same for a Mac (Swift, in the menu bar). Early. |
 | `protocol/` | The messages between app and Desk (`PROTOCOL.md`) and one example of each. |
 | `docs/` | The [setup and usage notes](docs/USAGE.md) and the design documents. |

@@ -1,5 +1,7 @@
 using Deck.Core;
 using Deck.Windows;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
 
 namespace Desk;
 
@@ -16,7 +18,6 @@ static class Program
             return;
         }
 
-        ApplicationConfiguration.Initialize();
         var settings = Settings.Load();
         var pairing = new PairingStore(Path.Combine(Settings.Folder, "paired.json"), TimeProvider.System);
         var icons = new IconCache();
@@ -60,7 +61,13 @@ static class Program
         using var bluetooth = new BluetoothServer(hub);
         _ = Task.Run(() => bluetooth.RunAsync(stop.Token)); // no radio: it keeps looking
 
-        Application.Run(new TrayContext(pairing, games, adbPath, openedAgain));
+        var desk = new DeskHost(pairing, games, hub, bluetooth, adbPath is not null);
+        WinRT.ComWrappersSupport.InitializeComWrappers();
+        Application.Start(_ =>
+        {
+            SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
+            new App(desk, openedAgain);
+        });
         stop.Cancel();
         tcp.Stop();
     }

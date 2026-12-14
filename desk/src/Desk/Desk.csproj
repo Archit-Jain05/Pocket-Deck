@@ -3,22 +3,43 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
-    <UseWindowsForms>true</UseWindowsForms>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Desk</RootNamespace>
     <ApplicationIcon>desk.ico</ApplicationIcon>
+    <!-- WinUI 3, run as a plain exe (no MSIX) carrying its own Windows App SDK, so nothing else needs installing. -->
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <Platforms>x64</Platforms>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <!-- Real pixel coordinates on every screen, so snapping lands right at 125%/150% scaling. -->
-    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <!-- A background tray app: no background GC thread, no ICU culture data (all text handling is ordinal/invariant). -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <!-- A background tray app: no background GC thread. -->
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
-    <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="desk.ico" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
+    <PackageReference Include="H.NotifyIcon.WinUI" Version="2.4.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="desk.ico" LogicalName="Desk.desk.ico" />
+    <Content Include="desk.ico" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\Deck.Core\Deck.Core.csproj" />
     <ProjectReference Include="..\Deck.Windows\Deck.Windows.csproj" />
   </ItemGroup>
+
+  <!-- The Windows App SDK brings its AI runtime along (40 MB); Desk uses none of it. -->
+  <Target Name="DropUnusedAi" AfterTargets="Publish">
+    <ItemGroup>
+      <UnusedAi Include="$(PublishDir)onnxruntime*.dll;$(PublishDir)DirectML.dll" />
+    </ItemGroup>
+    <Delete Files="@(UnusedAi)" />
+  </Target>
 
 </Project>
