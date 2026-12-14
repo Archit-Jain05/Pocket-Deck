@@ -52,6 +52,9 @@ class Store {
   /// Now playing shows the song's words in place of its title.
   final showLyrics = ValueNotifier(false);
 
+  /// The best Cat Hop score.
+  var gameBest = 0;
+
   /// Now playing shows a cassette in place of the turntable.
   final cassette = ValueNotifier(false);
 
@@ -73,6 +76,7 @@ class Store {
       s.pagesOpen.value = j['pagesOpen'] as bool? ?? false;
       s.showLyrics.value = j['showLyrics'] as bool? ?? false;
       s.cassette.value = j['cassette'] as bool? ?? false;
+      s.gameBest = j['gameBest'] as int? ?? 0;
       s.clockFace.value = j['clockFace'] as String? ?? 'flip';
       if (j['clockLooks'] case final Map<String, Object?> looks) {
         s.clockLooks = {for (final MapEntry(:key, :value) in looks.entries) if (value is Map<String, Object?>) key: value};
@@ -105,7 +109,7 @@ class Store {
   /// Saves what's here now. Saves run one after another in the order asked
   /// (callers often don't wait), so the last one asked for is what's kept.
   Future<void> save() {
-    final json = jsonEncode({'token': token, 'device': device, 'btAddress': btAddress, 'btName': btName, 'showAppLabels': showAppLabels.value, 'stayBright': stayBright.value, 'trackpadSpeed': trackpadSpeed.value, 'pagesOpen': pagesOpen.value, 'showLyrics': showLyrics.value, 'cassette': cassette.value, 'clockFace': clockFace.value, 'clockLooks': clockLooks, 'layout': layout?.toJson(), 'place': place?.toJson(), 'serverAddress': serverAddress, 'wifi': wifi?.toJson(), 'bluetooth': bluetooth});
+    final json = jsonEncode({'token': token, 'device': device, 'btAddress': btAddress, 'btName': btName, 'showAppLabels': showAppLabels.value, 'stayBright': stayBright.value, 'trackpadSpeed': trackpadSpeed.value, 'pagesOpen': pagesOpen.value, 'showLyrics': showLyrics.value, 'cassette': cassette.value, 'gameBest': gameBest, 'clockFace': clockFace.value, 'clockLooks': clockLooks, 'layout': layout?.toJson(), 'place': place?.toJson(), 'serverAddress': serverAddress, 'wifi': wifi?.toJson(), 'bluetooth': bluetooth});
     return _saving = _saving.catchError((Object _) {}).then((_) => _write(json));
   }
 

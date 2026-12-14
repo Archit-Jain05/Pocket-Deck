@@ -19,6 +19,7 @@ import 'batteries_page.dart';
 import 'custom_page.dart';
 import 'buds_page.dart';
 import 'server_page.dart';
+import 'game_page.dart';
 import 'github_page.dart';
 import 'keyboard_page.dart';
 import 'media_page.dart';
@@ -327,6 +328,7 @@ class DeckViewState extends State<DeckView> {
     PageKind.buds => BudsPage(key: ValueKey(p.id), session: widget.session),
     PageKind.server => ServerPage(key: ValueKey(p.id), session: widget.session),
     PageKind.keyboard => KeyboardPage(key: ValueKey(p.id), session: widget.session),
+    PageKind.game => GamePage(key: ValueKey(p.id), session: widget.session),
   };
 
   /// Long press the title, then slide: the finger's place along the screen is the page, like a scrollbar
