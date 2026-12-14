@@ -1,5 +1,6 @@
 using Deck.Core;
 using Windows.Devices.Bluetooth.Rfcomm;
+using Windows.Devices.Radios;
 using Windows.Networking.Sockets;
 using Windows.Storage.Streams;
 
@@ -13,6 +14,62 @@ public sealed class BluetoothServer(Hub hub) : IDisposable
     RfcommServiceProvider? _provider;
     StreamSocketListener? _listener;
     int _next;
+    readonly SemaphoreSlim _restart = new(0, 1);
+    string _why = "";
+
+    /// <summary>The service is advertising, so a paired phone can connect.</summary>
+    public bool Up => _provider is not null;
+
+    /// <summary>Takes the service down and puts it up again (the refresh button).</summary>
+    public void Restart()
+    {
+        try { _restart.Release(); } catch (SemaphoreFullException) { } // one is already waiting
+    }
+
+    /// <summary>Keeps the service up: tries again every 5 s while there's no radio or it failed, and starts
+    /// it afresh after the radio was off or the laptop slept, either of which leaves it silently dead.</summary>
+    public async Task RunAsync(CancellationToken ct)
+    {
+        var last = DateTime.UtcNow;
+        var asked = false;
+        while (!ct.IsCancellationRequested)
+        {
+            var slept = DateTime.UtcNow - last > TimeSpan.FromSeconds(30);
+            last = DateTime.UtcNow;
+            try
+            {
+                var on = await RadioOnAsync();
+                if (Up && (!on || slept || asked))
+                {
+                    Log(!on ? "Bluetooth: off" : slept ? "Bluetooth: restarting after sleep" : "Bluetooth: restarting");
+                    Dispose();
+                }
+                if (!Up && on) await StartAsync();
+                asked = await _restart.WaitAsync(TimeSpan.FromSeconds(5), ct);
+            }
+            catch (OperationCanceledException) { return; }
+            catch (Exception e) // one bad turn must not end the watch
+            {
+                Log($"Bluetooth: {e.Message.Trim()}");
+                await Task.Delay(TimeSpan.FromSeconds(5), CancellationToken.None);
+            }
+        }
+    }
+
+    /// <summary>True when unsure, so that starting the service decides.</summary>
+    static async Task<bool> RadioOnAsync()
+    {
+        var radio = (await Radio.GetRadiosAsync()).FirstOrDefault(r => r.Kind == RadioKind.Bluetooth);
+        return radio is null || radio.State == RadioState.On;
+    }
+
+    // the same failure every 5 s is logged once
+    void Log(string line)
+    {
+        if (line == _why) return;
+        _why = line;
+        DeskLog.Line(line);
+    }
 
     /// False when there's no Bluetooth radio, or it's off.
     public async Task<bool> StartAsync()
@@ -32,12 +89,12 @@ public sealed class BluetoothServer(Hub hub) : IDisposable
             _provider.SdpRawAttributes.Add(0x100, name.DetachBuffer());
 
             _provider.StartAdvertising(_listener, radioDiscoverable: true);
-            DeskLog.Line("Bluetooth: the PocketDeck service is up");
+            Log("Bluetooth: the PocketDeck service is up");
             return true;
         }
         catch (Exception e)
         {
-            DeskLog.Line($"Bluetooth: couldn't start (0x{e.HResult:X8} {e.Message.Trim()})");
+            Log($"Bluetooth: couldn't start (0x{e.HResult:X8} {e.Message.Trim()})");
             Dispose();
             return false;
         }
@@ -47,7 +104,8 @@ public sealed class BluetoothServer(Hub hub) : IDisposable
     {
         DeskLog.Line("Bluetooth: a phone connected");
         var stream = new Duplex(socket.InputStream.AsStreamForRead(0), socket.OutputStream.AsStreamForWrite(0), socket);
-        _ = new StreamConnection($"bt-{Interlocked.Increment(ref _next)}", stream).RunAsync(hub);
+        var id = $"bt-{Interlocked.Increment(ref _next)}";
+        _ = new StreamConnection(id, stream).RunAsync(hub).ContinueWith(_ => DeskLog.Line($"Bluetooth: {id} closed"), TaskScheduler.Default);
     }
 
     public void Dispose()

@@ -57,6 +57,8 @@ class ConnectScreen extends StatelessWidget {
                               ),
                       ),
                       const SizedBox(height: 24),
+                      FilledButton.icon(onPressed: session.reconnectNow, icon: const Icon(LucideIcons.refreshCw), label: const Text('Refresh connection')),
+                      const SizedBox(height: 8),
                       _BluetoothChoice(session: session),
                     ]),
                 },

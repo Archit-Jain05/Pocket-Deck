@@ -11,6 +11,17 @@ public sealed class Hub(PairingStore pairing, ICommandHandler handler, string la
 
     public int Subscribers { get { lock (_gate) return _clients.Values.Count(c => c.Paired && c.Subscribed); } }
 
+    /// <summary>Paired phones connected now.</summary>
+    public int Phones { get { lock (_gate) return _clients.Values.Count(c => c.Paired); } }
+
+    /// <summary>The refresh button: closes every connection; each phone then connects afresh.</summary>
+    public void DisconnectAll()
+    {
+        IConnection[] all;
+        lock (_gate) { all = [.. _clients.Keys]; _clients.Clear(); }
+        foreach (var c in all) c.Close();
+    }
+
     public bool AnyPaired { get { lock (_gate) return _clients.Values.Any(c => c.Paired); } }
 
     readonly Queue<Stats> _recent = new();

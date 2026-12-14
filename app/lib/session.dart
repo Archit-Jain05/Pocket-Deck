@@ -123,7 +123,8 @@ class Session {
   Session({
     required this.open,
     required this.store,
-    this.retry = const Duration(seconds: 2),
+    this.abort,
+    this.retry = const Duration(seconds: 5),
     this.iconTimeout = const Duration(seconds: 15), // Bluetooth is slow
     this.heartbeat = const Duration(seconds: 3),
     this.deadAfter = const Duration(seconds: 9),
@@ -140,6 +141,9 @@ class Session {
   final statsHistory = <Stats>[];
 
   final Future<Link> Function() open;
+
+  /// Makes a connect in progress give up (Bluetooth's can otherwise sit there).
+  final void Function()? abort;
   final Store store;
   final Duration retry, iconTimeout;
 
@@ -196,6 +200,18 @@ class Session {
     _loop();
   }
 
+  Completer<void>? _wake;
+  var _now = false;
+
+  /// The refresh button: drop whatever link there is, or is being made, and try again at once.
+  void reconnectNow() {
+    _now = true;
+    problem.value = null;
+    abort?.call();
+    _link?.close();
+    if (_wake case final w? when !w.isCompleted) w.complete();
+  }
+
   void stop() {
     _running = false;
     _link?.close();
@@ -214,8 +230,9 @@ class Session {
           ..reset()
           ..start();
         _laptopPongs = false; // an older laptop never answers: then silence proves nothing
+        var answered = false; // but every laptop answers hello: none at all means a dead link
         final beat = Timer.periodic(heartbeat, (_) {
-          if (_laptopPongs && _heard.elapsed > deadAfter) {
+          if ((_laptopPongs || !answered) && _heard.elapsed > deadAfter) {
             link.close();
           } else {
             link.send(const Ping().encode());
@@ -223,6 +240,7 @@ class Session {
         });
         try {
           await for (final line in link.lines) {
+            answered = true;
             _onLine(line);
           }
         } finally {
@@ -235,7 +253,15 @@ class Session {
       _link = null;
       if (!_running) break;
       state.value = _everConnected ? LinkState.reconnecting : LinkState.searching;
-      await Future<void>.delayed(retry);
+      if (!_now) {
+        final wake = _wake = Completer<void>();
+        final wait = Timer(retry, () {
+          if (!wake.isCompleted) wake.complete();
+        });
+        await wake.future;
+        wait.cancel();
+      }
+      _now = false;
     }
   }
 

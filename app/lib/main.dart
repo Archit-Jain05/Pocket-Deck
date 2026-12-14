@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -32,7 +33,11 @@ Future<void> main() async {
 
   // On an iPhone the computer connects in over the cable; Android connects out through adb.
   final usb = Platform.isIOS ? UsbListen().accept : TcpLink.connect;
-  final session = Session(open: () => openLink(store, usb: usb, wifi: WifiLink.connect, bluetooth: BtLink.connect), store: store);
+  final session = Session(
+    open: () => openLink(store, usb: usb, wifi: WifiLink.connect, bluetooth: BtLink.connect),
+    abort: Platform.isAndroid ? () => PlatformBtChannel().close().ignore() : null,
+    store: store,
+  );
   // While the app is on screen the device doesn't sleep or lock itself.
   unawaited(WakelockPlus.enable());
   session.start();
@@ -114,7 +119,7 @@ class PocketDeckState extends State<PocketDeck> {
                         child: DeckView(key: deck, session: session, layout: session.store.layout ?? Layout.initial()),
                       ),
                     ),
-                    if (state == LinkState.reconnecting) const _Reconnecting(),
+                    if (state == LinkState.reconnecting) _Reconnecting(onRefresh: session.reconnectNow),
                   ]),
                 _ => ConnectScreen(session: session),
               },
@@ -126,7 +131,8 @@ class PocketDeckState extends State<PocketDeck> {
 
 /// Over the deck while the link is down: the pages stay, dimmed.
 class _Reconnecting extends StatelessWidget {
-  const _Reconnecting();
+  const _Reconnecting({required this.onRefresh});
+  final VoidCallback onRefresh;
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -138,7 +144,14 @@ class _Reconnecting extends StatelessWidget {
               radius: 24,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                child: Text('Reconnecting…', style: Theme.of(context).textTheme.titleMedium),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 16,
+                  children: [
+                    Text('Reconnecting…', style: Theme.of(context).textTheme.titleMedium),
+                    TextButton.icon(onPressed: onRefresh, icon: const Icon(LucideIcons.refreshCw, size: 16), label: const Text('Refresh')),
+                  ],
+                ),
               ),
             ),
           ),

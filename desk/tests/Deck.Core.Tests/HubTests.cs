@@ -134,6 +134,15 @@ public class HubTests
         Assert.Equal(69, past[^1].Cpu);
     }
 
+    [Fact] public async Task Disconnect_all_closes_and_forgets_every_phone() {
+        var (hub, pairing, _, _, a) = Make.Hub();
+        await hub.OnLineAsync(a, PairWith(pairing.Open()));
+        Assert.Equal(1, hub.Phones);
+        hub.DisconnectAll();
+        Assert.Equal(0, hub.Phones);
+        Assert.False(hub.IsOpen(a));
+    }
+
     [Fact] public async Task A_paired_phone_gets_a_pong_for_each_ping() {
         var (hub, pairing, _, _, a) = Make.Hub();
         await hub.OnLineAsync(a, PairWith(pairing.Open()));

@@ -24,10 +24,14 @@ class BtLink(messenger: BinaryMessenger, private val activity: Activity) :
     companion object {
         val SERVICE: UUID = UUID.fromString("6f1a8f2e-3b7c-4d5a-9e21-5c7b0d4e8a13")
         const val PERMISSION_REQUEST = 4732
+        // A socket that hasn't connected by now never will; closing it is the only way to make connect() give up.
+        const val CONNECT_TIMEOUT_MS = 8000L
     }
 
     private val main = Handler(Looper.getMainLooper())
-    private val io = Executors.newSingleThreadExecutor() // connects and writes, in order, off the main thread
+    private val io = Executors.newSingleThreadExecutor() // writes, in order, off the main thread
+    private val connects = Executors.newSingleThreadExecutor() // apart, so a stuck write can't hold up a new connect
+    @Volatile private var connecting: BluetoothSocket? = null
     private val adapter: BluetoothAdapter?
         get() = (activity.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
 
@@ -79,21 +83,37 @@ class BtLink(messenger: BinaryMessenger, private val activity: Activity) :
     private fun connect(address: String, result: MethodChannel.Result) {
         close()
         val out = sink // Dart listens before connecting; stale sinks are ignored by Flutter
-        io.execute {
+        connects.execute {
+            var s: BluetoothSocket? = null
+            var timeout: Runnable? = null
             try {
                 val a = adapter ?: throw IllegalStateException("This device has no Bluetooth")
                 try {
                     a.cancelDiscovery() // slows a connect; needs BLUETOOTH_SCAN on 12+, and we never discover anyway
                 } catch (_: SecurityException) {
                 }
-                val s = a.getRemoteDevice(address).createRfcommSocketToServiceRecord(SERVICE)
-                s.connect()
-                socket = s
-                Thread { read(s, out) }.start()
+                val opened = a.getRemoteDevice(address).createRfcommSocketToServiceRecord(SERVICE)
+                s = opened
+                connecting = opened
+                timeout = Runnable { shut(opened) }.also { main.postDelayed(it, CONNECT_TIMEOUT_MS) }
+                opened.connect()
+                socket = opened
+                Thread { read(opened, out) }.start()
                 main.post { result.success(null) }
             } catch (e: Exception) {
+                shut(s) // an unclosed socket holds an RFCOMM channel, and later connects then fail
                 main.post { result.error("connect", e.message, null) }
+            } finally {
+                connecting = null
+                timeout?.let { main.removeCallbacks(it) }
             }
+        }
+    }
+
+    private fun shut(s: BluetoothSocket?) {
+        try {
+            s?.close()
+        } catch (_: Exception) {
         }
     }
 
@@ -120,12 +140,8 @@ class BtLink(messenger: BinaryMessenger, private val activity: Activity) :
     }
 
     private fun close() {
-        socket?.let {
-            try {
-                it.close()
-            } catch (_: Exception) {
-            }
-        }
+        shut(connecting) // a connect in progress gives up at once
+        shut(socket)
         socket = null
     }
 

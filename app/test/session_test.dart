@@ -235,7 +235,24 @@ void main() {
     expect(session.statsHistory.map((s) => s.cpu), [2, 3]);
   });
 
+  test('refresh drops the link and connects again without waiting', () async {
+    session = make(retry: const Duration(minutes: 1));
+    session.start();
+    await settle();
+    session.reconnectNow();
+    await settle();
+    expect(links.first.closed, isTrue);
+    expect(links.length, 2);
+  });
+
   group('heartbeat', () {
+    test('a link that never answers hello is dropped', () async {
+      session = make(heartbeat: const Duration(milliseconds: 20), deadAfter: const Duration(milliseconds: 80));
+      session.start();
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      expect(links.first.closed, isTrue);
+    });
+
     Future<FakeLink> up() async {
       session = make(heartbeat: const Duration(milliseconds: 20), deadAfter: const Duration(milliseconds: 80));
       session.start();
@@ -257,8 +274,9 @@ void main() {
       expect(links.length, greaterThan(1));
     });
 
-    test('a laptop that never answers (an older Desk) is left alone', () async {
+    test('a laptop that answers hello but never pongs (an older Desk) is left alone', () async {
       final l = await up();
+      l.receive(const Welcome(v: 1, laptop: 'LOQ', token: 'tok'));
       await Future<void>.delayed(const Duration(milliseconds: 250));
       expect(l.closed, isFalse);
       expect(links.length, 1);
