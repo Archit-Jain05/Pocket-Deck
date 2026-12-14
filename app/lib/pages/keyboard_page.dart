@@ -95,10 +95,7 @@ class _KeyboardPageState extends State<KeyboardPage> {
     final t = Theme.of(context).textTheme;
     Widget cap = Material(
       color: down ? C.accent : C.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: const BorderSide(color: C.edge),
-      ),
+      borderRadius: BorderRadius.circular(8),
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
         onTap: () => _press(k.key),
