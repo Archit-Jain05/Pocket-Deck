@@ -178,6 +178,10 @@ class Session {
   /// The full screen lyrics are up.
   final lyricsOnScreen = ValueNotifier(false);
 
+  /// The keyboard page is typing with the phone's keyboard: the app sees no
+  /// touches then, so the screen mustn't count itself idle.
+  final typingOnPhone = ValueNotifier(false);
+
   /// How long ago [media] arrived, to move its position on.
   final mediaAge = Stopwatch()..start();
 

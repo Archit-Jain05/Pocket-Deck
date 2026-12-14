@@ -63,9 +63,10 @@ class PocketDeckState extends State<PocketDeck> {
 
   void _onKeepBright() => keepBright.value = session.game.value?.state == 'started' ||
       session.store.stayBright.value ||
+      session.typingOnPhone.value ||
       (session.lyricsOnScreen.value && session.media.value?.state == 'playing');
 
-  List<Listenable> get _brightReasons => [session.game, session.store.stayBright, session.lyricsOnScreen, session.media];
+  List<Listenable> get _brightReasons => [session.game, session.store.stayBright, session.lyricsOnScreen, session.media, session.typingOnPhone];
 
   @override
   void initState() {

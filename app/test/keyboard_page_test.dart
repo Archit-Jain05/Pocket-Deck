@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketdeck/pages/keyboard_page.dart';
 import 'package:pocketdeck/protocol/msg.dart';
@@ -68,6 +69,22 @@ void main() {
     await tester.tap(find.byTooltip('Laptop keys'));
     await tester.pump();
     expect(find.text('Q'), findsOneWidget);
+  });
+
+  testWidgets("only the phone's keyboard may be used upright", (tester) async {
+    final asked = <List<dynamic>>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'SystemChrome.setPreferredOrientations') asked.add(call.arguments as List);
+      return null;
+    });
+    await show(tester);
+    await tester.tap(find.byTooltip("Phone's keyboard"));
+    await tester.pump();
+    expect(asked.last, contains('DeviceOrientation.portraitUp'));
+    expect(session.typingOnPhone.value, isTrue);
+    await tester.pumpWidget(const SizedBox()); // swiped to another page
+    expect(asked.last, isNot(contains('DeviceOrientation.portraitUp')));
+    expect(session.typingOnPhone.value, isFalse);
   });
 
   testWidgets('holding Backspace repeats it', (tester) async {

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../look/look.dart';
@@ -9,7 +10,8 @@ import '../session.dart';
 
 /// The laptop's keyboard on the phone. Ctrl, Shift, Alt and Win stay down for the
 /// next key (tap again to let go; Win twice opens Start). Swipe up for the numpad.
-/// The top corner button swaps to the phone's own keyboard.
+/// The top corner button swaps to the phone's own keyboard, which may then be
+/// used with the phone upright; the rest of the deck stays on its side.
 class KeyboardPage extends StatefulWidget {
   const KeyboardPage({super.key, required this.session});
   final Session session;
@@ -136,6 +138,7 @@ class _KeyboardPageState extends State<KeyboardPage> {
 
   @override
   void dispose() {
+    if (_phone) _upright(false);
     _stopRepeat();
     _text.dispose();
     super.dispose();
@@ -173,6 +176,11 @@ class _KeyboardPageState extends State<KeyboardPage> {
     return Expanded(flex: k.w, child: cap);
   }
 
+  void _upright(bool allowed) {
+    widget.session.typingOnPhone.value = allowed;
+    SystemChrome.setPreferredOrientations([if (allowed) DeviceOrientation.portraitUp, DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
+  }
+
   Widget _toggle() => IconButton(
         tooltip: _phone ? 'Laptop keys' : "Phone's keyboard",
         style: IconButton.styleFrom(backgroundColor: C.surface, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
@@ -183,6 +191,7 @@ class _KeyboardPageState extends State<KeyboardPage> {
           _phone = !_phone;
           _held.clear();
           _text.text = _last = _guard;
+          _upright(_phone);
         }),
       );
 

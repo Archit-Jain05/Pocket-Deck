@@ -73,6 +73,10 @@ void main() {
         await tester.tap(find.byTooltip("Phone's keyboard"));
         tester.view.viewInsets = FakeViewPadding(bottom: size.height); // half the screen, at 2x
         await tester.pump(const Duration(seconds: 1));
+        // Turned upright: the same page, still typing.
+        tester.view.physicalSize = size.flipped * 2;
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(TextField), findsOneWidget);
       });
       for (final state in [LinkState.searching, LinkState.reconnecting, LinkState.pairing]) {
         testWidgets('connect screen (${state.name}) fits $at', (tester) async {
