@@ -267,7 +267,7 @@ class _LevelState extends State<_Level> {
               Icon(widget.icon, color: C.text), // white; the whole card dims when unavailable
               const SizedBox(width: 8),
               Expanded(child: Text(widget.label, style: t, overflow: TextOverflow.ellipsis)),
-              Text(available ? '${(shown * 100).round()}%' : 'Unavailable', style: mono(t)),
+              Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(available ? '${(shown * 100).round()}%' : 'Unavailable', style: mono(t)))),
             ]),
             Expanded(
               child: Material(

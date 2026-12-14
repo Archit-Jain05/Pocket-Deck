@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../look/look.dart';
 import '../protocol/msg.dart';
@@ -8,6 +9,7 @@ import '../session.dart';
 
 /// The laptop's keyboard on the phone. Ctrl, Shift, Alt and Win stay down for the
 /// next key (tap again to let go; Win twice opens Start). Swipe up for the numpad.
+/// The top corner button swaps to the phone's own keyboard.
 class KeyboardPage extends StatefulWidget {
   const KeyboardPage({super.key, required this.session});
   final Session session;
@@ -29,6 +31,30 @@ const _mods = ['ctrl', 'alt', 'shift', 'win'];
 
 /// Held down, these go on repeating.
 const _repeats = {'backspace', 'delete', 'left', 'right', 'up', 'down', 'pgup', 'pgdn', 'space'};
+
+/// What each character the phone's keyboard types is, on the laptop (US layout).
+final _typed = <String, String>{
+  ' ': 'space',
+  '\n': 'enter',
+  for (final c in 'abcdefghijklmnopqrstuvwxyz'.split('')) ...{c: c, c.toUpperCase(): 'shift+$c'},
+  for (final (i, c) in '1234567890'.split('').indexed) ...{c: c, '!@#\$%^&*()'[i]: 'shift+$c'},
+  for (final (name, plain, shifted) in const [
+    ('backtick', '`', '~'),
+    ('minus', '-', '_'),
+    ('equals', '=', '+'),
+    ('lbracket', '[', '{'),
+    ('rbracket', ']', '}'),
+    ('backslash', '\\', '|'),
+    ('semicolon', ';', ':'),
+    ('quote', "'", '"'),
+    ('comma', ',', '<'),
+    ('period', '.', '>'),
+    ('slash', '/', '?'),
+  ]) ...{plain: name, shifted: 'shift+$name'},
+};
+
+/// Always in the phone's text box, so a Backspace in an empty one is still seen.
+const _guard = '\u200b';
 
 List<_K> _letters(String s) => [for (final c in s.split('')) _K(c.toUpperCase(), c)];
 
@@ -69,6 +95,31 @@ const _numpad = <List<_K>>[
 class _KeyboardPageState extends State<KeyboardPage> {
   final _held = <String>{};
   Timer? _repeat;
+  var _phone = false;
+  final _text = TextEditingController(text: _guard);
+  var _last = _guard;
+
+  /// Sends what changed in the phone's text box: Backspaces back to where the
+  /// two differ, then the new characters (autocorrect can rewrite a whole word).
+  // ponytail: only what a US keyboard can type; emoji and ₹ are dropped. Needs a "type text" message on the laptop to go further.
+  void _changed(String now) {
+    var same = 0;
+    while (same < now.length && same < _last.length && now[same] == _last[same]) {
+      same++;
+    }
+    for (var i = same; i < _last.length; i++) {
+      widget.session.send(const Keys('backspace'));
+    }
+    for (final c in now.substring(same).split('')) {
+      final key = _typed[c];
+      if (key != null) widget.session.send(Keys(key));
+    }
+    _last = now;
+    if (!now.startsWith(_guard)) {
+      _text.value = const TextEditingValue(text: _guard, selection: TextSelection.collapsed(offset: 1));
+      _last = _guard;
+    }
+  }
 
   void _press(String key) {
     if (_mods.contains(key)) {
@@ -86,6 +137,7 @@ class _KeyboardPageState extends State<KeyboardPage> {
   @override
   void dispose() {
     _stopRepeat();
+    _text.dispose();
     super.dispose();
   }
 
@@ -121,7 +173,45 @@ class _KeyboardPageState extends State<KeyboardPage> {
     return Expanded(flex: k.w, child: cap);
   }
 
-  Widget _rows(BuildContext context, List<List<_K>> rows) => Padding(
+  Widget _toggle() => IconButton(
+        tooltip: _phone ? 'Laptop keys' : "Phone's keyboard",
+        style: IconButton.styleFrom(backgroundColor: C.surface, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints(),
+        icon: Icon(_phone ? LucideIcons.keyboard : LucideIcons.smartphone, size: 20, color: C.accent),
+        onPressed: () => setState(() {
+          _phone = !_phone;
+          _held.clear();
+          _text.text = _last = _guard;
+        }),
+      );
+
+  Widget _phoneInput() => Padding(
+        padding: const EdgeInsets.all(8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 8,
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _text,
+                autofocus: true,
+                expands: true,
+                maxLines: null,
+                autocorrect: false,
+                enableSuggestions: false,
+                keyboardType: TextInputType.multiline,
+                textAlignVertical: TextAlignVertical.top,
+                decoration: const InputDecoration(hintText: 'Type here, it goes to the laptop', filled: true, fillColor: C.surface, border: InputBorder.none),
+                onChanged: _changed,
+              ),
+            ),
+            SizedBox.square(dimension: 48, child: _toggle()),
+          ],
+        ),
+      );
+
+  Widget _rows(BuildContext context, List<List<_K>> rows, {bool corner = false}) => Padding(
         padding: const EdgeInsets.all(8),
         child: Column(
           spacing: 8,
@@ -131,7 +221,10 @@ class _KeyboardPageState extends State<KeyboardPage> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: 8,
-                  children: [for (final k in row) _key(context, k)],
+                  children: [
+                    for (final k in row) _key(context, k),
+                    if (corner && identical(row, rows.first)) Expanded(flex: 4, child: _toggle()),
+                  ],
                 ),
               ),
           ],
@@ -139,8 +232,10 @@ class _KeyboardPageState extends State<KeyboardPage> {
       );
 
   @override
-  Widget build(BuildContext context) => PageView(
-        scrollDirection: Axis.vertical,
-        children: [_rows(context, _keyboard), _rows(context, _numpad)],
-      );
+  Widget build(BuildContext context) => _phone
+      ? _phoneInput()
+      : PageView(
+          scrollDirection: Axis.vertical,
+          children: [_rows(context, _keyboard, corner: true), _rows(context, _numpad)],
+        );
 }

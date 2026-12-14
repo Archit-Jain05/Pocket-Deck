@@ -97,10 +97,13 @@ class BatteryTile extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            if (item.charging) Semantics(label: 'Charging', child: const Icon(LucideIcons.zap, size: 16, color: C.good)),
-            Text(level == null ? '—' : '$level%', style: t.titleLarge!.copyWith(fontWeight: FontWeight.w600, fontFeatures: tnum)),
-          ]),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (item.charging) Semantics(label: 'Charging', child: const Icon(LucideIcons.zap, size: 16, color: C.good)),
+              Text(level == null ? '—' : '$level%', style: t.titleLarge!.copyWith(fontWeight: FontWeight.w600, fontFeatures: tnum)),
+            ]),
+          ),
           Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall!.copyWith(color: C.muted)),
         ]),
       ),

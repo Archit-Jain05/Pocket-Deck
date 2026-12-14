@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketdeck/pages/keyboard_page.dart';
 import 'package:pocketdeck/protocol/msg.dart';
@@ -48,6 +49,25 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('7'));
     expect(sent(), ['num7']);
+  });
+
+  testWidgets("the corner button swaps to the phone's keyboard, which types on the laptop", (tester) async {
+    await show(tester);
+    await tester.tap(find.byTooltip("Phone's keyboard"));
+    await tester.pump();
+    final box = find.byType(TextField);
+    await tester.enterText(box, '\u200bHi!\n');
+    expect(sent(), ['shift+h', 'i', 'shift+1', 'enter']);
+    session.sent.clear();
+    await tester.enterText(box, '\u200bHa');
+    expect(sent(), ['backspace', 'backspace', 'backspace', 'a']);
+    session.sent.clear();
+    await tester.enterText(box, ''); // Backspace past the start of the box
+    await tester.enterText(box, '');
+    expect(sent().toSet(), {'backspace'});
+    await tester.tap(find.byTooltip('Laptop keys'));
+    await tester.pump();
+    expect(find.text('Q'), findsOneWidget);
   });
 
   testWidgets('holding Backspace repeats it', (tester) async {

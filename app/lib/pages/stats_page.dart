@@ -168,10 +168,16 @@ class _Pair extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme.bodyMedium!;
-    return Row(spacing: 16, children: [
-      Expanded(child: Text(label, style: t.copyWith(color: accent ? C.accent : C.muted), maxLines: 1, overflow: TextOverflow.ellipsis)),
-      Text(value, style: mono(t, weight: 500), maxLines: 1),
-    ]);
+    // A long figure shrinks to fit a narrow card; the name keeps at least a third.
+    return LayoutBuilder(
+      builder: (context, box) => Row(spacing: 16, children: [
+        Expanded(child: Text(label, style: t.copyWith(color: accent ? C.accent : C.muted), maxLines: 1, overflow: TextOverflow.ellipsis)),
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: box.maxWidth * 2 / 3),
+          child: FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: mono(t, weight: 500), maxLines: 1)),
+        ),
+      ]),
+    );
   }
 }
 

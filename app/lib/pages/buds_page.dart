@@ -24,7 +24,8 @@ class _BudsPageState extends State<BudsPage> {
   Session get session => widget.session;
   late final AppLifecycleListener _lifecycle;
   var _hidden = false;
-  int? _noise; // the mode last asked for: the buds don't tell us which they are in
+  int?
+  _noise; // the mode last asked for: the buds don't tell us which they are in
   int? _eq; // the preset last picked, until the buds say otherwise
   var _touch = true; // the buds don't say; they come with the touch controls on
 
@@ -47,7 +48,8 @@ class _BudsPageState extends State<BudsPage> {
 
   /// After a reconnect the laptop has forgotten the subscription: say it again.
   void _onLink() {
-    if (session.state.value == LinkState.connected && !_hidden) session.send(const BudsSub(true));
+    if (session.state.value == LinkState.connected && !_hidden)
+      session.send(const BudsSub(true));
   }
 
   @override
@@ -58,13 +60,26 @@ class _BudsPageState extends State<BudsPage> {
     super.dispose();
   }
 
-  static const _presets = ['Normal', 'Bass boost', 'Soft', 'Dynamic', 'Clear', 'Treble boost'];
-  static const _modes = [(1, 'Noise cancelling', LucideIcons.audioWaveform), (2, 'Ambient sound', LucideIcons.ear), (0, 'Off', LucideIcons.volumeX)];
+  static const _presets = [
+    'Normal',
+    'Bass boost',
+    'Soft',
+    'Dynamic',
+    'Clear',
+    'Treble boost',
+  ];
+  static const _modes = [
+    (1, 'Noise cancelling', LucideIcons.audioWaveform),
+    (2, 'Ambient sound', LucideIcons.ear),
+    (0, 'Off', LucideIcons.volumeX),
+  ];
 
   /// Both buds as one number: the average of the ones that report.
   static int? _together(BudsState b) {
     final levels = [?b.left, ?b.right];
-    return levels.isEmpty ? null : (levels.reduce((a, c) => a + c) / levels.length).round();
+    return levels.isEmpty
+        ? null
+        : (levels.reduce((a, c) => a + c) / levels.length).round();
   }
 
   @override
@@ -72,8 +87,12 @@ class _BudsPageState extends State<BudsPage> {
     valueListenable: session.buds,
     builder: (context, buds, _) {
       if (buds == null) return const EmptyNote('Waiting for the laptop…');
-      if (!buds.connected) return const EmptyNote('No Galaxy Buds are connected to the laptop');
-      if (buds.busy) return const EmptyNote("Another program, probably Samsung's Galaxy Buds app, is using the buds. Close it on the laptop.");
+      if (!buds.connected)
+        return const EmptyNote('No Galaxy Buds are connected to the laptop');
+      if (buds.busy)
+        return const EmptyNote(
+          "Another program, probably Samsung's Galaxy Buds app, is using the buds. Close it on the laptop.",
+        );
       final t = Theme.of(context).textTheme;
       final preset = _eq ?? buds.equaliser ?? 0;
       return Padding(
@@ -118,22 +137,49 @@ class _BudsPageState extends State<BudsPage> {
                             Row(
                               spacing: 8,
                               children: [
-                                const Icon(LucideIcons.slidersHorizontal, size: 24, color: C.text),
-                                Text('Equaliser', style: t.bodyMedium!.copyWith(color: C.muted)),
-                                const Spacer(),
-                                SizedBox(
-                                  width: 160,
-                                  child: DropdownButton<int>(
-                                    value: preset,
-                                    isExpanded: true,
-                                    underline: const SizedBox.shrink(),
-                                    dropdownColor: C.surface,
-                                    items: [for (final (i, name) in _presets.indexed) DropdownMenuItem(value: i, child: Text(name))],
-                                    onChanged: (v) {
-                                      if (v == null) return;
-                                      setState(() => _eq = v);
-                                      session.send(BudsCmd('equaliser', v));
-                                    },
+                                const Icon(
+                                  LucideIcons.slidersHorizontal,
+                                  size: 24,
+                                  color: C.text,
+                                ),
+                                Flexible(
+                                  child: Text(
+                                    'Equaliser',
+                                    style: t.bodyMedium!.copyWith(
+                                      color: C.muted,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                Expanded(
+                                  flex: 2,
+                                  child: Align(
+                                    alignment: Alignment.centerRight,
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 160,
+                                      ),
+                                      child: DropdownButton<int>(
+                                        value: preset,
+                                        isExpanded: true,
+                                        underline: const SizedBox.shrink(),
+                                        dropdownColor: C.surface,
+                                        items: [
+                                          for (final (i, name)
+                                              in _presets.indexed)
+                                            DropdownMenuItem(
+                                              value: i,
+                                              child: Text(name),
+                                            ),
+                                        ],
+                                        onChanged: (v) {
+                                          if (v == null) return;
+                                          setState(() => _eq = v);
+                                          session.send(BudsCmd('equaliser', v));
+                                        },
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ],
@@ -146,7 +192,13 @@ class _BudsPageState extends State<BudsPage> {
                                   duration: const Duration(milliseconds: 300),
                                   curve: Curves.easeOut,
                                   builder: (context, at, _) => CustomPaint(
-                                    painter: _Curve(at, t.bodySmall!.copyWith(color: C.muted, fontFeatures: tnum)),
+                                    painter: _Curve(
+                                      at,
+                                      t.bodySmall!.copyWith(
+                                        color: C.muted,
+                                        fontFeatures: tnum,
+                                      ),
+                                    ),
                                     size: Size.infinite,
                                   ),
                                 ),
@@ -169,12 +221,26 @@ class _BudsPageState extends State<BudsPage> {
                             spacing: 8,
                             children: [
                               Expanded(
-                                child: BatteryTile(DeviceBattery(name: 'Buds', level: _together(buds), kind: 'earbuds', charging: false)),
+                                child: BatteryTile(
+                                  DeviceBattery(
+                                    name: 'Buds',
+                                    level: _together(buds),
+                                    kind: 'earbuds',
+                                    charging: false,
+                                  ),
+                                ),
                               ),
                               // the case only when it says how full it is
                               if (buds.caseLevel != null)
                                 Expanded(
-                                  child: BatteryTile(DeviceBattery(name: 'Case', level: buds.caseLevel, kind: 'bluetooth', charging: false)),
+                                  child: BatteryTile(
+                                    DeviceBattery(
+                                      name: 'Case',
+                                      level: buds.caseLevel,
+                                      kind: 'bluetooth',
+                                      charging: false,
+                                    ),
+                                  ),
                                 ),
                             ],
                           ),
@@ -229,8 +295,13 @@ class _Curve extends CustomPainter {
   static const _low = 20.0, _high = 20000.0;
 
   List<double> get _gains {
-    final from = preset.floor().clamp(0, _bands.length - 1), to = preset.ceil().clamp(0, _bands.length - 1), f = preset - preset.floor();
-    return [for (var i = 0; i < _freqs.length; i++) _bands[from][i] + (_bands[to][i] - _bands[from][i]) * f];
+    final from = preset.floor().clamp(0, _bands.length - 1),
+        to = preset.ceil().clamp(0, _bands.length - 1),
+        f = preset - preset.floor();
+    return [
+      for (var i = 0; i < _freqs.length; i++)
+        _bands[from][i] + (_bands[to][i] - _bands[from][i]) * f,
+    ];
   }
 
   TextPainter _text(String s) => TextPainter(
@@ -243,7 +314,8 @@ class _Curve extends CustomPainter {
     // room for the dB labels on the left and the Hz labels underneath
     final dbWidth = _text('+12').width + 8, hzHeight = _text('1k').height + 8;
     final plot = Rect.fromLTRB(dbWidth, 4, size.width, size.height - hzHeight);
-    double x(double hz) => plot.left + plot.width * (math.log(hz / _low) / math.log(_high / _low));
+    double x(double hz) =>
+        plot.left + plot.width * (math.log(hz / _low) / math.log(_high / _low));
     double y(double db) => plot.center.dy - db / _range * plot.height / 2;
 
     final grid = Paint()
@@ -264,15 +336,36 @@ class _Curve extends CustomPainter {
       tp.paint(canvas, Offset(dbWidth - 8 - tp.width, y(db) - tp.height / 2));
     }
     // frequency lines (log) and their labels
-    for (final (hz, name) in [(50.0, '50'), (100.0, '100'), (500.0, '500'), (1000.0, '1k'), (5000.0, '5k'), (10000.0, '10k')]) {
-      canvas.drawLine(Offset(x(hz), plot.top), Offset(x(hz), plot.bottom), grid);
+    for (final (hz, name) in [
+      (50.0, '50'),
+      (100.0, '100'),
+      (500.0, '500'),
+      (1000.0, '1k'),
+      (5000.0, '5k'),
+      (10000.0, '10k'),
+    ]) {
+      canvas.drawLine(
+        Offset(x(hz), plot.top),
+        Offset(x(hz), plot.bottom),
+        grid,
+      );
       final tp = _text(name);
-      tp.paint(canvas, Offset((x(hz) - tp.width / 2).clamp(plot.left, plot.right - tp.width), plot.bottom + 8));
+      tp.paint(
+        canvas,
+        Offset(
+          (x(hz) - tp.width / 2).clamp(plot.left, plot.right - tp.width),
+          plot.bottom + 8,
+        ),
+      );
     }
 
     // the curve: flat to the edges, smooth through the bands
     final g = _gains;
-    final points = [Offset(plot.left, y(g.first)), for (var i = 0; i < g.length; i++) Offset(x(_freqs[i]), y(g[i])), Offset(plot.right, y(g.last))];
+    final points = [
+      Offset(plot.left, y(g.first)),
+      for (var i = 0; i < g.length; i++) Offset(x(_freqs[i]), y(g[i])),
+      Offset(plot.right, y(g.last)),
+    ];
     final path = Path()..moveTo(points.first.dx, points.first.dy);
     for (var i = 0; i < points.length - 1; i++) {
       final a = points[i], b = points[i + 1], h = (b.dx - a.dx) / 2;
@@ -291,7 +384,11 @@ class _Curve extends CustomPainter {
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [C.accent.withValues(alpha: 0.32), C.accent.withValues(alpha: 0.04), C.accent.withValues(alpha: 0.32)],
+          colors: [
+            C.accent.withValues(alpha: 0.32),
+            C.accent.withValues(alpha: 0.04),
+            C.accent.withValues(alpha: 0.32),
+          ],
         ).createShader(plot),
     );
     canvas.drawPath(
@@ -317,7 +414,13 @@ class _Curve extends CustomPainter {
 /// A wide tile: its icon, then its name, then (for a switch) the switch, in the
 /// glass tiles' look, with the blue edge while it's on.
 class _WideTile extends StatelessWidget {
-  const _WideTile({required this.icon, required this.label, required this.active, required this.onTap, this.switchLike = false});
+  const _WideTile({
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.onTap,
+    this.switchLike = false,
+  });
   final IconData icon;
   final String label;
   final bool active, switchLike;
@@ -333,7 +436,9 @@ class _WideTile extends StatelessWidget {
           position: DecorationPosition.foreground,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            border: active && !switchLike ? Border.all(color: C.accent, width: 2) : null,
+            border: active && !switchLike
+                ? Border.all(color: C.accent, width: 2)
+                : null,
           ),
           child: Material(
             type: MaterialType.transparency,
@@ -349,7 +454,14 @@ class _WideTile extends StatelessWidget {
                   children: [
                     Icon(icon, size: 32, color: C.text),
                     Expanded(
-                      child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: switchLike ? Theme.of(context).textTheme.bodyMedium : Theme.of(context).textTheme.bodyLarge),
+                      child: Text(
+                        label,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: switchLike
+                            ? Theme.of(context).textTheme.bodyMedium
+                            : Theme.of(context).textTheme.bodyLarge,
+                      ),
                     ),
                     if (switchLike)
                       ExcludeSemantics(
