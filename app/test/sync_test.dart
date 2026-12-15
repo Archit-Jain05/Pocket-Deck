@@ -59,6 +59,21 @@ void main() {
     expect(serverAllowed('nonsense'), isFalse);
   });
 
+  test('a proxy error page says the server is not running, not that the address is wrong', () async {
+    final fake = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    fake.listen((r) {
+      r.response
+        ..statusCode = 502
+        ..write('error code: 502')
+        ..close();
+    });
+    addTearDown(() => fake.close(force: true));
+    final s = Sync(phone());
+    final problem = await s.signIn('http://127.0.0.1:${fake.port}', 'a@x.in', 'longenough', create: true, name: 'Archit');
+    expect(problem, allOf(contains('isn\'t answering'), contains('502')));
+    expect(s.signedIn, isFalse);
+  });
+
   test('signed out, nothing happens and the leaderboard is blank', () async {
     final s = Sync(phone());
     expect(s.signedIn, isFalse);

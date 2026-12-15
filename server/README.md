@@ -31,18 +31,18 @@ sudo bash install.sh <your domain>  # prints HTTP 200 for desk.<your domain>
 curl https://desk.<your domain>/api/health
 ```
 
-In the app, type `https://desk.<your domain>` as the server address. The address lives only in the app, never in this repo.
+The app has the address `pocketDeskServer` built in (`app/lib/sync.dart`): change it there if the server moves. It is a public hostname, not a secret.
 
 ## Who can make an account
 
-Anyone who can reach the server can, unless you set an invite code (it stays on the Pi, never in git):
+Anyone can: the app has no invite box. To close sign-ups (the app then can't create accounts) set a code on the Pi, which stays out of git:
 
 ```sh
 echo 'INVITE_CODE=your-code-here' > ~/apps/pocketdesk/.env
 sudo docker compose up -d
 ```
 
-People then type the code in the app's *Invite code* box when creating an account. Wrong codes and wrong passwords share one lock-out (10 tries, 15 minutes), and nginx limits `login`, `signup` and `delete` to a few a minute.
+Wrong codes and wrong passwords share one lock-out (10 tries, 15 minutes), and nginx limits `login`, `signup` and `delete` to a few a minute.
 
 ## Back up and delete
 

@@ -35,15 +35,15 @@ The app is only useful with the laptop program. Tell the reviewer: "Install Pock
 
 ## Data safety form
 
-- **Does the app collect or share user data?** The developer collects nothing. The app does send some data to services the user chooses to use, including an optional PocketDesk server the user (or someone they trust) runs. Answer **Yes, collected** for the items below and **Optional** for all of them.
+- **Does the app collect or share user data?** Yes, only if the user makes the optional account: the developer's own server (not a third party) then holds the items below. Answer **Yes, collected** and mark every item **Optional**. The app also sends data to the third-party services below, only when those features are used.
 - **Data collected (sent off the device):**
   - *Approximate/precise location:* the coordinates of a city the user picks (not the device's location), sent to Open-Meteo for weather. Purpose: app functionality. Optional. Not shared for ads.
   - *Audio files / other:* the title, artist and length of the playing song, sent to lrclib.net for lyrics. Purpose: app functionality. Optional.
-  - *Personal info: email address and name:* only if the user signs in to a PocketDesk server. Purpose: account management and app functionality (the leaderboard shows the name). Optional. Sent to the server the user typed in, not to the developer.
+  - *Personal info: email address and name:* only if the user signs in to a PocketDesk server. Purpose: account management and app functionality (the leaderboard shows the name). Optional. Held on the developer's own server.
   - *App activity: in-game score (other user-generated content):* the best Cat Hop score, to the same optional server, for the leaderboard.
   - *App info and settings:* page layout and settings, to the same server, so they follow the account between phones.
-- **Data shared with third parties:** Open-Meteo and lrclib.net (above). The PocketDesk server is the user's own, so it is not third-party sharing by the developer.
-- **Encrypted in transit:** yes (HTTPS) for all of it; the PocketDesk server may use plain http only on a private home network or Tailscale. Traffic to the laptop is a direct local link and is not sent to the developer.
+- **Data shared with third parties:** Open-Meteo and lrclib.net (above). The account data stays on the developer's own server and is not shared. Not used for ads or analytics.
+- **Encrypted in transit:** yes (HTTPS) for all of it; the account server is reached over https. Traffic to the laptop is a direct local link and is not sent to the developer.
 - **Can users request deletion?** Yes. Accounts are optional. In the app: Edit pages, Account and leaderboard, Delete account and synced data. Play's account-deletion policy also asks for a web link: use the privacy policy's section `https://github.com/Archit-Jain05/Pocket-Desk/blob/main/PRIVACY.md#deleting-your-account`. Without an account, clearing the app's data removes everything.
 - **Stored on the device:** pairing token, settings, layout, optional Server page address and key (secure storage), and the optional account's sign-in token. Not collected by the developer.
 

@@ -9,7 +9,7 @@ void main() {
     useLandscapePhone(tester);
     final opened = <String>[];
     await tester.pumpWidget(host(AboutPage(open: (url) async => opened.add(url))));
-    expect(find.textContaining('sends nothing to its developer'), findsOneWidget);
+    expect(find.textContaining('Nothing leaves your phone except to your own laptop'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Privacy policy'), 100);
     await tester.tap(find.text('Privacy policy'));
     expect(opened, [privacyUrl]);

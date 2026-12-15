@@ -1,8 +1,8 @@
 # PocketDesk privacy policy
 
-Last updated: 16 December 2026
+Last updated: 16 December 2026 (account server added)
 
-PocketDesk is an Android app that turns a phone into a deck for your own Windows laptop (or Mac). It is made by Archit Jain. This policy says what the app does with information. The short version: **PocketDesk has no ads, no analytics and no servers run by the developer, and nothing is sent to the developer. An account on a PocketDesk server is optional; you can use the whole app without one.**
+PocketDesk is an Android app that turns a phone into a deck for your own Windows laptop (or Mac). It is made by Archit Jain. This policy says what the app does with information. The short version: **PocketDesk has no ads and no analytics, and nothing leaves your phone except to your own laptop, unless you choose to make the optional PocketDesk account. Only then does the developer's server hold your email, a name, your settings and your Cat Hop score.**
 
 ## What stays between your phone and your laptop
 
@@ -20,27 +20,27 @@ The app keeps these on the phone only, in its own private storage (Android backu
 - the pairing token and the phone's name for the laptop,
 - the laptop's Bluetooth name and address, if you chose it,
 - your page layout and settings, your best Cat Hop score,
-- if you sign in to a PocketDesk server (below): the server's address, your email, your leaderboard name and a sign-in token,
+- if you make a PocketDesk account (below): your email, your leaderboard name and a sign-in token,
 - the city you picked for the clock's weather (its name and coordinates),
 - the address and read-only key of a home server, if you use the Server page. The key is kept in Android's secure storage.
 
 You can remove all of it at any time: Android Settings, Apps, PocketDesk, Storage, Clear data (or uninstall the app). The developer holds none of it. If you made a server account, delete it as described below too.
 
-## Optional account on a PocketDesk server (settings sync and the Cat Hop leaderboard)
+## Optional account (settings sync and the Cat Hop leaderboard)
 
-PocketDesk can sync your settings between your phones and show a Cat Hop leaderboard through a **PocketDesk server**. The server is a small program that you, or whoever you trust, runs; the developer does not run one for you and receives nothing from it. **Nothing in this section happens unless you open Edit pages, then Account and leaderboard, and sign in.** Until then the app sends nothing to any PocketDesk server.
+PocketDesk can sync your settings between your phones and show a Cat Hop leaderboard. This uses a small server **run by the developer, Archit Jain**, on a home server. **Nothing in this section happens unless you open Edit pages, then Account and leaderboard, and make an account or sign in.** Until then the app sends nothing to that server.
 
-If you create an account or sign in, the app sends to the server address you typed:
+If you create an account or sign in, the app sends to that server:
 
 - **Your email, a password and a name** when you create an account. The email is your login. The name is shown to other people on the leaderboard, so don't use your real name if you'd rather not. The server keeps the password only as a salted hash.
 - **Your settings:** page layout and order, hidden pages, clock look, weather city (its name and coordinates), trackpad speed and the display switches. They are sent a few seconds after you change them, and kept as one copy per account so another phone signed in to the account gets them. **Not** sent: the pairing token, your laptop's addresses, the Server page's key, or anything you type on the Keyboard page.
 - **Your best Cat Hop score**, sent as soon as you beat it, with your leaderboard name. Everyone signed in to the same server can see the names and best scores on the board.
 
-The server is reached over https, or plain http only on a home network or Tailscale. Whoever runs the server can see what is stored on it: your email, name, settings and score. If the server cannot be reached the app carries on as normal, the leaderboard stays blank, and a new best score is sent the next time it can be.
+The server is reached over https. The developer can see what is stored on it: your email, name, settings and score; they are used only to run the account, the sync and the leaderboard, are not shared with anyone or used for advertising or analytics, and are kept until you delete the account. If the server cannot be reached the app carries on as normal, the leaderboard stays blank, and a new best score is sent the next time it can be.
 
 ### Deleting your account
 
-In the app: Edit pages, Account and leaderboard, **Delete account and synced data**, then your password. The server then deletes your email, name, password hash, settings and score, and rewrites its file so nothing is left in it. The phone keeps its own copy of your settings. **Sign out** only removes the sign-in from the phone and leaves the account on the server. If you can no longer sign in, ask whoever runs the server to delete it.
+In the app: Edit pages, Account and leaderboard, **Delete account and synced data**, then your password. The server then deletes your email, name, password hash, settings and score, and rewrites its file so nothing is left in it (the server's own backups, if any, are overwritten within 30 days). The phone keeps its own copy of your settings. **Sign out** only removes the sign-in from the phone and leaves the account on the server. If you can no longer sign in, ask for deletion by opening an issue at the address under Contact, without putting your password in it, and the developer will delete the account.
 
 ## Connections the app makes to other services
 
@@ -74,4 +74,4 @@ If this policy changes, the new version will be published at this address with a
 
 ## Contact
 
-Questions: open an issue at https://github.com/Archit-Jain05/Pocket-Desk/issues
+Questions or deletion requests: open an issue at https://github.com/Archit-Jain05/Pocket-Desk/issues

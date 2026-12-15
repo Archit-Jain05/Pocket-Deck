@@ -13,6 +13,10 @@ class SyncError implements Exception {
   final int status;
 }
 
+/// The PocketDesk server that accounts are made on. It is a public address, not a secret:
+/// anyone may create an account there, and each account sees only its own data.
+const pocketDeskServer = 'https://desk.architjain.in';
+
 /// https, or plain http only to private addresses (home network, Tailscale) and this
 /// phone itself. Enforced here because Dart's HttpClient ignores Android's cleartext setting.
 bool serverAllowed(String url) {
@@ -83,6 +87,10 @@ class Sync {
       }
       final res = await req.close().timeout(const Duration(seconds: 30));
       final text = await res.transform(utf8.decoder).join();
+      // a proxy's own error page (Cloudflare's 502 when nothing is running behind the address) isn't JSON
+      if (res.statusCode >= 500 && !text.trimLeft().startsWith('{')) {
+        throw SyncError('That address is up, but your PocketDesk server isn\'t answering behind it (error ${res.statusCode}). Is it running?', res.statusCode);
+      }
       final json = text.isEmpty ? <String, dynamic>{} : jsonDecode(text) as Map<String, dynamic>;
       if (res.statusCode != 200) throw SyncError(json['error'] as String? ?? 'The server answered ${res.statusCode}.', res.statusCode);
       return json;

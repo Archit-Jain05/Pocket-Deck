@@ -5,7 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../look/look.dart';
 import '../sync.dart';
 
-/// Sign in to (or make) an account on a PocketDesk server. It's optional: it only
+/// Sign in to (or make) an account on the PocketDesk server. It's optional: it only
 /// carries your settings from phone to phone and puts your Cat Hop best on a leaderboard.
 class AccountPage extends StatefulWidget {
   const AccountPage({super.key, required this.sync});
@@ -17,14 +17,13 @@ class AccountPage extends StatefulWidget {
 
 class _AccountPageState extends State<AccountPage> {
   Sync get sync => widget.sync;
-  final server = TextEditingController(), email = TextEditingController(), name = TextEditingController(), password = TextEditingController(), invite = TextEditingController();
+  final email = TextEditingController(), name = TextEditingController(), password = TextEditingController();
   var create = false, busy = false;
   String? problem;
 
   @override
   void initState() {
     super.initState();
-    server.text = sync.store.syncUrl ?? '';
     email.text = sync.store.syncEmail ?? '';
     // typing a long address and password is easier with the phone upright
     SystemChrome.setPreferredOrientations(DeviceOrientation.values);
@@ -33,7 +32,7 @@ class _AccountPageState extends State<AccountPage> {
   @override
   void dispose() {
     SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
-    for (final c in [server, email, name, password, invite]) {
+    for (final c in [email, name, password]) {
       c.dispose();
     }
     super.dispose();
@@ -83,9 +82,9 @@ class _AccountPageState extends State<AccountPage> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    Widget field(TextEditingController c, String label, {bool secret = false, TextInputType? type, String? hint}) => Padding(
+    Widget field(TextEditingController c, String label, {bool secret = false, TextInputType? type}) => Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: TextField(controller: c, obscureText: secret, keyboardType: type, autocorrect: false, decoration: InputDecoration(labelText: label, hintText: hint)),
+          child: TextField(controller: c, obscureText: secret, keyboardType: type, autocorrect: false, decoration: InputDecoration(labelText: label)),
         );
     return Scaffold(
       backgroundColor: C.bg,
@@ -98,8 +97,7 @@ class _AccountPageState extends State<AccountPage> {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(LucideIcons.cloud, color: C.accent),
               title: Text('Signed in as ${sync.store.syncName ?? sync.store.syncEmail}', style: t.titleMedium),
-              subtitle: Text('${sync.store.syncEmail}\n${sync.store.syncUrl}', style: const TextStyle(color: C.muted)),
-              isThreeLine: true,
+              subtitle: Text('${sync.store.syncEmail}', style: const TextStyle(color: C.muted)),
             ),
             if (sync.error.value != null)
               Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(sync.error.value!, style: TextStyle(color: Theme.of(context).colorScheme.error)))
@@ -117,7 +115,7 @@ class _AccountPageState extends State<AccountPage> {
             TextButton(onPressed: busy ? null : () => sync.signOut(), child: const Text('Sign out')),
             TextButton(onPressed: busy ? null : confirmDelete, child: const Text('Delete account and synced data')),
           ] else ...[
-            Text('Optional. PocketDesk works fully without an account. Sign in to your own PocketDesk server only if you want your settings to follow you across phones, or to join the Cat Hop leaderboard.', style: t.bodyMedium!.copyWith(color: C.muted)),
+            Text('Optional. PocketDesk works fully without an account. Make one only if you want your settings to follow you across phones, or to join the Cat Hop leaderboard. It needs your email and a name; the account lives on the PocketDesk server.', style: t.bodyMedium!.copyWith(color: C.muted)),
             const SizedBox(height: 16),
             SegmentedButton<bool>(
               segments: const [ButtonSegment(value: false, label: Text('Sign in')), ButtonSegment(value: true, label: Text('Create account'))],
@@ -125,14 +123,12 @@ class _AccountPageState extends State<AccountPage> {
               onSelectionChanged: (v) => setState(() => create = v.first),
             ),
             const SizedBox(height: 16),
-            field(server, 'Server address', type: TextInputType.url, hint: 'https://…'),
             field(email, 'Email', type: TextInputType.emailAddress),
             if (create) field(name, 'Name on the leaderboard'),
             field(password, 'Password', secret: true),
-            if (create) field(invite, 'Invite code (only if your server asks)'),
             if (problem != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(problem!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
             FilledButton(
-              onPressed: busy ? null : () => run(() => sync.signIn(server.text, email.text, password.text, create: create, name: name.text, invite: invite.text)),
+              onPressed: busy ? null : () => run(() => sync.signIn(pocketDeskServer, email.text, password.text, create: create, name: name.text)),
               child: Text(busy ? 'One moment…' : create ? 'Create account' : 'Sign in'),
             ),
           ],
