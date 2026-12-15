@@ -18,7 +18,7 @@ class AccountPage extends StatefulWidget {
 class _AccountPageState extends State<AccountPage> {
   Sync get sync => widget.sync;
   final email = TextEditingController(), name = TextEditingController(), password = TextEditingController();
-  var create = false, busy = false;
+  var create = false, busy = false, showPassword = false;
   String? problem;
 
   @override
@@ -84,7 +84,23 @@ class _AccountPageState extends State<AccountPage> {
     final t = Theme.of(context).textTheme;
     Widget field(TextEditingController c, String label, {bool secret = false, TextInputType? type}) => Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: TextField(controller: c, obscureText: secret, keyboardType: type, autocorrect: false, decoration: InputDecoration(labelText: label)),
+          child: TextField(
+            controller: c,
+            obscureText: secret && !showPassword,
+            keyboardType: type,
+            autocorrect: false,
+            enableSuggestions: !secret,
+            decoration: InputDecoration(
+              labelText: label,
+              suffixIcon: secret
+                  ? IconButton(
+                      tooltip: showPassword ? 'Hide password' : 'Show password',
+                      onPressed: () => setState(() => showPassword = !showPassword),
+                      icon: Icon(showPassword ? LucideIcons.eyeOff : LucideIcons.eye),
+                    )
+                  : null,
+            ),
+          ),
         );
     return Scaffold(
       backgroundColor: C.bg,

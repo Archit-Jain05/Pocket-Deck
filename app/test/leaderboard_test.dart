@@ -130,6 +130,22 @@ void main() {
     expect(set.last, ['DeviceOrientation.landscapeLeft', 'DeviceOrientation.landscapeRight']);
   });
 
+  testWidgets('the password can be shown and hidden with the eye', (tester) async {
+    useLandscapePhone(tester);
+    await tester.pumpWidget(host(AccountPage(sync: _Session().sync)));
+    await tester.scrollUntilVisible(find.byTooltip('Show password'), 80, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.byTooltip('Show password'));
+    await tester.pump();
+    bool hidden() => tester.widget<TextField>(find.widgetWithText(TextField, 'Password')).obscureText;
+    expect(hidden(), isTrue);
+    await tester.tap(find.byTooltip('Show password'));
+    await tester.pump();
+    expect(hidden(), isFalse);
+    await tester.tap(find.byTooltip('Hide password'));
+    await tester.pump();
+    expect(hidden(), isTrue);
+  });
+
   testWidgets('signed in, the account screen shows who and offers sync, sign out and delete', (tester) async {
     useLandscapePhone(tester);
     final session = _Session();
