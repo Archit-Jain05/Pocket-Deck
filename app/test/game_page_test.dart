@@ -61,6 +61,32 @@ void main() {
     expect(game.speed, greaterThan(90));
   });
 
+  /// Seconds between one thing and the next, over a long run that never crashes.
+  List<double> gaps(CatHop game) {
+    final out = <double>[];
+    for (var i = 0; i < 6000; i++) {
+      game.step(0.01, 200);
+      game.over = false;
+      if (game.things.length == 2) {
+        out.add((game.things[1].x - game.things[0].x) / game.speed);
+        game.things.removeAt(0);
+      }
+    }
+    return out;
+  }
+
+  test('after 3000 points it is light, faster, and things come closer, never impossibly', () {
+    final dark = CatHop(Random(3)), light = CatHop(Random(3))..distance = 31000..speed = 120;
+    final before = gaps(dark), after = gaps(light);
+    double mean(List<double> v) => v.reduce((x, y) => x + y) / v.length;
+    expect(dark.level, greaterThanOrEqualTo(0));
+    expect(light.level, greaterThanOrEqualTo(1));
+    expect(light.tone, greaterThan(0.9));
+    expect(CatHop().tone, 0);
+    expect(mean(after), lessThan(mean(before)));
+    expect(after.reduce(min), greaterThan(0.7)); // a jump lasts 0.63 s
+  });
+
   testWidgets('a crash offers Restart, and beating the best score is celebrated', (tester) async {
     useLandscapePhone(tester);
     final session = FakeSession()..store.gameBest = 1;

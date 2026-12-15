@@ -41,6 +41,17 @@ class CatHop {
 
   int get score => distance ~/ 10;
 
+  /// Every [levelEvery] points the run gets harder, up to level 2: the day turns
+  /// from dark to light, and things come closer together and faster.
+  static const levelEvery = 3000;
+  int get level => min(2, score ~/ levelEvery);
+
+  /// 0 in the dark, 1 in the light: eases over a second or so when the level changes.
+  var tone = 0.0;
+
+  // seconds between things: a jump takes 0.63 s, so never under ~0.78 (always a way through)
+  static const _gapLow = [0.9, 0.8, 0.78], _gapSpan = [0.9, 0.6, 0.4];
+
   /// How tall the cat is now.
   double get height => duck && y == 0 ? duckSize : size;
 
@@ -51,7 +62,8 @@ class CatHop {
   /// Moves on [dt] seconds; things come in at [width], the right edge.
   void step(double dt, double width) {
     if (over) return;
-    speed = min(topSpeed, speed + dt * 2.5); // faster and faster
+    speed = min(topSpeed + 20.0 * level, speed + dt * 2.5); // faster and faster
+    tone += ((level > 0 ? 1.0 : 0.0) - tone) * min(1.0, dt * 3);
     distance += speed * dt;
     y += _rise * dt;
     _rise -= _gravity * (duck ? 2.5 : 1) * dt; // ducking in the air drops the cat
@@ -65,7 +77,7 @@ class CatHop {
     if (_next <= 0) {
       things.add(Thing(ThingKind.values[_random.nextInt(distance < 400 ? 2 : 3)], width));
       // At least a whole jump's time apart, so there's always a way through.
-      _next = speed * (0.9 + _random.nextDouble() * 0.9);
+      _next = speed * (_gapLow[level] + _random.nextDouble() * _gapSpan[level]);
     }
 
     over = things.any((t) =>
@@ -149,6 +161,8 @@ class _GamePageState extends State<GamePage> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    // text turns dark with the day
+    Color ink() => Color.lerp(C.text, const Color(0xFF1B1D21), _game.tone)!;
     return Padding(
       padding: const EdgeInsets.all(8),
       child: Glass(
@@ -167,7 +181,7 @@ class _GamePageState extends State<GamePage> with TickerProviderStateMixin {
               right: 16,
               child: ValueListenableBuilder(
                 valueListenable: _frame,
-                builder: (context, _, _) => Text('${_game.score}   best ${max(widget.session.store.gameBest, _game.score)}', style: mono(t.titleMedium!)),
+                builder: (context, _, _) => Text('${_game.score}   Lv ${_game.level + 1}   best ${max(widget.session.store.gameBest, _game.score)}', style: mono(t.titleMedium!).copyWith(color: ink())),
               ),
             ),
             Positioned(
@@ -182,7 +196,7 @@ class _GamePageState extends State<GamePage> with TickerProviderStateMixin {
                   height: 48,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(8)),
-                  child: Text('Duck', style: t.titleMedium),
+                  child: Text('Duck', style: t.titleMedium!.copyWith(color: C.text)),
                 ),
               ),
             ),
@@ -193,7 +207,7 @@ class _GamePageState extends State<GamePage> with TickerProviderStateMixin {
                   fit: BoxFit.scaleDown,
                   child: Column(mainAxisSize: MainAxisSize.min, spacing: 16, children: [
                     // the words let a tap through to the game
-                    IgnorePointer(child: Text(_game.over ? 'Bonk! You scored ${_game.score}' : 'Cat Hop: tap to jump', style: t.titleLarge)),
+                    IgnorePointer(child: Text(_game.over ? 'Bonk! You scored ${_game.score}' : 'Cat Hop: tap to jump', style: t.titleLarge!.copyWith(color: ink()))),
                     if (_game.over) FilledButton.icon(onPressed: _start, icon: const Icon(LucideIcons.rotateCcw), label: const Text('Restart')),
                   ]),
                 ),
@@ -253,12 +267,16 @@ class _Scene extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.clipRect(Offset.zero & size);
+    final tone = game.tone;
+    Color pick(Color dark, Color light) => Color.lerp(dark, light, tone)!;
+    // the light day covers the dark glass
+    if (tone > 0) canvas.drawRect(Offset.zero & size, Paint()..color = Color.fromRGBO(0xF3, 0xF1, 0xEA, tone));
     final unit = size.height / 100;
     final ground = size.height * 0.82;
     canvas.translate(0, ground);
     canvas.scale(unit, -unit); // game units, up is up
     final line = Paint()
-      ..color = C.muted
+      ..color = pick(C.muted, const Color(0xFF6B6F76))
       ..strokeWidth = 1
       ..style = PaintingStyle.stroke;
     final width = size.width / unit;
@@ -269,19 +287,20 @@ class _Scene extends CustomPainter {
 
     _cat(canvas, CatHop.runnerX, game.y);
 
-    final fill = Paint()..color = C.text;
+    final fill = Paint()..color = pick(C.text, const Color(0xFF2A2D33));
+    final ink = pick(C.text, const Color(0xFF2A2D33)), soft = pick(C.muted, const Color(0xFF6B6F76));
     for (final t in game.things) {
       switch (t.kind) {
         case ThingKind.mug:
           canvas.drawRRect(RRect.fromLTRBR(t.x, 0, t.x + 5.5, t.height, const Radius.circular(1.2)), fill);
-          canvas.drawArc(Rect.fromLTWH(t.x + 3.5, 2.5, 3.5, 5), -pi / 2, pi, false, line..color = C.text..strokeWidth = 1.2);
+          canvas.drawArc(Rect.fromLTWH(t.x + 3.5, 2.5, 3.5, 5), -pi / 2, pi, false, line..color = ink..strokeWidth = 1.2);
         case ThingKind.coil:
           for (var i = 0; i < 3; i++) {
-            canvas.drawCircle(Offset(t.x + 3 + i * 3, 3), 3, line..color = C.muted..strokeWidth = 1.2);
+            canvas.drawCircle(Offset(t.x + 3 + i * 3, 3), 3, line..color = soft..strokeWidth = 1.2);
           }
         case ThingKind.lamp:
           final b = t.bottom, mid = t.x + t.width / 2;
-          canvas.drawLine(Offset(mid, b + 8), Offset(mid, 100), line..color = C.muted..strokeWidth = 0.8);
+          canvas.drawLine(Offset(mid, b + 8), Offset(mid, 100), line..color = soft..strokeWidth = 0.8);
           canvas.drawPath(
             Path()
               ..moveTo(t.x, b + 1.5)
