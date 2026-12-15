@@ -6,7 +6,11 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- A short buzz when a button is pressed, even with system touch vibration off. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- The pairing token and server key stay on this phone: no cloud backup, no device-to-device copy. -->
     <application
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="PocketDeck"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

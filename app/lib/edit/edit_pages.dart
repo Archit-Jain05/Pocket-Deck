@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../layout.dart';
 import '../look/look.dart';
+import 'about_page.dart';
 
 IconData kindIcon(PageKind k) => switch (k) {
       PageKind.pinned => LucideIcons.pin,
@@ -135,10 +136,17 @@ class _EditPagesState extends State<_EditPages> {
                   ),
                 ),
           onReorderItem: (from, to) => setState(() => pages.insert(to, pages.removeAt(from))),
-          footer: Padding(
-            padding: const EdgeInsets.all(16),
-            child: TextButton.icon(onPressed: add, icon: const Icon(LucideIcons.plus), label: const Text('Add page')),
-          ),
+          footer: Column(children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: TextButton.icon(onPressed: add, icon: const Icon(LucideIcons.plus), label: const Text('Add page')),
+            ),
+            ListTile(
+              leading: const Icon(LucideIcons.shieldCheck),
+              title: const Text('Privacy and about'),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AboutPage())),
+            ),
+          ]),
           children: [
             for (final p in pages)
               ListTile(

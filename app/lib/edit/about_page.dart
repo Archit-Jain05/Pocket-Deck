@@ -1,0 +1,45 @@
+import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../look/look.dart';
+
+const privacyUrl = 'https://github.com/Archit-Jain05/Pocket-Deck/blob/main/PRIVACY.md';
+const sourceUrl = 'https://github.com/Archit-Jain05/Pocket-Deck';
+
+/// What the app keeps and sends, in plain words, with the full policy a tap away.
+class AboutPage extends StatelessWidget {
+  const AboutPage({super.key, this.open = _open});
+
+  /// Opens a link outside the app.
+  final Future<void> Function(String url) open;
+
+  static Future<void> _open(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    Widget point(String title, String body) => ListTile(title: Text(title), subtitle: Text(body, style: const TextStyle(color: C.muted)));
+    return Scaffold(
+      backgroundColor: C.bg,
+      appBar: AppBar(backgroundColor: C.bg, title: const Text('Privacy and about')),
+      body: ListView(padding: const EdgeInsets.only(bottom: 32), children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Text('PocketDeck has no accounts, ads or analytics, and sends nothing to its developer.', style: t.titleMedium),
+        ),
+        point('Your laptop', 'Buttons, keys and what the pages show go only between this phone and the laptop you paired, over USB, Bluetooth or Wi-Fi.'),
+        point('Kept on this phone', 'The pairing token, your layout and settings, and (in secure storage) a Server page key. Android backup is off. Clear the app’s data to remove it all.'),
+        point('Weather and lyrics', 'Only when you use them: Open-Meteo gets the city you search for, and lrclib.net gets the song’s title, artist and length.'),
+        point('Permissions', 'Bluetooth, to reach your paired laptop; internet, for the lookups above and the local link; vibration, for button feedback.'),
+        ListTile(leading: const Icon(LucideIcons.shieldCheck), title: const Text('Privacy policy'), trailing: const Icon(LucideIcons.externalLink, size: 16), onTap: () => open(privacyUrl)),
+        ListTile(leading: const Icon(LucideIcons.code), title: const Text('Source and issues'), trailing: const Icon(LucideIcons.externalLink, size: 16), onTap: () => open(sourceUrl)),
+        ListTile(
+          leading: const Icon(LucideIcons.scrollText),
+          title: const Text('Open source licences'),
+          onTap: () => showLicensePage(context: context, applicationName: 'PocketDeck'),
+        ),
+      ]),
+    );
+  }
+}
