@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocketdeck/link/link.dart';
-import 'package:pocketdeck/protocol/msg.dart';
-import 'package:pocketdeck/session.dart';
+import 'package:pocketdesk/link/link.dart';
+import 'package:pocketdesk/protocol/msg.dart';
+import 'package:pocketdesk/session.dart';
 
 class FakeLink implements Link {
   final _in = StreamController<String>();

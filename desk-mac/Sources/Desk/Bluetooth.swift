@@ -8,7 +8,7 @@ import Foundation
 /// over the cable) whose one characteristic gives the number of an L2CAP
 /// channel, and the phone opens that channel for the usual lines. Reading the
 /// number needs the link encrypted, so the first time iOS asks to pair the
-/// Mac in Bluetooth; the channel itself is encrypted too. Pairing PocketDeck
+/// Mac in Bluetooth; the channel itself is encrypted too. Pairing PocketDesk
 /// still takes the cable (the hub refuses it here).
 final class BluetoothServer: NSObject, CBPeripheralManagerDelegate {
     /// The channel number's characteristic: the same on every Mac.
@@ -55,7 +55,7 @@ final class BluetoothServer: NSObject, CBPeripheralManagerDelegate {
     }
 
     func peripheralManager(_ p: CBPeripheralManager, didPublishL2CAPChannel psm: CBL2CAPPSM, error: Error?) {
-        if let error { return NSLog("PocketDeck: no Bluetooth channel: \(error)") }
+        if let error { return NSLog("PocketDesk: no Bluetooth channel: \(error)") }
         self.psm = psm
         let number = CBMutableCharacteristic(type: Self.psmCharacteristic, properties: [.read], value: nil, permissions: [.readEncryptionRequired])
         let s = CBMutableService(type: service, primary: true)
@@ -64,8 +64,8 @@ final class BluetoothServer: NSObject, CBPeripheralManagerDelegate {
     }
 
     func peripheralManager(_ p: CBPeripheralManager, didAdd service: CBService, error: Error?) {
-        if let error { return NSLog("PocketDeck: no Bluetooth service: \(error)") }
-        p.startAdvertising([CBAdvertisementDataServiceUUIDsKey: [self.service], CBAdvertisementDataLocalNameKey: "PocketDeck"])
+        if let error { return NSLog("PocketDesk: no Bluetooth service: \(error)") }
+        p.startAdvertising([CBAdvertisementDataServiceUUIDsKey: [self.service], CBAdvertisementDataLocalNameKey: "PocketDesk"])
     }
 
     func peripheralManager(_ p: CBPeripheralManager, didReceiveRead request: CBATTRequest) {
@@ -77,7 +77,7 @@ final class BluetoothServer: NSObject, CBPeripheralManagerDelegate {
     }
 
     func peripheralManager(_ p: CBPeripheralManager, didOpen channel: CBL2CAPChannel?, error: Error?) {
-        if let error { return NSLog("PocketDeck: a Bluetooth channel didn't open: \(error)") }
+        if let error { return NSLog("PocketDesk: a Bluetooth channel didn't open: \(error)") }
         guard let channel, let input = channel.inputStream, let output = channel.outputStream else { return }
         next += 1
         let c = StreamConnection(id: "bt-\(next)", input: input, output: output, keep: channel, hub: hub)

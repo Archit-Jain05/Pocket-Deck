@@ -8,7 +8,7 @@ namespace Deck.Windows;
 /// FPS is always null.
 public sealed class PresentMonRunner(string exePath) : IDisposable
 {
-    const string Session = "PocketDeck"; // fixed, so a crash's leftover session is stopped next time
+    const string Session = "PocketDesk"; // fixed, so a crash's leftover session is stopped next time
     readonly Lock _gate = new();
     Process? _process;
     FpsMeter? _meter;

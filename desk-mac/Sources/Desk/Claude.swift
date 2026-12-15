@@ -71,7 +71,7 @@ enum Claude {
     }
 
     static let warp = "dev.warp.Warp-Stable"
-    static let tabConfig = "pocketdeck_claude"
+    static let tabConfig = "pocketdesk_claude"
 
     /// Opens a terminal tab in `folder` running Claude Code, reopening the
     /// session `resume` if given; the shell stays when Claude exits. Nil on
@@ -88,8 +88,8 @@ enum Claude {
             let dir = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".warp/tab_configs")
             let file = dir.appendingPathComponent(tabConfig + ".toml")
             let config = """
-                # Written by PocketDeck to open Claude Code from the phone; removed after use.
-                name = "Claude Code (PocketDeck)"
+                # Written by PocketDesk to open Claude Code from the phone; removed after use.
+                name = "Claude Code (PocketDesk)"
 
                 [[panes]]
                 id = "main"
@@ -110,7 +110,7 @@ enum Claude {
         }
 
         // Terminal runs a .command file; it deletes itself and leaves a shell open.
-        let file = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("pocketdeck-\(UUID().uuidString).command")
+        let file = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("pocketdesk-\(UUID().uuidString).command")
         let script = "#!/bin/zsh -l\nrm -f \"$0\"\ncd \(quote(folder)) && \(command)\nexec zsh -l\n"
         do {
             try script.write(to: file, atomically: true, encoding: .utf8)
@@ -176,7 +176,7 @@ enum Claude {
             }
             p = parent
         }
-        return "It's open on the Mac, in a window PocketDeck can't bring forward."
+        return "It's open on the Mac, in a window PocketDesk can't bring forward."
     }
 
     /// Warp switches tabs inside its window but doesn't always show it: the

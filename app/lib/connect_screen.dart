@@ -36,7 +36,7 @@ class ConnectScreen extends StatelessWidget {
                   _ when Platform.isIOS => const _Message(
                       icon: LucideIcons.usb,
                       title: 'Plug the iPhone into the computer',
-                      detail: 'PocketDeck needs to be running there. After the first time, Wi-Fi or Bluetooth reach it too.',
+                      detail: 'PocketDesk needs to be running there. After the first time, Wi-Fi or Bluetooth reach it too.',
                     ),
                   _ => Column(mainAxisSize: MainAxisSize.min, children: [
                       ListenableBuilder(
@@ -45,13 +45,13 @@ class ConnectScreen extends StatelessWidget {
                             ? const _Message(
                                 icon: LucideIcons.usb,
                                 title: 'Connect the phone to the laptop',
-                                detail: 'Plug it in, or turn on Wireless debugging here. PocketDeck needs to be running on the laptop.',
+                                detail: 'Plug it in, or turn on Wireless debugging here. PocketDesk needs to be running on the laptop.',
                               )
                             : _Message(
                                 icon: LucideIcons.bluetooth,
                                 title: 'Looking for ${session.store.btName} over Bluetooth…',
                                 detail: [
-                                  'Plugging in or Wireless debugging works too. PocketDeck needs to be running on the laptop, and the laptop paired in Bluetooth settings.',
+                                  'Plugging in or Wireless debugging works too. PocketDesk needs to be running on the laptop, and the laptop paired in Bluetooth settings.',
                                   if (session.problem.value != null) 'Last try: ${session.problem.value}',
                                 ].join('\n'),
                               ),
@@ -119,7 +119,7 @@ class _PairingState extends State<_Pairing> {
       Text(Platform.isIOS ? 'Pair with the computer' : 'Pair with the laptop', style: t.titleLarge, textAlign: TextAlign.center),
       const SizedBox(height: 8),
       Text(
-        Platform.isIOS ? 'On the Mac: PocketDeck in the menu bar → Pair a device' : 'On the laptop: tray icon → Pair a device',
+        Platform.isIOS ? 'On the Mac: PocketDesk in the menu bar → Pair a device' : 'On the laptop: tray icon → Pair a device',
         style: t.bodyMedium!.copyWith(color: C.muted),
         textAlign: TextAlign.center,
       ),
@@ -165,7 +165,7 @@ class _BluetoothChoiceState extends State<_BluetoothChoice> {
   void say(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> choose() async {
-    if (!await PlatformBtChannel.ensurePermission()) return say('PocketDeck needs the Nearby devices permission for Bluetooth.');
+    if (!await PlatformBtChannel.ensurePermission()) return say('PocketDesk needs the Nearby devices permission for Bluetooth.');
     final devices = await PlatformBtChannel().bonded();
     if (!mounted) return;
     if (devices.isEmpty) return say("Pair the laptop in Android's Bluetooth settings first.");

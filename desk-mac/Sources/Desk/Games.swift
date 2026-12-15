@@ -9,7 +9,7 @@ import ScreenCaptureKit
 /// display's refresh like any FPS counter's display. Needs Screen Recording,
 /// which the menu asks for; runs only while a game is on and a phone watches.
 final class FrameCounter: NSObject, SCStreamOutput, SCStreamDelegate {
-    private let queue = DispatchQueue(label: "in.architjain.pocketdeck.frames")
+    private let queue = DispatchQueue(label: "in.architjain.pocketdesk.frames")
     private var stream: SCStream?
     private var watching: pid_t?
     private var starting = false
@@ -48,7 +48,7 @@ final class FrameCounter: NSObject, SCStreamOutput, SCStreamDelegate {
                 try await s.startCapture()
                 if self.watching == pid { self.stream = s } else { try? await s.stopCapture() }
             } catch {
-                NSLog("PocketDeck: can't count the game's frames: \(error)")
+                NSLog("PocketDesk: can't count the game's frames: \(error)")
             }
         }
     }
@@ -107,7 +107,7 @@ final class GameWatch {
     let frames = FrameCounter()
     private var categories: [String: String?] = [:] // bundle id → LSApplicationCategoryType
 
-    /// The last app in front that wasn't PocketDeck: what "This is a game" acts on.
+    /// The last app in front that wasn't PocketDesk: what "This is a game" acts on.
     private(set) var lastFront: (id: String, name: String)?
 
     private static let alwaysKey = "alwaysGames", neverKey = "neverGames"

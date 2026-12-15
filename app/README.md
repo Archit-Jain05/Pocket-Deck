@@ -1,4 +1,4 @@
-# pocketdeck
+# pocketdesk
 
 A new Flutter project.
 

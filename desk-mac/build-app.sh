@@ -1,12 +1,12 @@
 #!/bin/zsh
-# Builds "PocketDeck.app" (the menu-bar Desk) into desk-mac/build and signs it.
+# Builds "PocketDesk.app" (the menu-bar Desk) into desk-mac/build and signs it.
 # Signed with your Apple Development certificate when there is one, so the
 # Accessibility permission survives rebuilds; otherwise signed ad hoc, and
 # macOS asks again after each build.
 set -euo pipefail
 cd "$(dirname "$0")"
 swift build -c release
-app="build/PocketDeck.app"
+app="build/PocketDesk.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp .build/release/Desk "$app/Contents/MacOS/Desk"

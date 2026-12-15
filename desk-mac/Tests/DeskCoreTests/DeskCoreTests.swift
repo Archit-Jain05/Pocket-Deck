@@ -270,9 +270,9 @@ extension PairingStore {
     }
 
     @Test func theFolderItIsKeptUnderWins() {
-        let lines = [#"{"cwd":"/Users/sam/other"}"#, #"{"cwd":"/Users/sam/Pocket-Deck"}"#]
-        #expect(ClaudeSessions.project(of: "/Users/sam/Pocket-Deck") == "-Users-sam-Pocket-Deck")
-        #expect(ClaudeSessions.folder(in: lines, project: "-Users-sam-Pocket-Deck") == "/Users/sam/Pocket-Deck")
+        let lines = [#"{"cwd":"/Users/sam/other"}"#, #"{"cwd":"/Users/sam/Pocket-Desk"}"#]
+        #expect(ClaudeSessions.project(of: "/Users/sam/Pocket-Desk") == "-Users-sam-Pocket-Desk")
+        #expect(ClaudeSessions.folder(in: lines, project: "-Users-sam-Pocket-Desk") == "/Users/sam/Pocket-Desk")
         #expect(ClaudeSessions.folder(in: lines, project: "-elsewhere") == "/Users/sam/other")
     }
 

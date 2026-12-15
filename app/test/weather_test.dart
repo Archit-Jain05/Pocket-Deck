@@ -3,9 +3,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocketdeck/pages/clock_page.dart';
-import 'package:pocketdeck/session.dart';
-import 'package:pocketdeck/weather.dart';
+import 'package:pocketdesk/pages/clock_page.dart';
+import 'package:pocketdesk/session.dart';
+import 'package:pocketdesk/weather.dart';
 
 import 'fake_session.dart';
 

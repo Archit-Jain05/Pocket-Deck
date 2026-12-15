@@ -6,7 +6,7 @@ using Windows.Storage.Streams;
 
 namespace Desk;
 
-/// The "PocketDeck" RFCOMM service, for a phone paired with this laptop in
+/// The "PocketDesk" RFCOMM service, for a phone paired with this laptop in
 /// Bluetooth settings. Pairing with Desk itself still needs the tray code.
 public sealed class BluetoothServer(Hub hub) : IDisposable
 {
@@ -84,12 +84,12 @@ public sealed class BluetoothServer(Hub hub) : IDisposable
             // SDP service name (attribute 0x100): a UTF-8 string with an 8-bit length.
             var name = new DataWriter { UnicodeEncoding = UnicodeEncoding.Utf8 };
             name.WriteByte((4 << 3) | 5);
-            name.WriteByte((byte)"PocketDeck".Length);
-            name.WriteString("PocketDeck");
+            name.WriteByte((byte)"PocketDesk".Length);
+            name.WriteString("PocketDesk");
             _provider.SdpRawAttributes.Add(0x100, name.DetachBuffer());
 
             _provider.StartAdvertising(_listener, radioDiscoverable: true);
-            Log("Bluetooth: the PocketDeck service is up");
+            Log("Bluetooth: the PocketDesk service is up");
             return true;
         }
         catch (Exception e)

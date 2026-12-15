@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocketdeck/edit/edit_pages.dart';
-import 'package:pocketdeck/layout.dart';
-import 'package:pocketdeck/look/look.dart';
-import 'package:pocketdeck/pages/ai_limits_page.dart';
-import 'package:pocketdeck/pages/batteries_page.dart';
-import 'package:pocketdeck/pages/deck_view.dart';
-import 'package:pocketdeck/pages/todo_page.dart';
-import 'package:pocketdeck/protocol/msg.dart';
-import 'package:pocketdeck/session.dart';
+import 'package:pocketdesk/edit/edit_pages.dart';
+import 'package:pocketdesk/layout.dart';
+import 'package:pocketdesk/look/look.dart';
+import 'package:pocketdesk/pages/ai_limits_page.dart';
+import 'package:pocketdesk/pages/batteries_page.dart';
+import 'package:pocketdesk/pages/deck_view.dart';
+import 'package:pocketdesk/pages/todo_page.dart';
+import 'package:pocketdesk/protocol/msg.dart';
+import 'package:pocketdesk/session.dart';
 
 import 'fake_session.dart';
 

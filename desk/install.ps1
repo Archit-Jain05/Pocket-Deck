@@ -1,17 +1,18 @@
-# Publishes Desk to %LocalAppData%\PocketDeck and starts it at every log-on,
+# Publishes Desk to %LocalAppData%\PocketDesk and starts it at every log-on,
 # elevated, with no prompt. Run from an elevated PowerShell:
 #   powershell -ExecutionPolicy Bypass -File desk\install.ps1
-# Uninstall: schtasks /Delete /TN PocketDeck /F, delete %LocalAppData%\PocketDeck and the two PocketDeck.lnk shortcuts.
+# Uninstall: schtasks /Delete /TN PocketDesk /F, delete %LocalAppData%\PocketDesk and the two PocketDesk.lnk shortcuts.
 $ErrorActionPreference = 'Stop'
 
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
     [Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $admin) { throw 'Run this from an elevated PowerShell (Run as administrator).' }
 
-$out = Join-Path $env:LOCALAPPDATA 'PocketDeck'
+$out = Join-Path $env:LOCALAPPDATA 'PocketDesk'
 $exe = Join-Path $out 'Desk.exe'
 
 Stop-Process -Name Desk -ErrorAction SilentlyContinue
+Unregister-ScheduledTask -TaskName PocketDeck -Confirm:$false -ErrorAction SilentlyContinue # the old name
 dotnet publish (Join-Path $PSScriptRoot 'src\Desk') -c Release -r win-x64 --self-contained `
     -p:PublishReadyToRun=true -o $out
 if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed.' }
@@ -24,7 +25,7 @@ $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
     -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
-Register-ScheduledTask -TaskName PocketDeck -Action $action -Trigger $trigger -Principal $principal `
+Register-ScheduledTask -TaskName PocketDesk -Action $action -Trigger $trigger -Principal $principal `
     -Settings $settings -Force | Out-Null
 
 # A shortcut in the Start menu and on the desktop. It runs the log-on task, which
@@ -35,14 +36,15 @@ $places = @(
     (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'),
     [Environment]::GetFolderPath('Desktop'))
 foreach ($place in $places) {
-    $link = $shell.CreateShortcut((Join-Path $place 'PocketDeck.lnk'))
+    Remove-Item (Join-Path $place 'PocketDeck.lnk') -ErrorAction SilentlyContinue # the old name
+    $link = $shell.CreateShortcut((Join-Path $place 'PocketDesk.lnk'))
     $link.TargetPath = Join-Path $env:SystemRoot 'System32\schtasks.exe'
-    $link.Arguments = '/Run /TN PocketDeck'
+    $link.Arguments = '/Run /TN PocketDesk'
     $link.WindowStyle = 7 # minimised: no console flash
     $link.IconLocation = "$exe,0"
-    $link.Description = 'Start PocketDeck (the phone deck for this laptop)'
+    $link.Description = 'Start PocketDesk (the phone deck for this laptop)'
     $link.Save()
 }
 
-Start-ScheduledTask -TaskName PocketDeck
-Write-Host "Installed to $exe and started. It starts by itself at every log-on, and there is a PocketDeck shortcut in the Start menu and on the desktop."
+Start-ScheduledTask -TaskName PocketDesk
+Write-Host "Installed to $exe and started. It starts by itself at every log-on, and there is a PocketDesk shortcut in the Start menu and on the desktop."

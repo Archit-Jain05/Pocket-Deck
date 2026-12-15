@@ -2,14 +2,14 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocketdeck/main.dart';
-import 'package:pocketdeck/pages/cdj_button.dart';
-import 'package:pocketdeck/pages/clock_page.dart';
-import 'package:pocketdeck/pages/lyrics_screen.dart';
-import 'package:pocketdeck/pages/media_page.dart';
-import 'package:pocketdeck/pages/turntable.dart';
-import 'package:pocketdeck/protocol/msg.dart';
-import 'package:pocketdeck/session.dart';
+import 'package:pocketdesk/main.dart';
+import 'package:pocketdesk/pages/cdj_button.dart';
+import 'package:pocketdesk/pages/clock_page.dart';
+import 'package:pocketdesk/pages/lyrics_screen.dart';
+import 'package:pocketdesk/pages/media_page.dart';
+import 'package:pocketdesk/pages/turntable.dart';
+import 'package:pocketdesk/protocol/msg.dart';
+import 'package:pocketdesk/session.dart';
 
 import 'fake_session.dart';
 import 'media_fakes.dart';
@@ -104,7 +104,7 @@ void main() {
     session
       ..state.value = LinkState.connected
       ..media.value = media();
-    await tester.pumpWidget(PocketDeck(session: session));
+    await tester.pumpWidget(PocketDesk(session: session));
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 100));
     await tester.tap(find.byTooltip('Full screen lyrics'));

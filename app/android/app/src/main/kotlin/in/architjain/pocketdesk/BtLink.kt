@@ -1,4 +1,4 @@
-package `in`.architjain.pocketdeck
+package `in`.architjain.pocketdesk
 
 import android.Manifest
 import android.app.Activity
@@ -17,7 +17,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.util.UUID
 import java.util.concurrent.Executors
 
-/** RFCOMM to Desk's "PocketDeck" service on a device paired in Android settings. One link at a time. */
+/** RFCOMM to Desk's "PocketDesk" service on a device paired in Android settings. One link at a time. */
 class BtLink(messenger: BinaryMessenger, private val activity: Activity) :
     MethodChannel.MethodCallHandler, EventChannel.StreamHandler {
 

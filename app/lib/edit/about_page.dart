@@ -4,8 +4,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../look/look.dart';
 
-const privacyUrl = 'https://github.com/Archit-Jain05/Pocket-Deck/blob/main/PRIVACY.md';
-const sourceUrl = 'https://github.com/Archit-Jain05/Pocket-Deck';
+const privacyUrl = 'https://github.com/Archit-Jain05/Pocket-Desk/blob/main/PRIVACY.md';
+const sourceUrl = 'https://github.com/Archit-Jain05/Pocket-Desk';
 
 /// What the app keeps and sends, in plain words, with the full policy a tap away.
 class AboutPage extends StatelessWidget {
@@ -26,7 +26,7 @@ class AboutPage extends StatelessWidget {
       body: ListView(padding: const EdgeInsets.only(bottom: 32), children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: Text('PocketDeck has no accounts, ads or analytics, and sends nothing to its developer.', style: t.titleMedium),
+          child: Text('PocketDesk has no accounts, ads or analytics, and sends nothing to its developer.', style: t.titleMedium),
         ),
         point('Your laptop', 'Buttons, keys and what the pages show go only between this phone and the laptop you paired, over USB, Bluetooth or Wi-Fi.'),
         point('Kept on this phone', 'The pairing token, your layout and settings, and (in secure storage) a Server page key. Android backup is off. Clear the app’s data to remove it all.'),
@@ -37,7 +37,7 @@ class AboutPage extends StatelessWidget {
         ListTile(
           leading: const Icon(LucideIcons.scrollText),
           title: const Text('Open source licences'),
-          onTap: () => showLicensePage(context: context, applicationName: 'PocketDeck'),
+          onTap: () => showLicensePage(context: context, applicationName: 'PocketDesk'),
         ),
       ]),
     );

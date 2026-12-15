@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocketdeck/lyrics.dart';
+import 'package:pocketdesk/lyrics.dart';
 
 void main() {
   test('time-stamped lines are read in order; tags are skipped and gaps marked', () {

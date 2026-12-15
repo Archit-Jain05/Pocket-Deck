@@ -10,8 +10,8 @@ static class Program
     [STAThread]
     static void Main()
     {
-        using var single = new Mutex(true, @"Local\PocketDeckDesk", out var first);
-        using var openedAgain = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\PocketDeckDeskOpenedAgain");
+        using var single = new Mutex(true, @"Local\PocketDeskDesk", out var first);
+        using var openedAgain = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\PocketDeskDeskOpenedAgain");
         if (!first)
         {
             openedAgain.Set(); // the running Desk says where it is

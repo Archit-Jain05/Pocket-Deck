@@ -3,8 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocketdeck/pages/server_page.dart';
-import 'package:pocketdeck/server/server_client.dart';
+import 'package:pocketdesk/pages/server_page.dart';
+import 'package:pocketdesk/server/server_client.dart';
 
 import 'fake_session.dart';
 

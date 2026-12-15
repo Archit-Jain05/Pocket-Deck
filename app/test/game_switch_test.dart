@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocketdeck/game_switch.dart';
+import 'package:pocketdesk/game_switch.dart';
 
 void main() {
   test('switches to stats and back', () {

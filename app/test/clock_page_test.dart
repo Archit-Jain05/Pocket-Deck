@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocketdeck/layout.dart';
-import 'package:pocketdeck/main.dart';
-import 'package:pocketdeck/pages/clock_look.dart';
-import 'package:pocketdeck/pages/deck_view.dart';
-import 'package:pocketdeck/pages/clock_page.dart';
-import 'package:pocketdeck/protocol/msg.dart';
-import 'package:pocketdeck/session.dart';
-import 'package:pocketdeck/weather.dart';
+import 'package:pocketdesk/layout.dart';
+import 'package:pocketdesk/main.dart';
+import 'package:pocketdesk/pages/clock_look.dart';
+import 'package:pocketdesk/pages/deck_view.dart';
+import 'package:pocketdesk/pages/clock_page.dart';
+import 'package:pocketdesk/protocol/msg.dart';
+import 'package:pocketdesk/session.dart';
+import 'package:pocketdesk/weather.dart';
 
 import 'fake_session.dart';
 
@@ -187,7 +187,7 @@ void main() {
 
   testWidgets('a clock page can be added, and is saved and loaded', (tester) async {
     final session = FakeSession()..state.value = LinkState.connected;
-    await tester.pumpWidget(PocketDeck(session: session));
+    await tester.pumpWidget(PocketDesk(session: session));
     await tester.tap(find.byKey(const ValueKey('page-title'))); // the page settings are in the page dial
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Edit pages'));
@@ -226,7 +226,7 @@ void main() {
     useLandscapePhone(tester);
     final session = FakeSession()..state.value = LinkState.connected;
     session.store.layout = Layout([DeckPage(id: 'c', kind: PageKind.clock, title: 'Clock'), DeckPage(id: 's', kind: PageKind.stats, title: 'Game stats')]);
-    await tester.pumpWidget(PocketDeck(session: session));
+    await tester.pumpWidget(PocketDesk(session: session));
     await tester.pump(const Duration(minutes: 3));
     expect(find.byKey(const Key('burn-in-veil')), findsOneWidget);
     expect(find.byType(ClockPage), findsNWidgets(2)); // the idle clock, over the clock page
@@ -244,7 +244,7 @@ void main() {
     tester.view.padding = const FakeViewPadding(left: 120); // the camera's cut-out on its side
     final session = FakeSession()..state.value = LinkState.connected;
     session.store.layout = Layout([DeckPage(id: 'c', kind: PageKind.clock, title: 'Clock')]);
-    await tester.pumpWidget(PocketDeck(session: session));
+    await tester.pumpWidget(PocketDesk(session: session));
     await tester.pump(const Duration(minutes: 3));
     final clocks = find.byType(ClockPage);
     expect(clocks, findsNWidgets(2));

@@ -1,14 +1,14 @@
-; Builds PocketDeck-Desk-Setup.exe. From the repo root:
+; Builds PocketDesk-Desk-Setup.exe. From the repo root:
 ;   dotnet publish desk\src\Desk -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true -o desk\installer\publish
-;   ISCC desk\installer\PocketDeck.iss
-#define Version "1.6.0"
+;   ISCC desk\installer\PocketDesk.iss
+#define Version "1.9.0"
 
 [Setup]
 AppId={{6E0F5C7A-2B64-4C0B-9B5D-5A1D0E7C9F31}
-AppName=PocketDeck Desk
+AppName=PocketDesk Desk
 AppVersion={#Version}
 AppPublisher=Archit Jain
-DefaultDirName={localappdata}\PocketDeck
+DefaultDirName={localappdata}\PocketDesk
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
@@ -17,7 +17,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 LicenseFile=..\..\LICENSE
 OutputDir=Output
-OutputBaseFilename=PocketDeck-Desk-Setup-1.6.0
+OutputBaseFilename=PocketDesk-Desk-Setup-1.9.0
 Compression=lzma2
 SolidCompression=yes
 UninstallDisplayIcon={app}\Desk.exe
@@ -30,11 +30,16 @@ Source: "task.xml"; DestDir: "{tmp}"; Flags: deleteafterinstall
 
 [Icons]
 ; Run the log-on task: it starts Desk elevated without a prompt (a shortcut to Desk.exe would start it unelevated).
-Name: "{autoprograms}\PocketDeck"; Filename: "{sys}\schtasks.exe"; Parameters: "/Run /TN PocketDeck"; IconFilename: "{app}\Desk.exe"; Flags: runminimized; Comment: "Start PocketDeck (the phone deck for this laptop)"
-Name: "{autodesktop}\PocketDeck"; Filename: "{sys}\schtasks.exe"; Parameters: "/Run /TN PocketDeck"; IconFilename: "{app}\Desk.exe"; Flags: runminimized; Comment: "Start PocketDeck (the phone deck for this laptop)"
+Name: "{autoprograms}\PocketDesk"; Filename: "{sys}\schtasks.exe"; Parameters: "/Run /TN PocketDesk"; IconFilename: "{app}\Desk.exe"; Flags: runminimized; Comment: "Start PocketDesk (the phone deck for this laptop)"
+Name: "{autodesktop}\PocketDesk"; Filename: "{sys}\schtasks.exe"; Parameters: "/Run /TN PocketDesk"; IconFilename: "{app}\Desk.exe"; Flags: runminimized; Comment: "Start PocketDesk (the phone deck for this laptop)"
+
+[InstallDelete]
+; From when it was called PocketDeck: shortcuts that would start a task that is gone.
+Type: files; Name: "{autoprograms}\PocketDeck.lnk"
+Type: files; Name: "{autodesktop}\PocketDeck.lnk"
 
 [UninstallRun]
-Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN PocketDeck /F"; Flags: runhidden; RunOnceId: "DeleteTask"
+Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN PocketDesk /F"; Flags: runhidden; RunOnceId: "DeleteTask"
 
 [Code]
 procedure Schtasks(Args: String);
@@ -60,8 +65,9 @@ begin
   StringChangeEx(Text, '@USER@', GetComputerNameString + '\' + GetUserNameString, True);
   StringChangeEx(Text, '@EXE@', ExpandConstant('{app}\Desk.exe'), True);
   SaveStringToFile(File, AnsiString(Text), False);
-  Schtasks('/Create /TN PocketDeck /F /XML "' + File + '"');
-  Schtasks('/Run /TN PocketDeck');
+  Schtasks('/Delete /TN PocketDeck /F'); // the old name
+  Schtasks('/Create /TN PocketDesk /F /XML "' + File + '"');
+  Schtasks('/Run /TN PocketDesk');
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

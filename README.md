@@ -1,4 +1,4 @@
-# PocketDeck
+# PocketDesk
 
 A stream deck of your own: turn an Android phone or tablet (and, early, an iPhone) into a control surface for your laptop. Pinned apps, open windows, game and system stats, now playing, a trackpad, a dock clock and more, over a USB cable, wireless debugging or Bluetooth.
 

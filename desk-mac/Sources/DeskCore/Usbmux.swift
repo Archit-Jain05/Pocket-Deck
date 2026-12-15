@@ -13,7 +13,7 @@ public enum Usbmux {
         return d + plist
     }
 
-    static let client: [String: Any] = ["ClientVersionString": "PocketDeck", "ProgName": "PocketDeck", "kLibUSBMuxVersion": 3]
+    static let client: [String: Any] = ["ClientVersionString": "PocketDesk", "ProgName": "PocketDesk", "kLibUSBMuxVersion": 3]
 
     /// Hear about iPhones coming and going ("Attached" / "Detached").
     public static func listen() -> [String: Any] { client.merging(["MessageType": "Listen"]) { a, _ in a } }

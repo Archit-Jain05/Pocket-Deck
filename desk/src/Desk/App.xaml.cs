@@ -36,7 +36,7 @@ public sealed partial class App : Application
         var isGame = Item("This is a game", () => _host.Games.Mark(isGame: true));
         var notGame = Item("Not a game", () => _host.Games.Mark(isGame: false));
         var menu = new MenuFlyout();
-        menu.Items.Add(Item("Open PocketDeck", () => _window!.Open()));
+        menu.Items.Add(Item("Open PocketDesk", () => _window!.Open()));
         menu.Items.Add(Item("Pair a device", () => { _window!.Open(); _window.Pair(); }));
         menu.Items.Add(Item("Refresh connection", _host.Refresh));
         menu.Items.Add(new MenuFlyoutSeparator());
@@ -51,7 +51,7 @@ public sealed partial class App : Application
         _tray = new TaskbarIcon
         {
             Icon = new System.Drawing.Icon(ico, 32, 32),
-            ToolTipText = _host.AdbFound ? "PocketDeck" : "PocketDeck (adb not found: USB off)",
+            ToolTipText = _host.AdbFound ? "PocketDesk" : "PocketDesk (adb not found: USB off)",
             ContextFlyout = menu,
             ContextMenuMode = ContextMenuMode.PopupMenu,
             NoLeftClickDelay = true,

@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocketdeck/pages/game_page.dart';
+import 'package:pocketdesk/pages/game_page.dart';
 
 import 'fake_session.dart';
 

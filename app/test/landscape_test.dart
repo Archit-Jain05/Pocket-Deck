@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocketdeck/layout.dart';
-import 'package:pocketdeck/main.dart';
-import 'package:pocketdeck/pages/custom_page.dart';
-import 'package:pocketdeck/pages/deck_view.dart';
-import 'package:pocketdeck/pages/pinned_page.dart';
-import 'package:pocketdeck/pages/tile.dart';
-import 'package:pocketdeck/pages/windows_page.dart';
-import 'package:pocketdeck/protocol/msg.dart';
-import 'package:pocketdeck/session.dart';
+import 'package:pocketdesk/layout.dart';
+import 'package:pocketdesk/main.dart';
+import 'package:pocketdesk/pages/custom_page.dart';
+import 'package:pocketdesk/pages/deck_view.dart';
+import 'package:pocketdesk/pages/pinned_page.dart';
+import 'package:pocketdesk/pages/tile.dart';
+import 'package:pocketdesk/pages/windows_page.dart';
+import 'package:pocketdesk/protocol/msg.dart';
+import 'package:pocketdesk/session.dart';
 
 import 'fake_session.dart';
 
@@ -94,7 +94,7 @@ void main() {
     testWidgets('the pairing pad fits a phone on its side', (tester) async {
       useLandscapePhone(tester);
       session.state.value = LinkState.pairing;
-      await tester.pumpWidget(PocketDeck(session: session));
+      await tester.pumpWidget(PocketDesk(session: session));
       expect(tester.takeException(), isNull);
       expect(tester.getRect(find.text('0')).bottom, lessThanOrEqualTo(phoneLandscape.height));
       expect(tester.getRect(find.text('Pair with the laptop')).bottom, lessThanOrEqualTo(phoneLandscape.height));

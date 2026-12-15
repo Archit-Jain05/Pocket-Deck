@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocketdeck/pages/windows_page.dart';
-import 'package:pocketdeck/protocol/msg.dart';
+import 'package:pocketdesk/pages/windows_page.dart';
+import 'package:pocketdesk/protocol/msg.dart';
 
 import 'fake_session.dart';
 
@@ -92,11 +92,11 @@ void main() {
     session.windows.value = [
       win(5, 'Gold', tab: 0, active: true),
       win(5, 'Laptop scripts', tab: 1),
-      win(5, 'PocketDeck', tab: 2),
+      win(5, 'PocketDesk', tab: 2),
       win(1, 'Chrome'),
     ];
     await tester.pumpWidget(host(WindowsPage(session: session)));
-    for (final name in ['Gold', 'Laptop scripts', 'PocketDeck', 'Chrome']) {
+    for (final name in ['Gold', 'Laptop scripts', 'PocketDesk', 'Chrome']) {
       expect(find.text(name), findsOneWidget);
     }
     await tester.tap(find.text('Laptop scripts'));
@@ -106,9 +106,9 @@ void main() {
   });
 
   testWidgets('the x on a tab closes that tab, not the terminal', (tester) async {
-    session.windows.value = [win(5, 'Gold', tab: 0), win(5, 'PocketDeck', tab: 1)];
+    session.windows.value = [win(5, 'Gold', tab: 0), win(5, 'PocketDesk', tab: 1)];
     await tester.pumpWidget(host(WindowsPage(session: session)));
-    await tester.tap(find.byTooltip('Close PocketDeck'));
+    await tester.tap(find.byTooltip('Close PocketDesk'));
     final cmd = session.sent.single as WindowCmd;
     expect((cmd.hwnd, cmd.tab, cmd.op), (5, 1, 'close'));
   });

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocketdeck/layout.dart';
-import 'package:pocketdeck/main.dart';
-import 'package:pocketdeck/protocol/msg.dart';
-import 'package:pocketdeck/session.dart';
+import 'package:pocketdesk/layout.dart';
+import 'package:pocketdesk/main.dart';
+import 'package:pocketdesk/protocol/msg.dart';
+import 'package:pocketdesk/session.dart';
 
 import 'fake_session.dart';
 
@@ -17,7 +17,7 @@ void main() {
         ..state.value = LinkState.connected
         ..apps.value = const [AppItem(id: 'a1', name: 'Steam', icon: 'i')];
       session.store.layout = Layout.initial()..pages.first.tiles = [const AppTile('a1', 'Steam')];
-      await tester.pumpWidget(PocketDeck(session: session));
+      await tester.pumpWidget(PocketDesk(session: session));
       await tester.pump(const Duration(minutes: 3));
       expect(veil, findsOneWidget);
       final tile = tester.getCenter(find.bySemanticsLabel('Steam'));

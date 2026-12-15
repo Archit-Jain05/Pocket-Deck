@@ -20,7 +20,7 @@ public struct GameRules {
         "com.apple.finder", "com.apple.dock", "com.apple.Safari", "com.google.Chrome", "org.mozilla.firefox", "com.brave.Browser",
         "com.microsoft.edgemac", "company.thebrowser.Browser", "com.operasoftware.Opera", "com.apple.Music", "com.apple.TV",
         "com.spotify.client", "org.videolan.vlc", "com.apple.QuickTimePlayerX", "com.colliderli.iina", "com.hnc.Discord",
-        "com.obsproject.obs-studio", "com.valvesoftware.steam", "com.epicgames.EpicGamesLauncher", "in.architjain.pocketdeck.desk",
+        "com.obsproject.obs-studio", "com.valvesoftware.steam", "com.epicgames.EpicGamesLauncher", "in.architjain.pocketdesk.desk",
     ]
 
     /// Where Steam and Epic put games on a Mac.

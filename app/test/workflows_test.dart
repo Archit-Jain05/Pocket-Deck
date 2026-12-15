@@ -4,13 +4,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:pocketdeck/edit/workflow_editor.dart';
-import 'package:pocketdeck/layout.dart';
-import 'package:pocketdeck/pages/deck_view.dart';
-import 'package:pocketdeck/pages/tile.dart';
-import 'package:pocketdeck/pages/workflows_page.dart';
-import 'package:pocketdeck/protocol/msg.dart';
-import 'package:pocketdeck/session.dart';
+import 'package:pocketdesk/edit/workflow_editor.dart';
+import 'package:pocketdesk/layout.dart';
+import 'package:pocketdesk/pages/deck_view.dart';
+import 'package:pocketdesk/pages/tile.dart';
+import 'package:pocketdesk/pages/workflows_page.dart';
+import 'package:pocketdesk/protocol/msg.dart';
+import 'package:pocketdesk/session.dart';
 
 import 'fake_session.dart';
 import 'session_test.dart' show FakeLink, settle;
@@ -56,7 +56,7 @@ void main() {
 
   test('the session keeps the laptop’s commands', () async {
     final link = FakeLink();
-    final s = Session(open: () async => link, store: Store(File('${Directory.systemTemp.path}/pocketdeck-wf.json')));
+    final s = Session(open: () async => link, store: Store(File('${Directory.systemTemp.path}/pocketdesk-wf.json')));
     s.start();
     await settle();
     link.receive(const Commands([CommandItem(id: 'c1', name: 'Dev server')]));

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocketdeck/layout.dart';
-import 'package:pocketdeck/pages/deck_view.dart';
-import 'package:pocketdeck/pages/tile.dart';
-import 'package:pocketdeck/protocol/msg.dart';
-import 'package:pocketdeck/session.dart';
+import 'package:pocketdesk/layout.dart';
+import 'package:pocketdesk/pages/deck_view.dart';
+import 'package:pocketdesk/pages/tile.dart';
+import 'package:pocketdesk/protocol/msg.dart';
+import 'package:pocketdesk/session.dart';
 
 import 'fake_session.dart';
 

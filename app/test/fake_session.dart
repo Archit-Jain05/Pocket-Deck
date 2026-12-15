@@ -3,16 +3,16 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocketdeck/look/look.dart';
-import 'package:pocketdeck/protocol/msg.dart';
-import 'package:pocketdeck/session.dart';
+import 'package:pocketdesk/look/look.dart';
+import 'package:pocketdesk/protocol/msg.dart';
+import 'package:pocketdesk/session.dart';
 
 /// A session that never connects: tests set its notifiers and read what it sent.
 class FakeSession extends Session {
   FakeSession()
       : super(
           open: () => throw UnimplementedError(),
-          store: Store(File('${Directory.systemTemp.path}/pocketdeck-test-${DateTime.now().microsecondsSinceEpoch}.json')),
+          store: Store(File('${Directory.systemTemp.path}/pocketdesk-test-${DateTime.now().microsecondsSinceEpoch}.json')),
         );
 
   final sent = <Msg>[];

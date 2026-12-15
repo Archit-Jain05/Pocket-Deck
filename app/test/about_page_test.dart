@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocketdeck/edit/about_page.dart';
+import 'package:pocketdesk/edit/about_page.dart';
 
 import 'fake_session.dart';
 

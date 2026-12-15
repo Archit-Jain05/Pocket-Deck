@@ -61,7 +61,7 @@ final class Handler: CommandHandler {
         let frames = inFront ? games.frames.count() : nil
         var note: String?
         if games.current != nil && frames == nil {
-            note = !FrameCounter.allowed ? "Turn on Game FPS in PocketDeck's menu on the Mac" : inFront ? nil : "FPS shows while the game is in front"
+            note = !FrameCounter.allowed ? "Turn on Game FPS in PocketDesk's menu on the Mac" : inFront ? nil : "FPS shows while the game is in front"
         }
         hub.toSubscribers(stats.sample(gpu: gpu, cpuTemp: cpuTemp, gpuTemp: gpuTemp, fps: frames?.fps, fpsNote: note))
         var system = sensors.system()

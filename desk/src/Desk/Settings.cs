@@ -3,7 +3,7 @@ using Deck.Core;
 
 namespace Desk;
 
-/// %AppData%\PocketDeck\settings.json. Created with defaults on first run.
+/// %AppData%\PocketDesk\settings.json. Created with defaults on first run.
 public sealed class Settings
 {
     public string AdbPath { get; set; } = "";
@@ -13,8 +13,17 @@ public sealed class Settings
     /// What workflows may run: {"Name", "Path", "Args"}. Edited by hand; read afresh when a phone asks.
     public List<DeskCommand> Commands { get; set; } = [];
 
-    public static string Folder { get; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PocketDeck");
+    public static string Folder { get; } = MoveOldFolder();
+
+    /// The app was called PocketDeck: its folder (pairings, settings, logs) moves to the new name.
+    static string MoveOldFolder()
+    {
+        var data = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        var (old, now) = (Path.Combine(data, "PocketDeck"), Path.Combine(data, "PocketDesk"));
+        try { if (Directory.Exists(old) && !Directory.Exists(now)) Directory.Move(old, now); }
+        catch (IOException) { } // in use: it stays where it is, and the new folder starts empty
+        return now;
+    }
 
     static string FilePath => Path.Combine(Folder, "settings.json");
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };

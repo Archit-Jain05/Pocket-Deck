@@ -4,7 +4,7 @@ import DeskCore
 
 /// What's playing: Spotify, Music, and YouTube tabs in Chrome-type browsers
 /// and Safari, each asked through AppleScript once a second (macOS asks once
-/// whether PocketDeck may control each app). The system-wide now-playing info
+/// whether PocketDesk may control each app). The system-wide now-playing info
 /// is closed to other apps since macOS 15.4, so players are asked one by one.
 /// An app that isn't running is never asked (asking would launch it).
 final class NowPlaying {
@@ -298,7 +298,7 @@ final class NowPlaying {
             let number = error[NSAppleScript.errorNumber] as? Int ?? 0
             let message = error[NSAppleScript.errorMessage] as? String ?? ""
             if number == -1743 {
-                blocked[bundle] = "Allow PocketDeck to control \(name): System Settings → Privacy & Security → Automation"
+                blocked[bundle] = "Allow PocketDesk to control \(name): System Settings → Privacy & Security → Automation"
             } else if message.localizedCaseInsensitiveContains("JavaScript") {
                 blocked[bundle] = bundle == Self.safari
                     ? "For YouTube in Safari: Develop menu → Allow JavaScript from Apple Events"

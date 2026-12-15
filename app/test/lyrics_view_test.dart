@@ -3,9 +3,9 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocketdeck/pages/media_page.dart';
-import 'package:pocketdeck/pages/turntable.dart';
-import 'package:pocketdeck/protocol/msg.dart';
+import 'package:pocketdesk/pages/media_page.dart';
+import 'package:pocketdesk/pages/turntable.dart';
+import 'package:pocketdesk/protocol/msg.dart';
 
 import 'fake_session.dart';
 import 'media_fakes.dart';

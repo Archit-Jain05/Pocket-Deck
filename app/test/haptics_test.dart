@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocketdeck/main.dart';
-import 'package:pocketdeck/session.dart';
+import 'package:pocketdesk/main.dart';
+import 'package:pocketdesk/session.dart';
 
 import 'fake_session.dart';
 
@@ -21,7 +21,7 @@ void main() {
     session = FakeSession()
       ..state.value = LinkState.connected
       ..store.pagesOpen.value = true;
-    await tester.pumpWidget(PocketDeck(session: session));
+    await tester.pumpWidget(PocketDesk(session: session));
   }
 
   /// Taps, and says how many clicks that gave.

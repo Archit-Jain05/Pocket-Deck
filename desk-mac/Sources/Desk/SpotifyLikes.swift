@@ -43,7 +43,7 @@ final class SpotifyLikes {
 
     /// Adds the track to Liked Songs, or takes it out. `done` gets nil, or what went wrong.
     func set(_ uri: String, liked: Bool, done: @escaping (String?) -> Void) {
-        guard connected, SpotifyAuth.isTrack(uri) else { return done("Connect Spotify in PocketDeck's menu on the Mac first.") }
+        guard connected, SpotifyAuth.isTrack(uri) else { return done("Connect Spotify in PocketDesk's menu on the Mac first.") }
         request(liked ? "PUT" : "DELETE", "me/library?uris=\(uri)") { _, status in
             switch status {
             case 200..<300:
@@ -107,7 +107,7 @@ final class SpotifyLikes {
         let verifier = SpotifyAuth.randomVerifier(), state = UUID().uuidString
         let params = NWParameters.tcp
         params.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
-        guard let l = try? NWListener(using: params) else { return say("Couldn't connect Spotify", "PocketDeck couldn't listen for the sign-in.") }
+        guard let l = try? NWListener(using: params) else { return say("Couldn't connect Spotify", "PocketDesk couldn't listen for the sign-in.") }
         listener = l
         l.newConnectionHandler = { [weak self] conn in
             conn.start(queue: .main)
@@ -117,11 +117,11 @@ final class SpotifyLikes {
                 let result = SpotifyAuth.callback(line, state: state)
                 let page: String
                 switch result {
-                case .code: page = "PocketDeck is connected to Spotify. You can close this tab."
+                case .code: page = "PocketDesk is connected to Spotify. You can close this tab."
                 case .refused: page = "Spotify wasn't connected. You can close this tab."
                 case .other: page = ""
                 }
-                let body = page.isEmpty ? "" : "<!doctype html><meta charset=utf-8><title>PocketDeck</title><p style=\"font:16px -apple-system;margin:40px\">\(page)</p>"
+                let body = page.isEmpty ? "" : "<!doctype html><meta charset=utf-8><title>PocketDesk</title><p style=\"font:16px -apple-system;margin:40px\">\(page)</p>"
                 let reply = "HTTP/1.1 \(page.isEmpty ? "404 Not Found" : "200 OK")\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"
                 conn.send(content: Data(reply.utf8), completion: .contentProcessed { _ in conn.cancel() })
                 switch result {
@@ -219,7 +219,7 @@ final class SpotifyLikes {
     }
 }
 
-/// PocketDeck's own Keychain items (generic passwords).
+/// PocketDesk's own Keychain items (generic passwords).
 enum Keychain {
     static let service = "in.architjain.pocketdeck.spotify"
 

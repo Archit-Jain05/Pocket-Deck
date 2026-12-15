@@ -45,7 +45,7 @@ class PlatformBtChannel implements BtChannel {
   static Future<bool> ensurePermission() async => await _methods.invokeMethod<bool>('permission') ?? false;
 }
 
-/// To the laptop over Bluetooth: on Android, RFCOMM to its "PocketDeck" service
+/// To the laptop over Bluetooth: on Android, RFCOMM to its "PocketDesk" service
 /// on a device already paired in settings ([connect] takes its address); on an
 /// iPhone, an L2CAP channel to the Mac advertising the service it named in
 /// `welcome` ([connect] takes that service's ID).

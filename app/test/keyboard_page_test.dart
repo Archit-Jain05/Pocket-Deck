@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocketdeck/pages/keyboard_page.dart';
-import 'package:pocketdeck/protocol/msg.dart';
+import 'package:pocketdesk/pages/keyboard_page.dart';
+import 'package:pocketdesk/protocol/msg.dart';
 
 import 'fake_session.dart';
 

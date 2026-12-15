@@ -1,4 +1,4 @@
-# PocketDeck backlog
+# PocketDesk backlog
 
 Features asked for, not built yet. Each needs a short design before building.
 

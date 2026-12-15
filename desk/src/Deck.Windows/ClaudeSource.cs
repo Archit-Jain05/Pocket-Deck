@@ -61,12 +61,12 @@ static class ClaudeSource
         return reader.ReadToEnd().Split('\n');
     }
 
-    /// %AppData%\PocketDeck\claude.log: one line per opening, kept small.
+    /// %AppData%\PocketDesk\claude.log: one line per opening, kept small.
     static void Log(string line)
     {
         try
         {
-            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PocketDeck", "claude.log");
+            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PocketDesk", "claude.log");
             if (File.Exists(path) && new FileInfo(path).Length > 64 * 1024) File.Delete(path);
             File.AppendAllText(path, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {line}{Environment.NewLine}");
         }

@@ -114,7 +114,7 @@ final class BtLink: NSObject, FlutterStreamHandler, CBCentralManagerDelegate, CB
         c.scanForPeripherals(withServices: [service])
       }
     case .poweredOff: if waiting != nil { fail("Bluetooth is off") } else { close() }
-    case .unauthorized: fail("PocketDeck isn't allowed to use Bluetooth (Settings → PocketDeck)")
+    case .unauthorized: fail("PocketDesk isn't allowed to use Bluetooth (Settings → PocketDesk)")
     case .unsupported: fail("This iPhone has no Bluetooth LE")
     default: break // resetting or unknown: wait for the next update
     }
@@ -148,12 +148,12 @@ final class BtLink: NSObject, FlutterStreamHandler, CBCentralManagerDelegate, CB
   }
 
   func peripheral(_ p: CBPeripheral, didDiscoverServices error: Error?) {
-    guard let s = p.services?.first(where: { $0.uuid == service }) else { return fail("That Mac isn't offering PocketDeck over Bluetooth") }
+    guard let s = p.services?.first(where: { $0.uuid == service }) else { return fail("That Mac isn't offering PocketDesk over Bluetooth") }
     p.discoverCharacteristics([Self.psmCharacteristic], for: s)
   }
 
   func peripheral(_ p: CBPeripheral, didDiscoverCharacteristicsFor s: CBService, error: Error?) {
-    guard let c = s.characteristics?.first(where: { $0.uuid == Self.psmCharacteristic }) else { return fail("That Mac isn't offering PocketDeck over Bluetooth") }
+    guard let c = s.characteristics?.first(where: { $0.uuid == Self.psmCharacteristic }) else { return fail("That Mac isn't offering PocketDesk over Bluetooth") }
     p.readValue(for: c) // encrypted: the first time, iOS asks to pair
   }
 

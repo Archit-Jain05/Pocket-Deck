@@ -5,7 +5,7 @@ using Windows.Graphics;
 
 namespace Desk;
 
-/// <summary>Status, pairing and the game marks. Closing it only hides it: PocketDeck stays in the tray.</summary>
+/// <summary>Status, pairing and the game marks. Closing it only hides it: PocketDesk stays in the tray.</summary>
 public sealed partial class MainWindow : Window
 {
     readonly DeskHost _host;
@@ -18,7 +18,7 @@ public sealed partial class MainWindow : Window
     {
         (_host, _quit) = (host, quit);
         InitializeComponent();
-        Title = "PocketDeck";
+        Title = "PocketDesk";
         AppWindow.TitleBar.PreferredTheme = TitleBarTheme.Dark;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "desk.ico"));
         AppWindow.Closing += (_, e) =>
@@ -78,7 +78,7 @@ public sealed partial class MainWindow : Window
         var phones = _host.Phones;
         Status.Severity = phones > 0 ? InfoBarSeverity.Success : InfoBarSeverity.Informational;
         Status.Title = phones switch { 0 => "No phone connected", 1 => "Phone connected", _ => $"{phones} devices connected" };
-        Status.Message = phones > 0 ? "" : "Open PocketDeck on the phone.";
+        Status.Message = phones > 0 ? "" : "Open PocketDesk on the phone.";
         Bluetooth.Text = _host.BluetoothUp ? "Bluetooth: ready for a paired phone" : "Bluetooth: off or not ready (retrying every 5 seconds)";
         Usb.Text = _host.AdbFound ? "USB: ready (needs USB debugging on the phone)" : "USB: off (adb not found)";
         if (_code is not null)

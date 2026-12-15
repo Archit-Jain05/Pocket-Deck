@@ -26,7 +26,7 @@ Future<void> main() async {
   await SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   final docs = await getApplicationDocumentsDirectory();
-  final store = await Store.load(File('${docs.path}/pocketdeck.json'));
+  final store = await Store.load(File('${docs.path}/pocketdesk.json'));
   final view = WidgetsBinding.instance.platformDispatcher.views.first;
   final big = view.physicalSize.shortestSide / view.devicePixelRatio >= 600;
   store.device = Platform.isIOS ? (big ? 'iPad' : 'iPhone') : (big ? 'Tablet' : 'Phone');
@@ -41,18 +41,18 @@ Future<void> main() async {
   // While the app is on screen the device doesn't sleep or lock itself.
   unawaited(WakelockPlus.enable());
   session.start();
-  runApp(PocketDeck(session: session));
+  runApp(PocketDesk(session: session));
 }
 
-class PocketDeck extends StatefulWidget {
-  const PocketDeck({super.key, required this.session});
+class PocketDesk extends StatefulWidget {
+  const PocketDesk({super.key, required this.session});
   final Session session;
 
   @override
-  State<PocketDeck> createState() => PocketDeckState();
+  State<PocketDesk> createState() => PocketDeskState();
 }
 
-class PocketDeckState extends State<PocketDeck> {
+class PocketDeskState extends State<PocketDesk> {
   /// The deck keeps its place (and the game switch reaches it) across reconnects.
   final deck = GlobalKey<DeckViewState>();
   Session get session => widget.session;
@@ -88,7 +88,7 @@ class PocketDeckState extends State<PocketDeck> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'PocketDeck',
+        title: 'PocketDesk',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           brightness: Brightness.dark,

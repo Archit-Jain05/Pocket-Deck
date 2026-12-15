@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocketdeck/layout.dart';
-import 'package:pocketdeck/session.dart';
+import 'package:pocketdesk/layout.dart';
+import 'package:pocketdesk/session.dart';
 
 void main() {
   Layout everyKind() => Layout([

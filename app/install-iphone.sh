@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds PocketDeck and installs it on the iPhone plugged into this Mac, then
+# Builds PocketDesk and installs it on the iPhone plugged into this Mac, then
 # opens it. With a free Apple account an install opens for 7 days: run this
 # again before then (Mac Desk's menu says when it's due).
 set -euo pipefail
@@ -29,10 +29,10 @@ fi
 
 echo "Installing…"
 xcrun devicectl device install app --device "$device" "$app" >/dev/null
-xcrun devicectl device process launch --device "$device" in.architjain.pocketdeck >/dev/null 2>&1 || true
+xcrun devicectl device process launch --device "$device" in.architjain.pocketdesk >/dev/null 2>&1 || true
 
 # When this install stops opening, for Mac Desk's menu to remind you.
 until=$(security cms -D -i "$app/embedded.mobileprovision" | plutil -extract ExpirationDate raw -o - -)
-folder="$HOME/Library/Application Support/PocketDeck"
+folder="$HOME/Library/Application Support/PocketDesk"
 mkdir -p "$folder" && printf '%s\n' "$until" > "$folder/iphone-expires"
 echo "Installed. It opens until $(date -r "$(TZ=UTC date -j -f '%Y-%m-%dT%H:%M:%SZ' "$until" +%s)" '+%a %-d %b, %-I:%M %p')."

@@ -21,19 +21,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         hub.handler = handler
         hub.onNewPairing = { [weak self] _ in self?.codeWindow?.close() }
         handler.start()
-        do { try server.start() } catch { NSLog("PocketDeck: can't listen on 47321: \(error)") }
+        do { try server.start() } catch { NSLog("PocketDesk: can't listen on 47321: \(error)") }
         usb.start()
         do {
             try wifi.start()
             hub.wifi = { [weak self] in self?.wifi.info() }
         } catch {
-            NSLog("PocketDeck: no Wi-Fi link: \(error)") // the cable still works
+            NSLog("PocketDesk: no Wi-Fi link: \(error)") // the cable still works
         }
         bluetooth.start()
         hub.bluetooth = { [weak self] in self?.bluetooth.info() }
 
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "square.grid.2x2", accessibilityDescription: "PocketDeck")
+        item.button?.image = NSImage(systemSymbolName: "square.grid.2x2", accessibilityDescription: "PocketDesk")
         let menu = NSMenu()
         menu.delegate = self
         item.menu = menu
@@ -43,7 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
     }
 
-    /// Opening PocketDeck again while it runs shows the pairing code: the
+    /// Opening PocketDesk again while it runs shows the pairing code: the
     /// menu-bar icon may be hidden behind the notch when the bar is full.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         pair()
@@ -81,7 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(withTitle: "Connect Spotify for likes…", action: #selector(connectSpotify), keyEquivalent: "").target = self
         }
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit PocketDeck", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: "Quit PocketDesk", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
 
     /// Two days before the iPhone app stops opening (a free Apple account
@@ -108,7 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.activate(ignoringOtherApps: true)
         let a = NSAlert()
         a.messageText = "Show game FPS on the phone"
-        a.informativeText = "PocketDeck counts how often a game's window shows a new frame. macOS only lets it see the window with Screen Recording turned on. Nothing is recorded or kept: it counts frames, at a tiny size, while a game is on and the phone's Game stats page is open.\n\nAfter turning it on, quit PocketDeck and open it again."
+        a.informativeText = "PocketDesk counts how often a game's window shows a new frame. macOS only lets it see the window with Screen Recording turned on. Nothing is recorded or kept: it counts frames, at a tiny size, while a game is on and the phone's Game stats page is open.\n\nAfter turning it on, quit PocketDesk and open it again."
         a.addButton(withTitle: "Continue")
         a.addButton(withTitle: "Cancel")
         guard a.runModal() == .alertFirstButtonReturn else { return }
@@ -148,7 +148,7 @@ final class CodeWindow: NSObject, NSWindowDelegate {
         let spaced = code.map(String.init).joined(separator: " ")
         let digits = NSTextField(labelWithString: spaced)
         digits.font = .monospacedDigitSystemFont(ofSize: 48, weight: .semibold)
-        let hint = NSTextField(labelWithString: "Type this code in PocketDeck on the phone.")
+        let hint = NSTextField(labelWithString: "Type this code in PocketDesk on the phone.")
         hint.textColor = .secondaryLabelColor
         left.textColor = .secondaryLabelColor
         let stack = NSStackView(views: [digits, hint, left])

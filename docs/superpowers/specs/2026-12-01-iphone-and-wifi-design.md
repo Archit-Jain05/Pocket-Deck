@@ -1,10 +1,10 @@
-# PocketDeck on iPhone, and over Wi-Fi: design
+# PocketDesk on iPhone, and over Wi-Fi: design
 
-Written 1 December 2026 from a conversation with the user. Project 1 of 2 in bringing PocketDeck to Apple devices.
+Written 1 December 2026 from a conversation with the user. Project 1 of 2 in bringing PocketDesk to Apple devices.
 
 ## What it is, and why
 
-The user wants to use PocketDeck **from an iPhone**, controlling both their **Windows laptop** and (once project 2 is done) their **Mac**. Android → Windows keeps working as it does today.
+The user wants to use PocketDesk **from an iPhone**, controlling both their **Windows laptop** and (once project 2 is done) their **Mac**. Android → Windows keeps working as it does today.
 
 The two projects, in this order:
 
@@ -86,7 +86,7 @@ On every new connection, whatever the link, Desk sends one line before anything 
 
 The phone needs it because on a cable it can't know which computer is on the other end. An iPhone may be plugged into the Mac or the Windows laptop, and Android's `127.0.0.1` reaches whichever computer set up `adb reverse`. With `desk`, the phone learns which computer it's talking to before it sends a token, so it never offers one computer's token to another.
 
-The phone waits up to 3 s for `desk`. Without it, the computer is running an old Desk, and the phone says so ("Update PocketDeck on this computer") instead of trying to pair.
+The phone waits up to 3 s for `desk`. Without it, the computer is running an old Desk, and the phone says so ("Update PocketDesk on this computer") instead of trying to pair.
 
 ### The iPhone's cable
 
@@ -100,13 +100,13 @@ The phone waits up to 3 s for `desk`. Without it, the computer is running an old
 
 ### Wi-Fi
 
-- **Desk listens on port 47322** on all networks, with TLS 1.2 or later and its own certificate. It also announces itself with DNS-SD/Bonjour as `_pocketdeck._tcp`, port 47322, with TXT `id=<id>` and `v=2`. On Windows it announces through Windows' built-in `DnsServiceRegister`, so Apple's Bonjour isn't needed.
-- **The phone finds the computer** by browsing `_pocketdeck._tcp` and picking the service whose `id` matches the computer it wants. It tries that service's addresses in turn, starting with the address that worked last time. A computer may have several addresses: Wi-Fi, Ethernet, virtual adapters.
+- **Desk listens on port 47322** on all networks, with TLS 1.2 or later and its own certificate. It also announces itself with DNS-SD/Bonjour as `_pocketdesk._tcp`, port 47322, with TXT `id=<id>` and `v=2`. On Windows it announces through Windows' built-in `DnsServiceRegister`, so Apple's Bonjour isn't needed.
+- **The phone finds the computer** by browsing `_pocketdesk._tcp` and picking the service whose `id` matches the computer it wants. It tries that service's addresses in turn, starting with the address that worked last time. A computer may have several addresses: Wi-Fi, Ethernet, virtual adapters.
 - **The phone checks the certificate.** It connects with `SecureSocket` and accepts the certificate only if its SHA-256 equals the stored id. The certificate is self-signed, so `onBadCertificate` is always called and the fingerprint is the only test. Then the `desk` line's `id` must match too. Only after that does the phone send `hello` with its token.
 - **No pairing over Wi-Fi.** Desk answers a `pair` that arrives over Wi-Fi with `denied` and reason `cable`. If a computer no longer knows the phone (`denied` with reason `token` over Wi-Fi), the phone says "*LOQ* doesn't know this phone any more. Plug in the cable to pair again." It doesn't show the keypad.
 - **No idle strangers.** A Wi-Fi connection that hasn't sent a valid `hello` within 10 s is closed. Cable connections may sit idle, because the phone keeps a cable to a computer that isn't current open on purpose (see *Several computers*).
 - **The Windows firewall:** `install.ps1` adds an inbound rule for Desk on TCP 47322, for **Private** networks only. On public Wi-Fi the firewall blocks it, and only the cable and Bluetooth work.
-- Desk announces itself on every network, including public ones. That reveals the computer's name and that PocketDeck runs there, nothing more. Accepted.
+- Desk announces itself on every network, including public ones. That reveals the computer's name and that PocketDesk runs there, nothing more. Accepted.
 
 ### Pairing
 
@@ -171,14 +171,14 @@ While on Wi-Fi or Bluetooth, a cable to the current computer that appears takes 
 
 ### The iPhone app
 
-- `flutter create --platforms=ios` in `app/`, with the same bundle id as Android's application id (`in.architjain.pocketdeck`) unless Apple refuses it, and the user's own signing team.
+- `flutter create --platforms=ios` in `app/`, with the same bundle id as Android's application id (`in.architjain.pocketdesk`) unless Apple refuses it, and the user's own signing team.
 - **Landscape only,** like Android: `UISupportedInterfaceOrientations` set to landscape left and right. The home indicator auto-hides (`prefersHomeIndicatorAutoHidden`), and the screen edges defer system gestures, so the trackpad isn't interrupted. The status bar is hidden.
 - **The button click** (`deck/buzz`): `UIImpactFeedbackGenerator` (rigid, or light if it feels better), prepared ahead so it's immediate.
 - **No Bluetooth:** the Bluetooth choice on the connect screen and `BtLink` are Android-only.
-- **Info.plist:** `NSLocalNetworkUsageDescription` ("PocketDeck finds your computer on the Wi-Fi network.") and `NSBonjourServices` = `_pocketdeck._tcp`.
+- **Info.plist:** `NSLocalNetworkUsageDescription` ("PocketDesk finds your computer on the Wi-Fi network.") and `NSBonjourServices` = `_pocketdesk._tcp`.
 - **The device name** sent in `hello`/`pair` is `iPhone` or `iPad`.
 - **In the background,** iOS suspends the app and the link drops. When it comes back to the front, it listens again and reconnects; the existing reconnect loop handles this.
-- **The connect screen** on iPhone says "Plug the iPhone into the computer", with "PocketDeck needs to be running there". It doesn't mention USB debugging, and on Windows it adds "and Apple's Devices app".
+- **The connect screen** on iPhone says "Plug the iPhone into the computer", with "PocketDesk needs to be running there". It doesn't mention USB debugging, and on Windows it adds "and Apple's Devices app".
 - `wakelock_plus` and `path_provider` already support iOS.
 
 ### Desk on Windows: what changes
@@ -194,7 +194,7 @@ While on Wi-Fi or Bluetooth, a cable to the current computer that appears takes 
 - `Version` becomes 2 on both sides, because `desk` changes how a connection starts. An old phone gets `denied` with reason `version`.
 - **New laptop → phone message `desk`:** `v` int, `id` string, `laptop` string. It is the first line on every connection.
 - **`denied` reason `cable`:** pairing isn't possible over this link.
-- **Links:** add the iPhone cable (usbmuxd to the phone's port 47321) and Wi-Fi (TLS on 47322, `_pocketdeck._tcp`).
+- **Links:** add the iPhone cable (usbmuxd to the phone's port 47321) and Wi-Fi (TLS on 47322, `_pocketdesk._tcp`).
 - **Fixtures:** `desk.json` and `denied-cable.json`. Both sides round-trip them, as with every fixture.
 
 ### Testing

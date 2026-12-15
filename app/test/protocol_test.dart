@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocketdeck/protocol/line_codec.dart';
-import 'package:pocketdeck/protocol/msg.dart';
+import 'package:pocketdesk/protocol/line_codec.dart';
+import 'package:pocketdesk/protocol/msg.dart';
 
 void main() {
   final fixtures = Directory('../protocol/fixtures')

@@ -1,4 +1,4 @@
-# PocketDeck Implementation Plan
+# PocketDesk Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -11,16 +11,16 @@
 
 **Tech Stack:** .NET 10 (LTS), C# 14, WinForms (tray only), CsWin32 for Win32 calls, NAudio.Wasapi, System.Diagnostics.PerformanceCounter, LibreHardwareMonitorLib, NVML (P/Invoke to the driver's `nvml.dll`), Intel PresentMon (console build), xUnit. Flutter stable (3.44 or later) with Dart 3, `lucide_icons_flutter`, `wakelock_plus`, `path_provider`, and Kotlin for the Bluetooth plugin.
 
-**Spec:** `docs/superpowers/specs/2026-11-29-pocketdeck-design.md` (read it first).
+**Spec:** `docs/superpowers/specs/2026-11-29-pocketdesk-design.md` (read it first).
 
 ## Global Constraints
 
-- Repo root: `D:\Projects\PocketDeck`. Commit locally after every task. The remote is `origin` = `https://github.com/Archit-Jain05/Pocket-Deck.git`, branch `main`. Push only when the user asks.
+- Repo root: `D:\Projects\PocketDesk`. Commit locally after every task. The remote is `origin` = `https://github.com/Archit-Jain05/Pocket-Desk.git`, branch `main`. Push only when the user asks.
 - Laptop: Windows 11 x64. The Desk projects that call Windows target `net10.0-windows10.0.19041.0`. `Deck.Core` targets `net10.0` and has no Windows calls.
-- Phone: Android only, Flutter's default `minSdk`, package id `in.architjain.pocketdeck`.
+- Phone: Android only, Flutter's default `minSdk`, package id `in.architjain.pocketdesk`.
 - The wire format is newline-delimited UTF-8 JSON. Every message has `"t"` (its type). Protocol version `1`. A line longer than **1 048 576 bytes** is a protocol error and closes the connection.
 - TCP port **47321**, listening on **127.0.0.1 only**.
-- Bluetooth RFCOMM service UUID **`6f1a8f2e-3b7c-4d5a-9e21-5c7b0d4e8a13`**, service name "PocketDeck".
+- Bluetooth RFCOMM service UUID **`6f1a8f2e-3b7c-4d5a-9e21-5c7b0d4e8a13`**, service name "PocketDesk".
 - Pairing opens only when the user picks "Pair a device" in the tray. That shows a **6-digit** code, valid **120 s** and for one device. After **5** wrong tries pairing closes until the user picks it again. A device that isn't paired can never open pairing or make the laptop show anything. The token is 32 random bytes in base64url. The laptop stores only its SHA-256.
 - Until a connection has said a valid `hello` or `pair`, every message on it is ignored. Only `hello` and `pair` are accepted.
 - The phone never sends a path or a command line. It names an app id from the laptop's list, a window handle the laptop listed, or a key combo from the fixed grammar (Task 10).
@@ -54,7 +54,7 @@
 ## File structure
 
 ```
-PocketDeck/
+PocketDesk/
   protocol/PROTOCOL.md                  every message, its fields, which way it goes
   protocol/fixtures/*.json              one example line per message; both sides round-trip them
   desk/Desk.sln
@@ -81,7 +81,7 @@ PocketDeck/
     lib/session.dart  lib/layout.dart  lib/game_switch.dart
     lib/pages/deck_view.dart  pinned_page.dart  windows_page.dart  stats_page.dart  custom_page.dart
     lib/edit/edit_pages.dart  lib/edit/pick_apps.dart  lib/edit/add_tile.dart  lib/connect_screen.dart
-    android/app/src/main/kotlin/in/architjain/pocketdeck/BtLink.kt
+    android/app/src/main/kotlin/in/architjain/pocketdesk/BtLink.kt
     test/…
 ```
 
@@ -163,7 +163,7 @@ public void Every_fixture_round_trips(string line) =>
 ### Task 2: Dart messages and line codec
 
 **Files:**
-- Create: `app/` (`flutter create --org in.architjain --project-name pocketdeck --platforms android app`)
+- Create: `app/` (`flutter create --org in.architjain --project-name pocketdesk --platforms android app`)
 - Create: `app/lib/protocol/msg.dart`, `app/lib/protocol/line_codec.dart`
 - Test: `app/test/protocol_test.dart`
 
@@ -251,7 +251,7 @@ public void Every_fixture_round_trips(string line) =>
   - `static bool AdbDevices.HasReverse(string listOutput, int port)`: true if a line of `adb reverse --list` ends with `tcp:<port> tcp:<port>`.
   - `sealed class TcpServer(Hub hub)`, with `Start()` binding `127.0.0.1:47321` (one `IConnection` per socket) and `Stop()`.
   - `sealed class AdbReverse(string adbPath)`: polls every 3 s. For each ready serial it runs `adb -s <serial> reverse --list`, and runs `adb -s <serial> reverse tcp:47321 tcp:47321` only if `HasReverse` is false. It remembers no serials, so a replugged cable or a restarted adb server (Android Studio restarts it) gets the forward back within 3 s.
-  - `sealed class Settings`, stored as JSON at `%AppData%\PocketDeck\settings.json` with these fields:
+  - `sealed class Settings`, stored as JSON at `%AppData%\PocketDesk\settings.json` with these fields:
     - `string AdbPath`
     - `List<string> AlwaysGames`
     - `List<string> NeverGames`
@@ -278,9 +278,9 @@ public void Reverse_is_spotted(string list, bool expected) => Assert.Equal(expec
   - **`TcpServer`:** a `TcpListener` on `IPAddress.Loopback`, with one read loop per client feeding a `LineFramer`. A protocol error closes that client only.
   - **`AdbReverse`:** find `adb` from `Settings.AdbPath`, else on PATH, else at `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe`.
   - **`TrayContext`:** an `ApplicationContext` with a `NotifyIcon`. Its menu has "Pair a device" (calls `pairing.Open()` and shows the code in a balloon), "This is a game" and "Not a game" (wired up in Task 14), "Open settings folder" and "Quit". Nothing else shows a balloon.
-- [ ] **Step 4: Write `install.ps1`.** It runs elevated, publishes `desk/src/Desk` as a self-contained single file to `%LocalAppData%\PocketDeck`, and registers the log-on task with highest privileges:
+- [ ] **Step 4: Write `install.ps1`.** It runs elevated, publishes `desk/src/Desk` as a self-contained single file to `%LocalAppData%\PocketDesk`, and registers the log-on task with highest privileges:
 
-  `schtasks /Create /TN PocketDeck /TR "\"<exe>\"" /SC ONLOGON /RL HIGHEST /F`
+  `schtasks /Create /TN PocketDesk /TR "\"<exe>\"" /SC ONLOGON /RL HIGHEST /F`
 
   It then starts the task.
 - [ ] **Step 5: Check it by hand.**
@@ -711,14 +711,14 @@ public void Rejects(string bad) => Assert.Throws<FormatException>(() => KeyCombo
 ### Task 16: Bluetooth
 
 **Files:**
-- Create: `desk/src/Desk/BluetoothServer.cs`, `app/lib/link/bt_link.dart`, `app/android/app/src/main/kotlin/in/architjain/pocketdeck/BtLink.kt`
+- Create: `desk/src/Desk/BluetoothServer.cs`, `app/lib/link/bt_link.dart`, `app/android/app/src/main/kotlin/in/architjain/pocketdesk/BtLink.kt`
 - Modify: `app/android/app/src/main/AndroidManifest.xml` (`BLUETOOTH_CONNECT`; `BLUETOOTH` with `maxSdkVersion 30`), `MainActivity.kt` (register the plugin), `app/lib/connect_screen.dart` (a choice of "USB cable" or a paired Bluetooth device, remembered in `Store`), and `app/lib/session.dart` (open the chosen link; USB is always tried first)
 - Test: `app/test/bt_link_test.dart`
 
 **Interfaces:**
 - Consumes: `Hub` and `IConnection` (Task 3), `Link` and `Session(open:)` (Task 5), and `LineCodec` (Task 2).
 - Produces:
-  - `sealed class BluetoothServer(Hub hub) { Task StartAsync(); void Stop(); }`, which uses `RfcommServiceProvider.CreateAsync(RfcommServiceId.FromUuid(<UUID>))`, a `StreamSocketListener.BindServiceNameAsync(..., SocketProtectionLevel.BluetoothEncryptionAllowNullAuthentication)` and `StartAdvertising(listener, true)`. Set the SDP service name attribute to "PocketDeck".
+  - `sealed class BluetoothServer(Hub hub) { Task StartAsync(); void Stop(); }`, which uses `RfcommServiceProvider.CreateAsync(RfcommServiceId.FromUuid(<UUID>))`, a `StreamSocketListener.BindServiceNameAsync(..., SocketProtectionLevel.BluetoothEncryptionAllowNullAuthentication)` and `StartAdvertising(listener, true)`. Set the SDP service name attribute to "PocketDesk".
   - Kotlin: a `MethodChannel('deck/bt')` with `bonded() -> List<{name, address}>`, `connect(address)`, `write(bytes)` and `close()`, plus an `EventChannel('deck/bt/in')` carrying byte chunks, then done on disconnect. It uses `createRfcommSocketToServiceRecord(UUID)`, connects off the main thread, and cancels discovery first.
   - `class BtLink implements Link { static Future<BtLink> connect(String address, {BtChannel channel}); static Future<List<(String name, String address)>> bonded(); }`, where `BtChannel` wraps the platform channels so tests can pass a fake.
 
@@ -737,7 +737,7 @@ public void Rejects(string bad) => Assert.Throws<FormatException>(() => KeyCombo
 ### Task 17: Install, polish and the end-to-end check
 
 **Files:**
-- Modify: `desk/install.ps1`, `README.md` (new: building both parts, installing, pairing, PresentMon, and how to uninstall with `schtasks /Delete /TN PocketDeck /F`), and `app/lib/main.dart` (immersive full screen; landscape and portrait both supported)
+- Modify: `desk/install.ps1`, `README.md` (new: building both parts, installing, pairing, PresentMon, and how to uninstall with `schtasks /Delete /TN PocketDesk /F`), and `app/lib/main.dart` (immersive full screen; landscape and portrait both supported)
 - Test: `app/test/grid_test.dart` stays green.
 
 **Interfaces:**

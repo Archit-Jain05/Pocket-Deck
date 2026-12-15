@@ -3,7 +3,7 @@ import Foundation
 import Network
 
 /// iPhones on the cable. Through usbmuxd (the USB channel Finder and Xcode
-/// use), Desk connects to the PocketDeck app's port on each attached iPhone:
+/// use), Desk connects to the PocketDesk app's port on each attached iPhone:
 /// on an iPhone the app listens and the computer connects in. While the app
 /// isn't open, the connect is refused, so it's tried again every 2 s.
 final class UsbmuxLink {

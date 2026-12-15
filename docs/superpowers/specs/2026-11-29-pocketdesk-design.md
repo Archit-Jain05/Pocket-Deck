@@ -1,4 +1,4 @@
-# PocketDeck: design
+# PocketDesk: design
 
 *Working name; rename freely.* Written 29 November 2026 from a conversation with the user, Archit.
 

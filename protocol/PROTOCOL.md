@@ -1,4 +1,4 @@
-# PocketDeck protocol v1
+# PocketDesk protocol v1
 
 Newline-delimited UTF-8 JSON, both directions. One message per line. Every message has `t`, its type. Field names are camelCase.
 

@@ -1,4 +1,4 @@
-package `in`.architjain.pocketdeck
+package `in`.architjain.pocketdesk
 
 import android.os.Build
 import android.view.KeyEvent

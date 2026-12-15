@@ -1,7 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocketdeck/pages/windows_page.dart';
-import 'package:pocketdeck/protocol/msg.dart';
+import 'package:pocketdesk/pages/windows_page.dart';
+import 'package:pocketdesk/protocol/msg.dart';
 
 import 'fake_session.dart';
 

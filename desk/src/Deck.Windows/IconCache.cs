@@ -120,7 +120,7 @@ public sealed class IconCache
     /// empty file of that kind, so it is the very same picture.
     static string? PlainProgramIcon()
     {
-        var probe = Path.Combine(Path.GetTempPath(), "pocketdeck-icon-probe.exe");
+        var probe = Path.Combine(Path.GetTempPath(), "pocketdesk-icon-probe.exe");
         try
         {
             File.WriteAllBytes(probe, []);

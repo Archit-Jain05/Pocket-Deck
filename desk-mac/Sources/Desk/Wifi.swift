@@ -33,7 +33,7 @@ final class WifiServer {
         listener.stateUpdateHandler = { [weak self] state in
             // Port taken or network gone for good: stop telling phones to look here.
             if case .failed(let error) = state {
-                NSLog("PocketDeck: the Wi-Fi link stopped: \(error)")
+                NSLog("PocketDesk: the Wi-Fi link stopped: \(error)")
                 self?.listener = nil
             }
         }
@@ -112,13 +112,13 @@ enum WifiIdentity {
 
     private static func make() throws {
         let fm = FileManager.default
-        let work = fm.temporaryDirectory.appendingPathComponent("pocketdeck-\(UUID().uuidString)")
+        let work = fm.temporaryDirectory.appendingPathComponent("pocketdesk-\(UUID().uuidString)")
         try fm.createDirectory(at: work, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         defer { try? fm.removeItem(at: work) }
         let key = work.appendingPathComponent("key.pem").path, cert = work.appendingPathComponent("cert.pem").path
-        try openssl(["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", key, "-out", cert, "-days", "3650", "-subj", "/CN=PocketDeck on \(Host.current().localizedName ?? "Mac")"])
+        try openssl(["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", key, "-out", cert, "-days", "3650", "-subj", "/CN=PocketDesk on \(Host.current().localizedName ?? "Mac")"])
         try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try openssl(["pkcs12", "-export", "-inkey", key, "-in", cert, "-out", file.path, "-passout", "pass:\(pass)", "-name", "PocketDeck"])
+        try openssl(["pkcs12", "-export", "-inkey", key, "-in", cert, "-out", file.path, "-passout", "pass:\(pass)", "-name", "PocketDesk"])
         try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
     }
 

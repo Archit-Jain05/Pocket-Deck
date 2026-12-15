@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocketdeck/look/burn_in.dart';
+import 'package:pocketdesk/look/burn_in.dart';
 
 void main() {
   late int taps;

@@ -11,8 +11,8 @@ public class TerminalTabsTests
     }
 
     [Fact] public void Each_tab_of_a_terminal_is_a_tile_of_its_own() {
-        var tiles = TerminalTabs.Expand(Terminal(), [new TabInfo("◐ Gold", false), new TabInfo("PocketDeck", true), new TabInfo("◐ Laptop scripts", false)]);
-        Assert.Equal(["◐ Gold", "PocketDeck", "◐ Laptop scripts"], tiles.Select(t => t.Title));
+        var tiles = TerminalTabs.Expand(Terminal(), [new TabInfo("◐ Gold", false), new TabInfo("PocketDesk", true), new TabInfo("◐ Laptop scripts", false)]);
+        Assert.Equal(["◐ Gold", "PocketDesk", "◐ Laptop scripts"], tiles.Select(t => t.Title));
         Assert.Equal([0, 1, 2], tiles.Select(t => t.Tab));
         Assert.All(tiles, t => Assert.Equal((7L, "WindowsTerminal.exe", "k"), (t.Hwnd, t.Exe, t.Icon)));
         Assert.Equal([false, true, false], tiles.Select(t => t.Active)); // the window's tab in front

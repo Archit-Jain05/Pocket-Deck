@@ -2,13 +2,13 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocketdeck/edit/edit_pages.dart';
-import 'package:pocketdeck/layout.dart';
-import 'package:pocketdeck/pages/pinned_page.dart';
-import 'package:pocketdeck/pages/tile.dart';
-import 'package:pocketdeck/pages/windows_page.dart';
-import 'package:pocketdeck/protocol/msg.dart';
-import 'package:pocketdeck/session.dart';
+import 'package:pocketdesk/edit/edit_pages.dart';
+import 'package:pocketdesk/layout.dart';
+import 'package:pocketdesk/pages/pinned_page.dart';
+import 'package:pocketdesk/pages/tile.dart';
+import 'package:pocketdesk/pages/windows_page.dart';
+import 'package:pocketdesk/protocol/msg.dart';
+import 'package:pocketdesk/session.dart';
 
 import 'fake_session.dart';
 

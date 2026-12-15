@@ -4,10 +4,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocketdeck/link/bt_link.dart';
-import 'package:pocketdeck/link/link.dart';
-import 'package:pocketdeck/link/open_link.dart';
-import 'package:pocketdeck/session.dart';
+import 'package:pocketdesk/link/bt_link.dart';
+import 'package:pocketdesk/link/link.dart';
+import 'package:pocketdesk/link/open_link.dart';
+import 'package:pocketdesk/session.dart';
 
 class FakeBtChannel implements BtChannel {
   final incomingBytes = StreamController<List<int>>();

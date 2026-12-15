@@ -3,11 +3,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocketdeck/link/link.dart';
-import 'package:pocketdeck/link/open_link.dart';
-import 'package:pocketdeck/link/wifi_link.dart';
-import 'package:pocketdeck/protocol/msg.dart';
-import 'package:pocketdeck/session.dart';
+import 'package:pocketdesk/link/link.dart';
+import 'package:pocketdesk/link/open_link.dart';
+import 'package:pocketdesk/link/wifi_link.dart';
+import 'package:pocketdesk/protocol/msg.dart';
+import 'package:pocketdesk/session.dart';
 
 import 'bt_link_test.dart' show FakeLink;
 
@@ -35,7 +35,7 @@ void main() {
     });
     tearDown(() => server.close());
 
-    WifiInfo mac({String? withCert, String host = 'pocketdeck-test.invalid', List<String> addresses = const ['127.0.0.1']}) =>
+    WifiInfo mac({String? withCert, String host = 'pocketdesk-test.invalid', List<String> addresses = const ['127.0.0.1']}) =>
         WifiInfo(host: host, addresses: addresses, port: server.port, cert: withCert ?? cert);
 
     test('talks to the Mac with the certificate it handed over, at an address when the name is unknown', () async {

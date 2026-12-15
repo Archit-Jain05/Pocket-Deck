@@ -1,6 +1,6 @@
 namespace Desk;
 
-/// %AppData%\PocketDeck\desk.log: a few lines about what Desk could and couldn't start, kept small.
+/// %AppData%\PocketDesk\desk.log: a few lines about what Desk could and couldn't start, kept small.
 static class DeskLog
 {
     static readonly object Gate = new();
