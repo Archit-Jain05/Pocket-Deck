@@ -3,7 +3,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../layout.dart';
 import '../look/look.dart';
+import '../sync.dart';
 import 'about_page.dart';
+import 'account_page.dart';
 
 IconData kindIcon(PageKind k) => switch (k) {
       PageKind.pinned => LucideIcons.pin,
@@ -49,16 +51,17 @@ String kindName(PageKind k) => switch (k) {
 /// be hidden but not removed. One page besides Now playing always shows. Works on a copy: null if left without Done.
 /// [appLabels] (if given) is the "Show app names on pinned tiles" switch;
 /// [onSettingChanged] is called after each flip so it can be saved.
-Future<Layout?> editPages(BuildContext context, Layout layout, {ValueNotifier<bool>? appLabels, VoidCallback? onSettingChanged}) =>
+Future<Layout?> editPages(BuildContext context, Layout layout, {ValueNotifier<bool>? appLabels, VoidCallback? onSettingChanged, Sync? sync}) =>
     Navigator.of(context).push<Layout>(
-      MaterialPageRoute(fullscreenDialog: true, builder: (_) => _EditPages(layout, appLabels, onSettingChanged)),
+      MaterialPageRoute(fullscreenDialog: true, builder: (_) => _EditPages(layout, appLabels, onSettingChanged, sync)),
     );
 
 class _EditPages extends StatefulWidget {
-  const _EditPages(this.layout, this.appLabels, this.onSettingChanged);
+  const _EditPages(this.layout, this.appLabels, this.onSettingChanged, this.sync);
   final Layout layout;
   final ValueNotifier<bool>? appLabels;
   final VoidCallback? onSettingChanged;
+  final Sync? sync;
 
   @override
   State<_EditPages> createState() => _EditPagesState();
@@ -141,6 +144,13 @@ class _EditPagesState extends State<_EditPages> {
               padding: const EdgeInsets.all(16),
               child: TextButton.icon(onPressed: add, icon: const Icon(LucideIcons.plus), label: const Text('Add page')),
             ),
+            if (widget.sync case final sync?)
+              ListTile(
+                leading: const Icon(LucideIcons.cloud),
+                title: const Text('Account and leaderboard'),
+                subtitle: const Text('Optional: sync settings, Cat Hop scores'),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AccountPage(sync: sync))),
+              ),
             ListTile(
               leading: const Icon(LucideIcons.shieldCheck),
               title: const Text('Privacy and about'),

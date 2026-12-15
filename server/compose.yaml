@@ -1,0 +1,23 @@
+# PocketDesk sync server on the homelab Pi. Code lives next to this file (~/apps/pocketdesk); data in /DATA/AppData/pocketdesk.
+services:
+  pocketdesk:
+    build: .
+    image: pocketdesk-sync:local
+    container_name: pocketdesk
+    restart: unless-stopped
+    network_mode: bridge # Docker's own default network, which can't go missing (it did for Montrack's server, twice)
+    ports:
+      - "8081:8081" # LAN and Tailscale; the homelab proxy (nginx) reaches it on 127.0.0.1:8081 and serves it on the normal https port
+    volumes:
+      - ${DATA_DIR:-/DATA/AppData/pocketdesk}:/data
+    environment:
+      - TZ=Asia/Kolkata
+      - INVITE_CODE=${INVITE_CODE:-} # empty: anyone can create an account. Set it in .env next to this file (never in git) to limit that to whoever has the code
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8081/api/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 1m
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }

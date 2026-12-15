@@ -54,7 +54,7 @@ class PocketDesk extends StatefulWidget {
 
 class PocketDeskState extends State<PocketDesk> {
   /// The deck keeps its place (and the game switch reaches it) across reconnects.
-  final deck = GlobalKey<DeckViewState>();
+  var deck = GlobalKey<DeckViewState>();
   Session get session => widget.session;
 
   /// The screen must stay as it is: a game is on, it's locked bright, or the
@@ -75,13 +75,18 @@ class PocketDeskState extends State<PocketDesk> {
       reason.addListener(_onKeepBright);
     }
     _onKeepBright();
+    session.store.applied.addListener(_settingsArrived);
   }
+
+  /// Settings from the account replaced the layout: build the deck again with it.
+  void _settingsArrived() => setState(() => deck = GlobalKey<DeckViewState>());
 
   @override
   void dispose() {
     for (final reason in _brightReasons) {
       reason.removeListener(_onKeepBright);
     }
+    session.store.applied.removeListener(_settingsArrived);
     keepBright.dispose();
     super.dispose();
   }

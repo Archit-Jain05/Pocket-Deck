@@ -2,6 +2,7 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
@@ -9,6 +10,7 @@ import 'layout.dart';
 import 'link/link.dart';
 import 'lyrics.dart';
 import 'protocol/msg.dart';
+import 'sync.dart';
 import 'weather.dart';
 import 'widget_state.dart';
 
@@ -16,7 +18,9 @@ enum LinkState { searching, pairing, connected, reconnecting }
 
 /// What the phone keeps between runs, as one JSON file in app documents.
 class Store {
-  Store(this.file);
+  Store(this.file) {
+    _lastDoc = jsonEncode(syncDoc()); // what's here at the start isn't a change
+  }
   final File file;
   String? token;
   String device = 'Phone';
@@ -62,11 +66,76 @@ class Store {
   final clockFace = ValueNotifier('flip');
   Map<String, Map<String, Object?>> clockLooks = {};
 
+  /// The optional PocketDesk server account (settings sync and the Cat Hop leaderboard).
+  String? syncUrl, syncEmail, syncName, syncToken;
+
+  /// When the synced settings last changed, and the best score the server was told.
+  var settingsUpdated = 0, scoreSent = 0;
+
+  /// Called when the synced settings change, so a signed-in phone can send them.
+  VoidCallback? onSettingsChanged;
+
+  /// Counts the times synced settings replaced what was here, so the deck is built again.
+  final applied = ValueNotifier(0);
+  var _lastDoc = '';
+
+  /// The settings that follow an account from phone to phone. Never the pairing, the
+  /// laptop's addresses, or any key.
+  Map<String, Object?> syncDoc() => {
+        'showAppLabels': showAppLabels.value,
+        'stayBright': stayBright.value,
+        'trackpadSpeed': trackpadSpeed.value,
+        'pagesOpen': pagesOpen.value,
+        'showLyrics': showLyrics.value,
+        'cassette': cassette.value,
+        'gameBest': gameBest,
+        'clockFace': clockFace.value,
+        'clockLooks': clockLooks,
+        'layout': layout?.toJson(),
+        'place': place?.toJson(),
+      };
+
+  /// Takes the settings the server held, which were last changed at [updated].
+  void applySyncDoc(Map<String, Object?> j, int updated) {
+    showAppLabels.value = j['showAppLabels'] as bool? ?? showAppLabels.value;
+    stayBright.value = j['stayBright'] as bool? ?? stayBright.value;
+    pagesOpen.value = j['pagesOpen'] as bool? ?? pagesOpen.value;
+    showLyrics.value = j['showLyrics'] as bool? ?? showLyrics.value;
+    cassette.value = j['cassette'] as bool? ?? cassette.value;
+    clockFace.value = j['clockFace'] as String? ?? clockFace.value;
+    trackpadSpeed.value = ((j['trackpadSpeed'] as num?)?.toDouble() ?? trackpadSpeed.value).clamp(0.5, 2.5);
+    gameBest = math.max(gameBest, j['gameBest'] as int? ?? 0);
+    if (j['clockLooks'] case final Map<String, Object?> looks) {
+      clockLooks = {for (final MapEntry(:key, :value) in looks.entries) if (value is Map<String, Object?>) key: value};
+    }
+    place = Place.fromJson(j['place']);
+    try {
+      if (j['layout'] case final Map<String, Object?> l) {
+        final next = Layout.fromJson(l);
+        if (next.pages.isNotEmpty) layout = next;
+      }
+    } on TypeError {
+      // a damaged layout from the server leaves the one here
+    }
+    settingsUpdated = updated;
+    _lastDoc = jsonEncode(syncDoc());
+    applied.value++;
+    save();
+  }
+
   static Future<Store> load(File file) async {
     final s = Store(file);
     try {
       final j = jsonDecode(await file.readAsString()) as Map<String, Object?>;
       s.token = j['token'] as String?;
+      s.settingsUpdated = j['settingsUpdated'] as int? ?? file.lastModifiedSync().millisecondsSinceEpoch;
+      s.scoreSent = j['scoreSent'] as int? ?? 0;
+      if (j['sync'] case final Map<String, Object?> a) {
+        s.syncUrl = a['url'] as String?;
+        s.syncEmail = a['email'] as String?;
+        s.syncName = a['name'] as String?;
+        s.syncToken = a['token'] as String?;
+      }
       s.device = j['device'] as String? ?? s.device;
       s.btAddress = j['btAddress'] as String?;
       s.btName = j['btName'] as String?;
@@ -101,6 +170,7 @@ class Store {
     } on FormatException {
       // unreadable: start over, as if unpaired
     }
+    s._lastDoc = jsonEncode(s.syncDoc());
     return s;
   }
 
@@ -109,7 +179,13 @@ class Store {
   /// Saves what's here now. Saves run one after another in the order asked
   /// (callers often don't wait), so the last one asked for is what's kept.
   Future<void> save() {
-    final json = jsonEncode({'token': token, 'device': device, 'btAddress': btAddress, 'btName': btName, 'showAppLabels': showAppLabels.value, 'stayBright': stayBright.value, 'trackpadSpeed': trackpadSpeed.value, 'pagesOpen': pagesOpen.value, 'showLyrics': showLyrics.value, 'cassette': cassette.value, 'gameBest': gameBest, 'clockFace': clockFace.value, 'clockLooks': clockLooks, 'layout': layout?.toJson(), 'place': place?.toJson(), 'serverAddress': serverAddress, 'wifi': wifi?.toJson(), 'bluetooth': bluetooth});
+    final doc = jsonEncode(syncDoc());
+    if (doc != _lastDoc) {
+      _lastDoc = doc;
+      settingsUpdated = DateTime.now().millisecondsSinceEpoch;
+      onSettingsChanged?.call();
+    }
+    final json = jsonEncode({'settingsUpdated': settingsUpdated, 'scoreSent': scoreSent, 'sync': {'url': syncUrl, 'email': syncEmail, 'name': syncName, 'token': syncToken}, 'token': token, 'device': device, 'btAddress': btAddress, 'btName': btName, 'showAppLabels': showAppLabels.value, 'stayBright': stayBright.value, 'trackpadSpeed': trackpadSpeed.value, 'pagesOpen': pagesOpen.value, 'showLyrics': showLyrics.value, 'cassette': cassette.value, 'gameBest': gameBest, 'clockFace': clockFace.value, 'clockLooks': clockLooks, 'layout': layout?.toJson(), 'place': place?.toJson(), 'serverAddress': serverAddress, 'wifi': wifi?.toJson(), 'bluetooth': bluetooth});
     return _saving = _saving.catchError((Object _) {}).then((_) => _write(json));
   }
 
@@ -149,6 +225,9 @@ class Session {
   /// Makes a connect in progress give up (Bluetooth's can otherwise sit there).
   final void Function()? abort;
   final Store store;
+
+  /// The optional account on a PocketDesk server.
+  late final sync = Sync(store);
   final Duration retry, iconTimeout;
 
   /// A ping every [heartbeat]; once the laptop has answered one, [deadAfter] of silence drops the link and reconnects.

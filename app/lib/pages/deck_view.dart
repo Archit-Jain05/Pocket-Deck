@@ -292,6 +292,7 @@ class DeckViewState extends State<DeckView> {
       layout,
       appLabels: session.store.showAppLabels,
       onSettingChanged: () => session.store.save(),
+      sync: session.sync,
     );
     if (edited == null || !mounted) return;
     setState(() => layout = edited..addMediaPage());

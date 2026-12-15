@@ -26,11 +26,12 @@ class AboutPage extends StatelessWidget {
       body: ListView(padding: const EdgeInsets.only(bottom: 32), children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: Text('PocketDesk has no accounts, ads or analytics, and sends nothing to its developer.', style: t.titleMedium),
+          child: Text('PocketDesk has no ads or analytics and sends nothing to its developer. An account on a PocketDesk server is optional.', style: t.titleMedium),
         ),
         point('Your laptop', 'Buttons, keys and what the pages show go only between this phone and the laptop you paired, over USB, Bluetooth or Wi-Fi.'),
         point('Kept on this phone', 'The pairing token, your layout and settings, and (in secure storage) a Server page key. Android backup is off. Clear the app’s data to remove it all.'),
         point('Weather and lyrics', 'Only when you use them: Open-Meteo gets the city you search for, and lrclib.net gets the song’s title, artist and length.'),
+        point('Optional account', 'Only if you sign in: your email, a name for the leaderboard, your settings and your Cat Hop best go to the server you typed in, and you can delete the account in the app. Without it nothing is sent.'),
         point('Permissions', 'Bluetooth, to reach your paired laptop; internet, for the lookups above and the local link; vibration, for button feedback.'),
         ListTile(leading: const Icon(LucideIcons.shieldCheck), title: const Text('Privacy policy'), trailing: const Icon(LucideIcons.externalLink, size: 16), onTap: () => open(privacyUrl)),
         ListTile(leading: const Icon(LucideIcons.code), title: const Text('Source and issues'), trailing: const Icon(LucideIcons.externalLink, size: 16), onTap: () => open(sourceUrl)),

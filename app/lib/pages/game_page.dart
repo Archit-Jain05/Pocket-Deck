@@ -1,10 +1,13 @@
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../look/look.dart';
+import 'leaderboard.dart';
 import '../session.dart';
 
 enum ThingKind { mug, coil, lamp }
@@ -107,6 +110,22 @@ class _GamePageState extends State<GamePage> with TickerProviderStateMixin {
   var _width = 200.0;
   var _last = Duration.zero;
 
+  /// The cat's picture; until it has loaded (and in tests) the cat is drawn with shapes.
+  ui.Image? _sprite;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSprite();
+  }
+
+  Future<void> _loadSprite() async {
+    final data = await rootBundle.load('assets/game/cat.png');
+    final frame = await (await ui.instantiateImageCodec(data.buffer.asUint8List())).getNextFrame();
+    if (!mounted) return frame.image.dispose();
+    setState(() => _sprite = frame.image);
+  }
+
   void _tick(Duration now) {
     // a long gap (the app was away) mustn't throw the runner through a wall
     final dt = min(0.05, (now - _last).inMicroseconds / 1e6);
@@ -131,6 +150,7 @@ class _GamePageState extends State<GamePage> with TickerProviderStateMixin {
     if (_game.score > store.gameBest) {
       store.gameBest = _game.score;
       store.save();
+      widget.session.sync.submitScore(_game.score); // a new best reaches the leaderboard now; nothing if signed out
     }
   }
 
@@ -152,6 +172,7 @@ class _GamePageState extends State<GamePage> with TickerProviderStateMixin {
   @override
   void dispose() {
     _keep(); // swiped away mid-run
+    _sprite?.dispose();
     _cheer.dispose();
     _ticker.dispose();
     _frame.dispose();
@@ -173,7 +194,7 @@ class _GamePageState extends State<GamePage> with TickerProviderStateMixin {
               child: Listener(
                 behavior: HitTestBehavior.opaque,
                 onPointerDown: (_) => _tap(),
-                child: CustomPaint(painter: _Scene(_game, _frame)),
+                child: CustomPaint(painter: _Scene(_game, _frame, _sprite)),
               ),
             ),
             Positioned(
@@ -184,6 +205,12 @@ class _GamePageState extends State<GamePage> with TickerProviderStateMixin {
                 builder: (context, _, _) => Text('${_game.score}   Lv ${_game.level + 1}   best ${max(widget.session.store.gameBest, _game.score)}', style: mono(t.titleMedium!).copyWith(color: ink())),
               ),
             ),
+            if (!_ticker.isActive)
+              Positioned(
+                top: 4,
+                left: 4,
+                child: IconButton(tooltip: 'Leaderboard', onPressed: () => showLeaderboard(context, widget.session), icon: Icon(LucideIcons.trophy, color: ink())),
+              ),
             Positioned(
               left: 16,
               bottom: 8,
@@ -261,8 +288,9 @@ class _Achievement extends StatelessWidget {
 }
 
 class _Scene extends CustomPainter {
-  _Scene(this.game, Listenable frame) : super(repaint: frame);
+  _Scene(this.game, Listenable frame, this.sprite) : super(repaint: frame);
   final CatHop game;
+  final ui.Image? sprite;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -325,6 +353,14 @@ class _Scene extends CustomPainter {
       canvas.translate(-x, 0);
     }
     final running = y == 0 && (game.distance ~/ 8).isEven;
+    if (sprite case final img?) {
+      // the picture, hopping a little as it runs; the world is drawn upside down, so flip it back
+      canvas.translate(x - 1.5, y + CatHop.size + (running ? 0.6 : 0));
+      canvas.scale(1, -1);
+      canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), const Rect.fromLTWH(0, 0, 14.5, CatHop.size), Paint()..filterQuality = FilterQuality.medium);
+      canvas.restore();
+      return;
+    }
     final fur = Paint()..color = C.accent;
     final limb = Paint()
       ..color = C.accent
@@ -366,5 +402,5 @@ class _Scene extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Scene old) => old.game != game;
+  bool shouldRepaint(_Scene old) => old.game != game || old.sprite != sprite;
 }

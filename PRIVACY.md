@@ -1,8 +1,8 @@
 # PocketDesk privacy policy
 
-Last updated: 15 December 2026
+Last updated: 16 December 2026
 
-PocketDesk is an Android app that turns a phone into a deck for your own Windows laptop (or Mac). It is made by Archit Jain. This policy says what the app does with information. The short version: **PocketDesk has no accounts, no ads, no analytics and no servers of its own. Nothing is sent to the developer.**
+PocketDesk is an Android app that turns a phone into a deck for your own Windows laptop (or Mac). It is made by Archit Jain. This policy says what the app does with information. The short version: **PocketDesk has no ads, no analytics and no servers run by the developer, and nothing is sent to the developer. An account on a PocketDesk server is optional; you can use the whole app without one.**
 
 ## What stays between your phone and your laptop
 
@@ -20,10 +20,27 @@ The app keeps these on the phone only, in its own private storage (Android backu
 - the pairing token and the phone's name for the laptop,
 - the laptop's Bluetooth name and address, if you chose it,
 - your page layout and settings, your best Cat Hop score,
+- if you sign in to a PocketDesk server (below): the server's address, your email, your leaderboard name and a sign-in token,
 - the city you picked for the clock's weather (its name and coordinates),
 - the address and read-only key of a home server, if you use the Server page. The key is kept in Android's secure storage.
 
-You can remove all of it at any time: Android Settings, Apps, PocketDesk, Storage, Clear data (or uninstall the app). Nothing is held anywhere else, so there is nothing for the developer to delete.
+You can remove all of it at any time: Android Settings, Apps, PocketDesk, Storage, Clear data (or uninstall the app). The developer holds none of it. If you made a server account, delete it as described below too.
+
+## Optional account on a PocketDesk server (settings sync and the Cat Hop leaderboard)
+
+PocketDesk can sync your settings between your phones and show a Cat Hop leaderboard through a **PocketDesk server**. The server is a small program that you, or whoever you trust, runs; the developer does not run one for you and receives nothing from it. **Nothing in this section happens unless you open Edit pages, then Account and leaderboard, and sign in.** Until then the app sends nothing to any PocketDesk server.
+
+If you create an account or sign in, the app sends to the server address you typed:
+
+- **Your email, a password and a name** when you create an account. The email is your login. The name is shown to other people on the leaderboard, so don't use your real name if you'd rather not. The server keeps the password only as a salted hash.
+- **Your settings:** page layout and order, hidden pages, clock look, weather city (its name and coordinates), trackpad speed and the display switches. They are sent a few seconds after you change them, and kept as one copy per account so another phone signed in to the account gets them. **Not** sent: the pairing token, your laptop's addresses, the Server page's key, or anything you type on the Keyboard page.
+- **Your best Cat Hop score**, sent as soon as you beat it, with your leaderboard name. Everyone signed in to the same server can see the names and best scores on the board.
+
+The server is reached over https, or plain http only on a home network or Tailscale. Whoever runs the server can see what is stored on it: your email, name, settings and score. If the server cannot be reached the app carries on as normal, the leaderboard stays blank, and a new best score is sent the next time it can be.
+
+### Deleting your account
+
+In the app: Edit pages, Account and leaderboard, **Delete account and synced data**, then your password. The server then deletes your email, name, password hash, settings and score, and rewrites its file so nothing is left in it. The phone keeps its own copy of your settings. **Sign out** only removes the sign-in from the phone and leaves the account on the server. If you can no longer sign in, ask whoever runs the server to delete it.
 
 ## Connections the app makes to other services
 
