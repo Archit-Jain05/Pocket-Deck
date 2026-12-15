@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketdesk/edit/account_page.dart';
 import 'package:pocketdesk/pages/game_page.dart';
@@ -112,6 +113,21 @@ void main() {
     final name = find.widgetWithText(TextField, 'Name on the leaderboard');
     await tester.scrollUntilVisible(name, 80, scrollable: find.byType(Scrollable).first);
     expect(name, findsOneWidget);
+  });
+
+  testWidgets('the account screen can be used upright, and goes back to landscape when left', (tester) async {
+    useLandscapePhone(tester);
+    final set = <List<Object?>>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'SystemChrome.setPreferredOrientations') set.add(call.arguments as List<Object?>);
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    final session = _Session();
+    await tester.pumpWidget(host(AccountPage(sync: session.sync)));
+    expect(set.last, contains('DeviceOrientation.portraitUp'));
+    await tester.pumpWidget(const SizedBox());
+    expect(set.last, ['DeviceOrientation.landscapeLeft', 'DeviceOrientation.landscapeRight']);
   });
 
   testWidgets('signed in, the account screen shows who and offers sync, sign out and delete', (tester) async {

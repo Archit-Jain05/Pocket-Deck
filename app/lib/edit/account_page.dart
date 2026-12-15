@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../look/look.dart';
@@ -25,10 +26,13 @@ class _AccountPageState extends State<AccountPage> {
     super.initState();
     server.text = sync.store.syncUrl ?? '';
     email.text = sync.store.syncEmail ?? '';
+    // typing a long address and password is easier with the phone upright
+    SystemChrome.setPreferredOrientations(DeviceOrientation.values);
   }
 
   @override
   void dispose() {
+    SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
     for (final c in [server, email, name, password, invite]) {
       c.dispose();
     }
