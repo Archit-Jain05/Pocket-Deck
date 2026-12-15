@@ -30,12 +30,10 @@ public sealed class BluetoothServer(Hub hub) : IDisposable
     /// it afresh after the radio was off or the laptop slept, either of which leaves it silently dead.</summary>
     public async Task RunAsync(CancellationToken ct)
     {
-        var last = DateTime.UtcNow;
         var asked = false;
+        var slept = false;
         while (!ct.IsCancellationRequested)
         {
-            var slept = DateTime.UtcNow - last > TimeSpan.FromSeconds(30);
-            last = DateTime.UtcNow;
             try
             {
                 var on = await RadioOnAsync();
@@ -45,7 +43,10 @@ public sealed class BluetoothServer(Hub hub) : IDisposable
                     Dispose();
                 }
                 if (!Up && on) await StartAsync();
+                // Only the wait is timed: starting the service itself can take 30 s or more.
+                var waited = System.Diagnostics.Stopwatch.StartNew();
                 asked = await _restart.WaitAsync(TimeSpan.FromSeconds(5), ct);
+                slept = waited.Elapsed > TimeSpan.FromSeconds(30); // a 5 s wait that took longer: the laptop was asleep
             }
             catch (OperationCanceledException) { return; }
             catch (Exception e) // one bad turn must not end the watch
