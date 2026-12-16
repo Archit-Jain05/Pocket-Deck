@@ -5,13 +5,17 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'look/look.dart';
+import 'session.dart' show Store;
 import 'update.dart';
 
 /// Looks for an update and, if there is one, offers it. [quiet] (the check at start-up) says
 /// nothing when there's none or when it can't tell; the About screen's button says everything.
-/// Does nothing on a build that can't install updates (the Play build).
+/// Does nothing on a build that can't install updates (the Play build). Turning an update down
+/// (Later, Back, a tap outside, Cancel) is remembered in [store]: a quiet check then stays silent about
+/// that version, while a newer one is offered as usual and a manual check always shows it.
 Future<void> checkForUpdates(
   BuildContext context, {
+  Store? store,
   bool quiet = false,
   UpdatePlatform platform = const UpdatePlatform(),
   Updater? updater,
@@ -28,11 +32,15 @@ Future<void> checkForUpdates(
     return;
   }
   if (!context.mounted) return;
+  if (quiet && update != null && update.version == store?.rejectedUpdate) return;
   if (update == null) {
     if (!quiet) await _say(context, 'You\'re up to date', 'PocketDesk ${app.version} is the newest version.');
     return;
   }
-  await showDialog<void>(context: context, builder: (_) => UpdateDialog(update: update!, updater: found, platform: platform, cacheDir: cacheDir, current: app.version));
+  await showDialog<void>(context: context, builder: (_) => UpdateDialog(update: update!, updater: found, platform: platform, cacheDir: cacheDir, current: app.version, onRejected: () {
+        store?.rejectedUpdate = update!.version;
+        store?.save();
+      }));
 }
 
 Future<void> _say(BuildContext context, String title, String body) => showDialog<void>(
@@ -43,12 +51,15 @@ Future<void> _say(BuildContext context, String title, String body) => showDialog
 /// The new version with its notes and Update / Later; Update downloads it with a progress bar,
 /// then Android's own installer takes over.
 class UpdateDialog extends StatefulWidget {
-  const UpdateDialog({super.key, required this.update, required this.updater, required this.platform, required this.cacheDir, required this.current});
+  const UpdateDialog({super.key, required this.update, required this.updater, required this.platform, required this.cacheDir, required this.current, this.onRejected});
   final UpdateInfo update;
   final Updater updater;
   final UpdatePlatform platform;
   final Future<Directory> Function() cacheDir;
   final String current;
+
+  /// Called when the dialog closes without installing (Later, Back, a tap outside or Cancel).
+  final VoidCallback? onRejected;
 
   @override
   State<UpdateDialog> createState() => _UpdateDialogState();
@@ -58,6 +69,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
   double? progress; // null: not downloading
   String? problem, hint;
   var _cancel = Completer<void>();
+  var _handedOff = false; // Android's installer has the file: not a rejection
   Future<void>? _running; // the download in progress, so Cancel can wait for it to clean up
 
   /// Stops a download in progress (a no-op otherwise). The file it was writing is deleted.
@@ -82,6 +94,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
       }, cancel: _cancel.future);
       switch (await widget.platform.install(apk.path)) {
         case 'started':
+          _handedOff = true;
           if (mounted) Navigator.pop(context); // Android's installer is on screen now
         case 'permission':
           if (mounted) setState(() {
@@ -111,7 +124,10 @@ class _UpdateDialogState extends State<UpdateDialog> {
     // Back, a tap outside, Later and Cancel all close it; leaving mid-download stops the download.
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop) _stop();
+        if (didPop) {
+          _stop();
+          if (!_handedOff) widget.onRejected?.call();
+        }
       },
       child: AlertDialog(
         title: Text('PocketDesk ${u.version} is available'),

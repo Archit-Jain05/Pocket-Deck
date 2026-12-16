@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketdesk/edit/about_page.dart';
+import 'package:pocketdesk/session.dart' show Store;
 import 'package:pocketdesk/update.dart';
 import 'package:pocketdesk/update_ui.dart';
 
@@ -303,6 +304,75 @@ void main() {
       await tester.tap(find.text('Later'));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    group('turning an update down', () {
+      Store newStore() => Store(File('${Directory.systemTemp.path}/pd-reject-${DateTime.now().microsecondsSinceEpoch}.json'));
+      const newest = UpdateInfo(version: '1.3.0', notes: 'More', apkUrl: 'https://x/b.apk', apkSize: 1);
+
+      Future<void> check(WidgetTester tester, Store store, UpdateInfo update, {required bool quiet, Directory? dir}) async {
+        await tester.pumpWidget(app((c) => TextButton(onPressed: () => checkForUpdates(c, store: store, quiet: quiet, platform: _Platform(), updater: _Updater(update: update), cacheDir: () async => dir ?? Directory.systemTemp), child: Text('go$quiet${update.version}'))));
+        await tester.tap(find.text('go$quiet${update.version}'));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('Later is remembered: the start-up check stays silent about that version, a manual check still shows it', (tester) async {
+        final store = newStore();
+        await check(tester, store, _newer, quiet: true);
+        expect(find.byType(AlertDialog), findsOneWidget); // nothing rejected yet
+        await tester.tap(find.text('Later'));
+        await tester.pumpAndSettle();
+        expect(store.rejectedUpdate, '1.2.3');
+        await check(tester, store, _newer, quiet: true); // the next start
+        expect(find.byType(AlertDialog), findsNothing);
+        await check(tester, store, _newer, quiet: false); // the person changes their mind
+        expect(find.text('PocketDesk 1.2.3 is available'), findsOneWidget);
+      });
+
+      testWidgets('a release newer than the one turned down is offered again', (tester) async {
+        final store = newStore()..rejectedUpdate = '1.2.3';
+        await check(tester, store, newest, quiet: true);
+        expect(find.text('PocketDesk 1.3.0 is available'), findsOneWidget);
+        await tester.tap(find.text('Later'));
+        await tester.pumpAndSettle();
+        expect(store.rejectedUpdate, '1.3.0');
+      });
+
+      testWidgets('Back, a tap outside and Cancel mid-download are all rejections too', (tester) async {
+        for (final how in ['back', 'outside', 'cancel']) {
+          final store = newStore();
+          final up = _Updater(update: _newer, gate: Completer<void>());
+          final dir = Directory.systemTemp.createTempSync('pd-ui');
+          addTearDown(() => dir.deleteSync(recursive: true));
+          await tester.pumpWidget(app((c) => TextButton(onPressed: () => checkForUpdates(c, store: store, platform: _Platform(), updater: up, cacheDir: () async => dir), child: Text('go$how'))));
+          await tester.tap(find.text('go$how'));
+          await tester.pumpAndSettle();
+          if (how == 'cancel') {
+            await tester.tap(find.text('Update'));
+            await tester.pump();
+            await tester.pump();
+            await tester.tap(find.text('Cancel'));
+          } else if (how == 'back') {
+            await tester.binding.handlePopRoute();
+          } else {
+            await tester.tapAt(const Offset(5, 5));
+          }
+          await tester.pumpAndSettle();
+          expect(find.byType(AlertDialog), findsNothing, reason: how);
+          expect(store.rejectedUpdate, '1.2.3', reason: how);
+        }
+      });
+
+      testWidgets('handing the file to Android is not a rejection', (tester) async {
+        final store = newStore();
+        final dir = Directory.systemTemp.createTempSync('pd-ui');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        await check(tester, store, _newer, quiet: true, dir: dir);
+        await tester.tap(find.text('Update'));
+        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(store.rejectedUpdate, isNull);
+      });
     });
 
     testWidgets('Update downloads, hands the file to Android and closes', (tester) async {

@@ -69,6 +69,10 @@ class Store {
   /// The optional PocketDesk server account (settings sync and the Cat Hop leaderboard).
   String? syncUrl, syncEmail, syncName, syncToken;
 
+  /// The update the person turned down (Later, Back, Cancel): the start-up check stays quiet about
+  /// this version, but says so when a newer one comes out. The manual check ignores it. Not synced.
+  String? rejectedUpdate;
+
   /// When the synced settings last changed, and the best score the server was told.
   var settingsUpdated = 0, scoreSent = 0;
 
@@ -130,6 +134,7 @@ class Store {
       s.token = j['token'] as String?;
       s.settingsUpdated = j['settingsUpdated'] as int? ?? file.lastModifiedSync().millisecondsSinceEpoch;
       s.scoreSent = j['scoreSent'] as int? ?? 0;
+      s.rejectedUpdate = j['rejectedUpdate'] as String?;
       if (j['sync'] case final Map<String, Object?> a) {
         s.syncUrl = a['url'] as String?;
         s.syncEmail = a['email'] as String?;
@@ -185,7 +190,7 @@ class Store {
       settingsUpdated = DateTime.now().millisecondsSinceEpoch;
       onSettingsChanged?.call();
     }
-    final json = jsonEncode({'settingsUpdated': settingsUpdated, 'scoreSent': scoreSent, 'sync': {'url': syncUrl, 'email': syncEmail, 'name': syncName, 'token': syncToken}, 'token': token, 'device': device, 'btAddress': btAddress, 'btName': btName, 'showAppLabels': showAppLabels.value, 'stayBright': stayBright.value, 'trackpadSpeed': trackpadSpeed.value, 'pagesOpen': pagesOpen.value, 'showLyrics': showLyrics.value, 'cassette': cassette.value, 'gameBest': gameBest, 'clockFace': clockFace.value, 'clockLooks': clockLooks, 'layout': layout?.toJson(), 'place': place?.toJson(), 'serverAddress': serverAddress, 'wifi': wifi?.toJson(), 'bluetooth': bluetooth});
+    final json = jsonEncode({'settingsUpdated': settingsUpdated, 'scoreSent': scoreSent, 'rejectedUpdate': rejectedUpdate, 'sync': {'url': syncUrl, 'email': syncEmail, 'name': syncName, 'token': syncToken}, 'token': token, 'device': device, 'btAddress': btAddress, 'btName': btName, 'showAppLabels': showAppLabels.value, 'stayBright': stayBright.value, 'trackpadSpeed': trackpadSpeed.value, 'pagesOpen': pagesOpen.value, 'showLyrics': showLyrics.value, 'cassette': cassette.value, 'gameBest': gameBest, 'clockFace': clockFace.value, 'clockLooks': clockLooks, 'layout': layout?.toJson(), 'place': place?.toJson(), 'serverAddress': serverAddress, 'wifi': wifi?.toJson(), 'bluetooth': bluetooth});
     return _saving = _saving.catchError((Object _) {}).then((_) => _write(json));
   }
 

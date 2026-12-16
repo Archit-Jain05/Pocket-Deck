@@ -154,7 +154,7 @@ class _EditPagesState extends State<_EditPages> {
             ListTile(
               leading: const Icon(LucideIcons.shieldCheck),
               title: const Text('Privacy and about'),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AboutPage())),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AboutPage(store: widget.sync?.store))),
             ),
           ]),
           children: [

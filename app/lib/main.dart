@@ -81,7 +81,7 @@ class PocketDeskState extends State<PocketDesk> {
     // a few seconds after start, look for a newer release (silent unless there is one)
     Future<void>.delayed(const Duration(seconds: 5), () {
       final context = navigator.currentContext;
-      if (mounted && context != null) checkForUpdates(context, quiet: true);
+      if (mounted && context != null) checkForUpdates(context, store: session.store, quiet: true);
     });
   }
 

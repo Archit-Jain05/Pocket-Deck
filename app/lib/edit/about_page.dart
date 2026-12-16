@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../look/look.dart';
+import '../session.dart' show Store;
 import '../update.dart';
 import '../update_ui.dart';
 
@@ -11,13 +12,16 @@ const sourceUrl = 'https://github.com/Archit-Jain05/Pocket-Desk';
 
 /// What the app keeps and sends, in plain words, with the full policy a tap away.
 class AboutPage extends StatelessWidget {
-  const AboutPage({super.key, this.open = _open, this.platform = const UpdatePlatform()});
+  const AboutPage({super.key, this.open = _open, this.platform = const UpdatePlatform(), this.store});
 
   /// Opens a link outside the app.
   final Future<void> Function(String url) open;
 
   /// Where this build's version and update ability come from (a fake in tests).
   final UpdatePlatform platform;
+
+  /// Where a turned-down update is remembered, so the start-up check stays quiet about it.
+  final Store? store;
 
   static Future<void> _open(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
 
@@ -47,7 +51,7 @@ class AboutPage extends StatelessWidget {
                   leading: const Icon(LucideIcons.download),
                   title: const Text('Check for updates'),
                   subtitle: Text('Version ${snap.data!.version}', style: const TextStyle(color: C.muted)),
-                  onTap: () => checkForUpdates(context, platform: platform),
+                  onTap: () => checkForUpdates(context, platform: platform, store: store),
                 ),
         ),
         ListTile(leading: const Icon(LucideIcons.shieldCheck), title: const Text('Privacy policy'), trailing: const Icon(LucideIcons.externalLink, size: 16), onTap: () => open(privacyUrl)),
