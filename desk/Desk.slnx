@@ -3,6 +3,7 @@
     <Project Path="src/Deck.Core/Deck.Core.csproj" />
     <Project Path="src/Deck.Windows/Deck.Windows.csproj" />
     <Project Path="src/Desk/Desk.csproj" />
+    <Project Path="src/SecureKeys/SecureKeys.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Deck.Core.Tests/Deck.Core.Tests.csproj" />

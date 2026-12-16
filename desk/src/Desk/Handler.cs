@@ -94,7 +94,8 @@ public sealed class Handler(WindowEnumerator windows, WindowCommands windowComma
                 IReadOnlyList<ushort> vks;
                 try { vks = KeyCombo.Parse(k.Combo); }
                 catch (FormatException) { await from.SendAsync(new Error("That shortcut isn't valid.")); break; }
-                Input.Press(vks);
+                if (LockScreen.Showing) LockScreen.Press(vks);
+                else Input.Press(vks);
                 break;
 
             case Media md:

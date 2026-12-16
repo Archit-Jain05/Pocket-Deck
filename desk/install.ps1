@@ -1,7 +1,11 @@
 # Publishes Desk to %LocalAppData%\PocketDesk and starts it at every log-on,
 # elevated, with no prompt. Run from an elevated PowerShell:
 #   powershell -ExecutionPolicy Bypass -File desk\install.ps1
+# Add -LockScreenKeys to also type on the lock screen from the phone (a small helper that runs as SYSTEM).
+# Remove it with: schtasks /End /TN PocketDeskKeys; schtasks /Delete /TN PocketDeskKeys /F, then delete
+# "C:\Program Files\PocketDesk Keys".
 # Uninstall: schtasks /Delete /TN PocketDesk /F, delete %LocalAppData%\PocketDesk and the two PocketDesk.lnk shortcuts.
+param([switch]$LockScreenKeys)
 $ErrorActionPreference = 'Stop'
 
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
@@ -44,6 +48,23 @@ foreach ($place in $places) {
     $link.IconLocation = "$exe,0"
     $link.Description = 'Start PocketDesk (the phone deck for this laptop)'
     $link.Save()
+}
+
+if ($LockScreenKeys) {
+    # Under Program Files, never %LocalAppData%: what runs as SYSTEM must not be replaceable by ordinary programs.
+    $keys = Join-Path $env:ProgramFiles 'PocketDesk Keys'
+    Stop-ScheduledTask -TaskName PocketDeskKeys -ErrorAction SilentlyContinue
+    Stop-Process -Name PocketDeskKeys -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 1
+    dotnet publish (Join-Path $PSScriptRoot 'src\SecureKeys') -c Release -r win-x64 --self-contained -o $keys
+    if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed.' }
+    $system = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
+    $always = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+        -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
+    Register-ScheduledTask -TaskName PocketDeskKeys -Action (New-ScheduledTaskAction -Execute (Join-Path $keys 'PocketDeskKeys.exe')) `
+        -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $system -Settings $always -Force | Out-Null
+    Start-ScheduledTask -TaskName PocketDeskKeys
+    Write-Host "Lock screen typing installed in $keys."
 }
 
 Start-ScheduledTask -TaskName PocketDesk

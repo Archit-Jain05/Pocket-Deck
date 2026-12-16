@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Types on the lock screen for Desk. Runs as SYSTEM, so it is installed under Program Files,
+       where ordinary programs can't change it, and carries nothing it doesn't need. -->
+  <PropertyGroup>
+    <!-- WinExe: no console window. -->
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>PocketDeskKeys</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Deck.Core\Input\SecureKeys.cs" />
+  </ItemGroup>
+
+</Project>
