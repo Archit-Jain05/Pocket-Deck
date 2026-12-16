@@ -1,0 +1,304 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pocketdesk/edit/about_page.dart';
+import 'package:pocketdesk/update.dart';
+import 'package:pocketdesk/update_ui.dart';
+
+import 'fake_session.dart';
+
+/// A stand-in for GitHub's API and download host: what [release] answers with, and how.
+class FakeGitHub {
+  late final HttpServer server;
+  late final String base;
+  int status = 200;
+  Map<String, Object?>? release;
+  List<int> apk = List.filled(3000, 7);
+  bool cutShort = false;
+  var downloads = 0;
+
+  Future<void> start() async {
+    server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    base = 'http://127.0.0.1:${server.port}';
+    server.listen((req) async {
+      final res = req.response;
+      if (req.uri.path.endsWith('/releases/latest')) {
+        res.statusCode = status;
+        res.write(release == null ? '{}' : jsonEncode(release));
+      } else if (req.uri.path.endsWith('.apk')) {
+        downloads++;
+        if (cutShort) {
+          // promise all the bytes, send some, and drop the connection
+          final socket = await res.detachSocket(writeHeaders: false);
+          socket.add(ascii.encode('HTTP/1.1 200 OK\r\ncontent-length: ${apk.length}\r\n\r\n'));
+          socket.add(apk.sublist(0, 1000));
+          await socket.flush();
+          socket.destroy();
+          return;
+        }
+        res.contentLength = apk.length;
+        res.add(apk);
+      } else {
+        res.statusCode = 404;
+      }
+      await res.close();
+    });
+  }
+
+  Updater get updater => Updater(api: base, repo: 'o/r', stall: const Duration(seconds: 2));
+
+  Map<String, Object?> withApk(String tag, {String body = 'Notes here'}) => {
+        'tag_name': tag,
+        'body': body,
+        'assets': [
+          {'name': 'PocketDesk-Desk-Setup.exe', 'browser_download_url': '$base/dl/setup.exe', 'size': 5},
+          {'name': 'PocketDesk-1.2.3.apk', 'browser_download_url': '$base/dl/PocketDesk-1.2.3.apk', 'size': apk.length},
+        ],
+      };
+}
+
+class _Platform extends UpdatePlatform {
+  _Platform({this.canInstall = true, this.result = 'started'});
+  final bool canInstall;
+  String result;
+  final installed = <String>[];
+
+  @override
+  Future<({String version, bool canInstall})> info() async => (version: '1.0.0', canInstall: canInstall);
+
+  @override
+  Future<String> install(String path) async {
+    installed.add(path);
+    return result;
+  }
+}
+
+class _Updater extends Updater {
+  _Updater({this.update, this.checkError, this.downloadError, this.gate});
+  final UpdateInfo? update;
+  final String? checkError, downloadError;
+  final Completer<void>? gate;
+  var downloads = 0;
+
+  @override
+  Future<UpdateInfo?> check(String current) async => checkError != null ? throw UpdateError(checkError!) : update;
+
+  @override
+  Future<File> download(UpdateInfo info, Directory dir, void Function(double) progress, {bool Function()? cancelled}) async {
+    downloads++;
+    progress(0.4);
+    if (gate != null) await gate!.future;
+    if (cancelled?.call() ?? false) throw UpdateError('Cancelled.');
+    if (downloadError != null) throw UpdateError(downloadError!);
+    dir.createSync(recursive: true); // sync: real async file work would hang inside a widget test
+    return File('${dir.path}/PocketDesk-${info.version}.apk')..writeAsBytesSync([1]);
+  }
+}
+
+const _newer = UpdateInfo(version: '1.2.3', notes: 'Cat Hop levels', apkUrl: 'https://x/a.apk', apkSize: 1);
+
+void main() {
+  test('versions compare as numbers, not text', () {
+    expect(isNewer('v1.10.0', '1.9.0'), isTrue);
+    expect(isNewer('1.10.0', '1.10.0'), isFalse);
+    expect(isNewer('1.9.0', '1.10.0'), isFalse);
+    expect(isNewer('2.0', '1.99.9'), isTrue);
+    expect(isNewer('1.10.1+3', '1.10.0'), isTrue);
+    expect(isNewer('v1.10.0', '1.10.0+9'), isFalse);
+    expect(isNewer('junk', '1.0.0'), isFalse);
+  });
+
+  group('against GitHub', () {
+    setUpAll(() => HttpOverrides.global = null); // the test binding would answer every request with 400
+    late FakeGitHub gh;
+    late Directory dir;
+    setUp(() async {
+      gh = FakeGitHub();
+      await gh.start();
+      dir = Directory('${Directory.systemTemp.createTempSync('pd-update').path}/updates');
+    });
+    tearDown(() async {
+      await gh.server.close(force: true);
+      try {
+        dir.parent.deleteSync(recursive: true);
+      } on FileSystemException {
+        // still closing
+      }
+    });
+
+    test('a newer release gives its version, notes and apk; the exe is ignored', () async {
+      gh.release = gh.withApk('v1.2.3');
+      final u = (await gh.updater.check('1.0.0'))!;
+      expect((u.version, u.notes, u.apkSize), ('1.2.3', 'Notes here', 3000));
+      expect(u.apkUrl, endsWith('PocketDesk-1.2.3.apk'));
+    });
+
+    test('the same or an older release is "up to date"', () async {
+      gh.release = gh.withApk('v1.2.3');
+      expect(await gh.updater.check('1.2.3'), isNull);
+      expect(await gh.updater.check('1.10.0'), isNull);
+    });
+
+    test('failures are plain sentences', () async {
+      Future<String> problem() async {
+        try {
+          await gh.updater.check('1.0.0');
+        } on UpdateError catch (e) {
+          return e.message;
+        }
+        return 'no error';
+      }
+
+      gh.status = 403; // GitHub's rate limit
+      expect(await problem(), contains('limiting'));
+      gh.status = 404;
+      expect(await problem(), contains('No releases'));
+      gh.status = 500;
+      expect(await problem(), contains('500'));
+      gh.status = 200;
+      gh.release = {'tag_name': 'v1.2.3', 'assets': [{'name': 'notes.txt', 'browser_download_url': '${gh.base}/dl/notes.txt'}]};
+      expect(await problem(), contains('no Android app file'));
+      await gh.server.close(force: true); // offline
+      expect(await problem(), contains('internet'));
+    });
+
+    test('an asset from somewhere else is never downloaded', () async {
+      gh.release = {'tag_name': 'v1.2.3', 'assets': [{'name': 'a.apk', 'browser_download_url': 'https://evil.example/a.apk', 'size': 1}]};
+      await expectLater(gh.updater.check('1.0.0'), throwsA(isA<UpdateError>()));
+    });
+
+    test('download reports progress, ends as an .apk and clears an earlier update', () async {
+      gh.release = gh.withApk('v1.2.3');
+      final u = (await gh.updater.check('1.0.0'))!;
+      await dir.create(recursive: true);
+      File('${dir.path}/PocketDesk-1.0.5.apk').writeAsBytesSync([1]);
+      final seen = <double>[];
+      final file = await gh.updater.download(u, dir, seen.add);
+      expect(file.path, endsWith('PocketDesk-1.2.3.apk'));
+      expect(file.lengthSync(), 3000);
+      expect(seen.last, 1.0);
+      expect(dir.listSync().map((f) => f.uri.pathSegments.last), ['PocketDesk-1.2.3.apk']);
+    });
+
+    test('an interrupted download leaves nothing behind and says so', () async {
+      gh.release = gh.withApk('v1.2.3');
+      final u = (await gh.updater.check('1.0.0'))!;
+      gh.cutShort = true;
+      await expectLater(gh.updater.download(u, dir, (_) {}), throwsA(isA<UpdateError>().having((e) => e.message, 'message', anyOf(contains('interrupted'), contains('stalled')))));
+      expect(dir.listSync(), isEmpty);
+    });
+
+    test('a file of the wrong size is rejected', () async {
+      gh.release = gh.withApk('v1.2.3');
+      final u = (await gh.updater.check('1.0.0'))!;
+      gh.apk = List.filled(10, 1); // GitHub says 3000, the file is 10
+      await expectLater(gh.updater.download(u, dir, (_) {}), throwsA(isA<UpdateError>()));
+      expect(dir.listSync(), isEmpty);
+    });
+  });
+
+  group('the dialog', () {
+    Widget app(Widget Function(BuildContext) child) => MaterialApp(home: Scaffold(body: Builder(builder: child)));
+
+    testWidgets('shows the version and notes; Later just closes it', (tester) async {
+      final p = _Platform();
+      await tester.pumpWidget(app((c) => TextButton(onPressed: () => checkForUpdates(c, platform: p, updater: _Updater(update: _newer)), child: const Text('go'))));
+      await tester.tap(find.text('go'));
+      await tester.pumpAndSettle();
+      expect(find.text('PocketDesk 1.2.3 is available'), findsOneWidget);
+      expect(find.text('Cat Hop levels'), findsOneWidget);
+      await tester.tap(find.text('Later'));
+      await tester.pumpAndSettle();
+      expect(find.text('PocketDesk 1.2.3 is available'), findsNothing);
+      expect(p.installed, isEmpty);
+    });
+
+    testWidgets('Update downloads, hands the file to Android and closes', (tester) async {
+      final p = _Platform();
+      final gate = Completer<void>();
+      final up = _Updater(update: _newer, gate: gate);
+      final dir = Directory.systemTemp.createTempSync('pd-ui');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      await tester.pumpWidget(app((c) => TextButton(onPressed: () => checkForUpdates(c, platform: p, updater: up, cacheDir: () async => dir), child: const Text('go'))));
+      await tester.tap(find.text('go'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Update'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(find.text('Downloading 40%'), findsOneWidget);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(p.installed.single, endsWith('PocketDesk-1.2.3.apk'));
+      expect(find.text('PocketDesk 1.2.3 is available'), findsNothing);
+    });
+
+    testWidgets('if installs from this app are not allowed yet, it says what to do and waits', (tester) async {
+      final p = _Platform(result: 'permission');
+      final dir = Directory.systemTemp.createTempSync('pd-ui');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      await tester.pumpWidget(app((c) => TextButton(onPressed: () => checkForUpdates(c, platform: p, updater: _Updater(update: _newer), cacheDir: () async => dir), child: const Text('go'))));
+      await tester.tap(find.text('go'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Update'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Allow installs from PocketDesk'), findsOneWidget);
+      expect(find.text('Update'), findsOneWidget); // tap again once allowed
+    });
+
+    testWidgets('a failed download shows why and offers Try again', (tester) async {
+      final p = _Platform();
+      final dir = Directory.systemTemp.createTempSync('pd-ui');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      await tester.pumpWidget(app((c) => TextButton(onPressed: () => checkForUpdates(c, platform: p, updater: _Updater(update: _newer, downloadError: 'The download was interrupted. Try again.'), cacheDir: () async => dir), child: const Text('go'))));
+      await tester.tap(find.text('go'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Update'));
+      await tester.pumpAndSettle();
+      expect(find.text('The download was interrupted. Try again.'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(p.installed, isEmpty);
+    });
+
+    testWidgets('the manual check says "up to date" or why it could not tell; the start-up check stays silent', (tester) async {
+      Future<void> run(bool quiet, _Updater u) async {
+        await tester.pumpWidget(app((c) => TextButton(onPressed: () => checkForUpdates(c, quiet: quiet, platform: _Platform(), updater: u), child: Text('go$quiet'))));
+        await tester.tap(find.text('go$quiet'));
+        await tester.pumpAndSettle();
+      }
+
+      await run(false, _Updater());
+      expect(find.text('You\'re up to date'), findsOneWidget);
+      await tester.tap(find.text('OK'));
+      await run(false, _Updater(checkError: 'Couldn\'t reach GitHub.'));
+      expect(find.text('Couldn\'t reach GitHub.'), findsOneWidget);
+      await tester.tap(find.text('OK'));
+      await run(true, _Updater());
+      expect(find.byType(AlertDialog), findsNothing);
+      await run(true, _Updater(checkError: 'Couldn\'t reach GitHub.'));
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('a build that cannot install updates (Play) shows nothing at all', (tester) async {
+      await tester.pumpWidget(app((c) => TextButton(onPressed: () => checkForUpdates(c, platform: _Platform(canInstall: false), updater: _Updater(update: _newer)), child: const Text('go'))));
+      await tester.tap(find.text('go'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('the About screen has the button only where updating is possible', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(800, 2400); // all of the list built at once
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(host(AboutPage(platform: _Platform())));
+      await tester.pumpAndSettle();
+      expect(find.text('Check for updates'), findsOneWidget);
+      await tester.pumpWidget(host(AboutPage(platform: _Platform(canInstall: false))));
+      await tester.pumpAndSettle();
+      expect(find.text('Check for updates'), findsNothing);
+    });
+  });
+}

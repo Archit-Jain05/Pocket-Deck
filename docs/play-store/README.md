@@ -1,6 +1,6 @@
 # Releasing PocketDesk on Google Play
 
-What to fill in in Play Console, from what the app really does. The app bundle is built with `flutter build appbundle --release` (signed with the upload key in `app/android/key.properties`, which is not in git).
+What to fill in in Play Console, from what the app really does. The app bundle is built with `flutter build appbundle --release --flavor play` (the `play` flavor never declares `REQUEST_INSTALL_PACKAGES`, which Play restricts; only the GitHub build, flavor `sideload`, updates itself; signed with the upload key in `app/android/key.properties`, which is not in git).
 
 - **Package name:** `in.architjain.pocketdesk`
 - **Privacy policy URL:** https://github.com/Archit-Jain05/Pocket-Desk/blob/main/PRIVACY.md
@@ -52,6 +52,7 @@ The app is only useful with the laptop program. Tell the reviewer: "Install Pock
 - `BLUETOOTH_CONNECT`: connects to the user's already-paired laptop over Bluetooth RFCOMM. Core function.
 - `INTERNET`: local USB link, Wi-Fi to a Mac, weather and lyrics lookups.
 - `VIBRATE`: button feedback.
+- `REQUEST_INSTALL_PACKAGES`: **not in the Play build.** The GitHub build declares it to install its own updates; check the bundle's manifest has no such line before uploading.
 - No sensitive permissions (location, contacts, SMS, storage, camera, microphone).
 
 ## Content rating (questionnaire)
@@ -65,6 +66,6 @@ Not designed for children (13+ / general audience, not "primarily children"). No
 ## Before each release
 
 1. Raise `version:` in `app/pubspec.yaml` (the number after `+` must rise every upload).
-2. `cd app && flutter build appbundle --release --no-pub`
+2. `cd app && flutter build appbundle --release --flavor play --no-pub` (the file is `build/app/outputs/bundle/playRelease/app-play-release.aab`)
 3. Upload `build/app/outputs/bundle/release/app-release.aab` (try Internal testing first).
 4. Keep the keystore (`~/pocketdesk-upload.jks`) and `key.properties` backed up.

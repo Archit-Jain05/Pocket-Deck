@@ -46,6 +46,7 @@ In the app: Edit pages, Account and leaderboard, **Delete account and synced dat
 
 Only when you use these features:
 
+- **Checking for updates (the GitHub download of the app only, not the Google Play version).** A few seconds after the app opens, and when you tap Check for updates, the app asks api.github.com for this project's newest release, and downloads the new app from github.com if you tap Update. GitHub sees your IP address and the request, as with any download. Nothing about you or your phone is sent. The Google Play version never does this; Google Play updates it.
 - **Weather on the clock page (Open-Meteo, open-meteo.com).** The text you type into the city search, and the coordinates of the city you picked, are sent to find it and fetch its forecast. No account or device identifier is sent.
 - **Lyrics (lrclib.net).** When you turn lyrics on, the song's title, artist and length are sent to find its words. Nothing else is sent.
 - **Your own server (Server page).** If you type in an address and key, the app asks that address for its status. You choose where this goes. The key is sent only to that address.

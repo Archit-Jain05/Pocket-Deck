@@ -30,6 +30,14 @@ android {
         versionName = flutter.versionName
     }
 
+    // "sideload" is the GitHub build and updates itself; "play" is the Play Store bundle, which never
+    // declares the install permission (Play restricts it and updates the app itself).
+    flavorDimensions += "dist"
+    productFlavors {
+        create("sideload") { dimension = "dist" }
+        create("play") { dimension = "dist" }
+    }
+
     signingConfigs {
         if (keys.isNotEmpty()) create("upload") {
             storeFile = file(keys.getProperty("storeFile"))

@@ -43,7 +43,8 @@ Without either, the stats page shows a dash for those figures.
 ## Install the app
 
 ```sh
-cd app && flutter build apk --release
+cd app && flutter build apk --release   # the GitHub build (flavor "sideload", the default): checks GitHub for updates and can install them
+#   flutter build appbundle --release --flavor play   # the Play Store build: no self-update, see docs/play-store/README.md
 adb install -r build/app/outputs/flutter-apk/app-release.apk
 ```
 

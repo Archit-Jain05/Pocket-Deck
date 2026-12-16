@@ -19,6 +19,7 @@ import 'look/look.dart';
 import 'pages/clock_page.dart';
 import 'pages/deck_view.dart';
 import 'session.dart';
+import 'update_ui.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -55,6 +56,7 @@ class PocketDesk extends StatefulWidget {
 class PocketDeskState extends State<PocketDesk> {
   /// The deck keeps its place (and the game switch reaches it) across reconnects.
   var deck = GlobalKey<DeckViewState>();
+  final navigator = GlobalKey<NavigatorState>();
   Session get session => widget.session;
 
   /// The screen must stay as it is: a game is on, it's locked bright, or the
@@ -76,6 +78,11 @@ class PocketDeskState extends State<PocketDesk> {
     }
     _onKeepBright();
     session.store.applied.addListener(_settingsArrived);
+    // a few seconds after start, look for a newer release (silent unless there is one)
+    Future<void>.delayed(const Duration(seconds: 5), () {
+      final context = navigator.currentContext;
+      if (mounted && context != null) checkForUpdates(context, quiet: true);
+    });
   }
 
   /// Settings from the account replaced the layout: build the deck again with it.
@@ -93,6 +100,7 @@ class PocketDeskState extends State<PocketDesk> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+        navigatorKey: navigator,
         title: 'PocketDesk',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
