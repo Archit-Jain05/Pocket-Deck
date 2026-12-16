@@ -75,13 +75,49 @@ void main() {
     return out;
   }
 
-  test('after 3000 points it is light, faster, and things come closer, never impossibly', () {
+  test('light from 1500, dark again from 2000, closer from 2500', () {
+    expect((CatHop()..distance = 14990).light, isFalse);
+    expect((CatHop()..distance = 15000).light, isTrue);
+    expect((CatHop()..distance = 20000).light, isFalse);
+    expect((CatHop()..distance = 24990).level, 1);
+    expect((CatHop()..distance = 25000).level, 2);
+  });
+
+  test('from 3000 light and dark swap every second, for as long as the run lasts', () {
+    final game = CatHop()..distance = 30000;
+    void play(double seconds) {
+      for (var i = 0; i < seconds * 100; i++) {
+        game
+          ..things.clear()
+          ..step(0.01, 200);
+      }
+    }
+
+    play(0.5);
+    for (var second = 0; second < 6; second++) {
+      expect(game.light, second.isEven, reason: 'second $second');
+      expect(game.tone, second.isEven ? greaterThan(0.95) : lessThan(0.05));
+      play(1);
+    }
+  });
+
+  test('the board flips once over a jump and lies flat again', () {
+    final game = CatHop()..step(0, 200);
+    expect(game.flip, 0);
+    game.jump();
+    run(game, 0.32);
+    expect(game.flip, closeTo(0.5, 0.05));
+    game.things.clear();
+    run(game, 0.6);
+    expect(game.flip, 0);
+  });
+
+  test('higher up it is faster and things come closer, never impossibly', () {
     final dark = CatHop(Random(3)), light = CatHop(Random(3))..distance = 31000..speed = 120;
     final before = gaps(dark), after = gaps(light);
     double mean(List<double> v) => v.reduce((x, y) => x + y) / v.length;
     expect(dark.level, greaterThanOrEqualTo(0));
     expect(light.level, greaterThanOrEqualTo(1));
-    expect(light.tone, greaterThan(0.9));
     expect(CatHop().tone, 0);
     expect(mean(after), lessThan(mean(before)));
     expect(after.reduce(min), greaterThan(0.7)); // a jump lasts 0.63 s

@@ -10,7 +10,7 @@ import '../look/look.dart';
 import 'leaderboard.dart';
 import '../session.dart';
 
-enum ThingKind { mug, coil, lamp }
+enum ThingKind { mug, mouse, books, lamp }
 
 /// Something in the runner's way. Sizes are in the game's own units: the world is
 /// 100 high on every screen, and as wide as the screen's shape makes it.
@@ -18,12 +18,12 @@ class Thing {
   Thing(this.kind, this.x);
   final ThingKind kind;
   double x;
-  double get width => switch (kind) { ThingKind.mug => 7, ThingKind.coil => 12, ThingKind.lamp => 11 };
-  double get height => switch (kind) { ThingKind.mug => 10, ThingKind.coil => 6, ThingKind.lamp => 92 };
+  double get width => switch (kind) { ThingKind.mug => 7, ThingKind.mouse => 12, ThingKind.books => 10, ThingKind.lamp => 11 };
+  double get height => switch (kind) { ThingKind.mug => 10, ThingKind.mouse => 7, ThingKind.books => 9, ThingKind.lamp => 92 };
 
   /// Off the ground: a lamp hangs to head height from the ceiling, so the only
   /// way past is under it.
-  double get bottom => kind == ThingKind.lamp ? 8.5 : 0;
+  double get bottom => kind == ThingKind.lamp ? 10.5 : 0;
 }
 
 /// Cat Hop's rules, apart from the drawing.
@@ -31,7 +31,8 @@ class CatHop {
   CatHop([Random? random]) : _random = random ?? Random();
   final Random _random;
 
-  static const runnerX = 20.0, size = 11.0, duckSize = 7.0, topSpeed = 180.0, _jump = 165.0, _gravity = 520.0, _slack = 1.5;
+  // size and duckSize include the skateboard
+  static const runnerX = 20.0, size = 13.0, duckSize = 9.0, topSpeed = 180.0, _jump = 165.0, _gravity = 520.0, _slack = 1.5;
 
   var y = 0.0;
   var _rise = 0.0;
@@ -44,16 +45,26 @@ class CatHop {
 
   int get score => distance ~/ 10;
 
-  /// Every [levelEvery] points the run gets harder, up to level 2: the day turns
-  /// from dark to light, and things come closer together and faster.
-  static const levelEvery = 3000;
-  int get level => min(2, score ~/ levelEvery);
+  /// The day turns light at [lightAt] and dark again at [nightAt]; from [closerAt] things come
+  /// closer together; from [swapAt] light and dark swap every second. Levels 1 and 2 also raise the top speed.
+  static const lightAt = 1500, nightAt = 2000, closerAt = 2500, swapAt = 3000;
+  bool get light => score >= swapAt ? _past.floor().isEven : score >= lightAt && score < nightAt;
+
+  var _past = 0.0; // seconds since [swapAt]
+
+  int get level => score >= closerAt ? 2 : (score >= lightAt ? 1 : 0);
+
+  /// Seconds since leaving the ground, for the board flip.
+  var air = 0.0;
+
+  /// How far round the board's flip is, 0 to 1 over a whole jump; 0 on the ground.
+  double get flip => y == 0 ? 0 : min(1.0, air / (2 * _jump / _gravity));
 
   /// 0 in the dark, 1 in the light: eases over a second or so when the level changes.
   var tone = 0.0;
 
   // seconds between things: a jump takes 0.63 s, so never under ~0.78 (always a way through)
-  static const _gapLow = [0.9, 0.8, 0.78], _gapSpan = [0.9, 0.6, 0.4];
+  static const _gapLow = [0.9, 0.9, 0.78], _gapSpan = [0.9, 0.9, 0.4];
 
   /// How tall the cat is now.
   double get height => duck && y == 0 ? duckSize : size;
@@ -66,11 +77,14 @@ class CatHop {
   void step(double dt, double width) {
     if (over) return;
     speed = min(topSpeed + 20.0 * level, speed + dt * 2.5); // faster and faster
-    tone += ((level > 0 ? 1.0 : 0.0) - tone) * min(1.0, dt * 3);
+    // past [swapAt] the change is quick, so each second really is one or the other
+    tone += ((light ? 1.0 : 0.0) - tone) * min(1.0, dt * (score >= swapAt ? 12 : 3));
+    if (score >= swapAt) _past += dt;
     distance += speed * dt;
     y += _rise * dt;
     _rise -= _gravity * (duck ? 2.5 : 1) * dt; // ducking in the air drops the cat
     if (y <= 0) y = _rise = 0;
+    air = y > 0 ? air + dt : 0;
 
     for (final t in things) {
       t.x -= speed * dt;
@@ -78,7 +92,7 @@ class CatHop {
     things.removeWhere((t) => t.x + t.width < 0);
     _next -= speed * dt;
     if (_next <= 0) {
-      things.add(Thing(ThingKind.values[_random.nextInt(distance < 400 ? 2 : 3)], width));
+      things.add(Thing(ThingKind.values[_random.nextInt(distance < 400 ? 3 : 4)], width));
       // At least a whole jump's time apart, so there's always a way through.
       _next = speed * (_gapLow[level] + _random.nextDouble() * _gapSpan[level]);
     }
@@ -313,7 +327,9 @@ class _Scene extends CustomPainter {
       canvas.drawLine(Offset(x, -4), Offset(x + 6, -4), line);
     }
 
-    _cat(canvas, CatHop.runnerX, game.y);
+    _board(canvas, CatHop.runnerX, game.y, game.flip);
+    // the cat rides on the deck, and lifts clear of it while it flips
+    _cat(canvas, CatHop.runnerX, game.y + 2.4 + 2 * sin(pi * game.flip));
 
     final fill = Paint()..color = pick(C.text, const Color(0xFF2A2D33));
     final ink = pick(C.text, const Color(0xFF2A2D33)), soft = pick(C.muted, const Color(0xFF6B6F76));
@@ -322,9 +338,30 @@ class _Scene extends CustomPainter {
         case ThingKind.mug:
           canvas.drawRRect(RRect.fromLTRBR(t.x, 0, t.x + 5.5, t.height, const Radius.circular(1.2)), fill);
           canvas.drawArc(Rect.fromLTWH(t.x + 3.5, 2.5, 3.5, 5), -pi / 2, pi, false, line..color = ink..strokeWidth = 1.2);
-        case ThingKind.coil:
-          for (var i = 0; i < 3; i++) {
-            canvas.drawCircle(Offset(t.x + 3 + i * 3, 3), 3, line..color = soft..strokeWidth = 1.2);
+        case ThingKind.mouse:
+          // nose towards the cat, tail trailing
+          canvas.drawPath(
+            Path()
+              ..moveTo(t.x, 1.2)
+              ..quadraticBezierTo(t.x + 2.5, 6, t.x + 6.5, 5.5)
+              ..quadraticBezierTo(t.x + 10, 5, t.x + 9.5, 0.6)
+              ..lineTo(t.x + 1, 0.6)
+              ..close(),
+            Paint()..color = soft,
+          );
+          canvas.drawCircle(Offset(t.x + 4.8, 5.8), 1.8, Paint()..color = soft);
+          canvas.drawCircle(Offset(t.x + 4.8, 5.8), 0.9, Paint()..color = const Color(0xFFE8A0AA));
+          canvas.drawCircle(Offset(t.x + 2.4, 2.8), 0.5, Paint()..color = const Color(0xFF1B1D21));
+          canvas.drawPath(
+            Path()
+              ..moveTo(t.x + 9.2, 1.5)
+              ..quadraticBezierTo(t.x + 12, 0.5, t.x + 12, 4),
+            line..color = soft..strokeWidth = 0.6,
+          );
+        case ThingKind.books:
+          for (final (i, color) in const [C.accent, C.watch, Color(0xFFE5533D)].indexed) {
+            final inset = i.isOdd ? 1.2 : 0.0;
+            canvas.drawRRect(RRect.fromLTRBR(t.x + inset, i * 3.0, t.x + 10 - (i == 2 ? 1 : 0), i * 3.0 + 2.6, const Radius.circular(0.6)), Paint()..color = color);
           }
         case ThingKind.lamp:
           final b = t.bottom, mid = t.x + t.width / 2;
@@ -343,21 +380,57 @@ class _Scene extends CustomPainter {
     }
   }
 
+  /// The board under the cat: its wheels turn with the distance run, and in a jump it flips
+  /// once along its length (seen side on: it narrows to an edge, shows its underside, comes back).
+  void _board(Canvas canvas, double x, double y, double flip) {
+    canvas.save();
+    canvas.translate(x + CatHop.size / 2, y + 1.8 - 1.5 * sin(pi * flip)); // drops away from the paws mid flip
+    final turn = cos(2 * pi * flip);
+    canvas.scale(1, turn.abs() < 0.12 ? (turn < 0 ? -0.12 : 0.12) : turn);
+    final deck = Paint()..color = turn >= 0 ? const Color(0xFFE5533D) : C.watch;
+    // a flat deck with both ends kicked up
+    canvas.drawPath(
+      Path()
+        ..moveTo(-8, 1.6)
+        ..quadraticBezierTo(-7, 0.2, -5, 0.1)
+        ..lineTo(5, 0.1)
+        ..quadraticBezierTo(7, 0.2, 8, 1.6),
+      Paint()
+        ..color = deck.color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.3
+        ..strokeCap = StrokeCap.round,
+    );
+    for (final at in const [-4.5, 4.5]) {
+      final hub = Offset(at, -0.9);
+      canvas.drawCircle(hub, 1.2, Paint()..color = Color.lerp(C.text, const Color(0xFF2A2D33), game.tone)!);
+      final spoke = Offset.fromDirection(-game.distance * 0.15, 0.95);
+      canvas.drawLine(
+        hub - spoke,
+        hub + spoke,
+        Paint()
+          ..color = C.muted
+          ..strokeWidth = 0.45,
+      );
+    }
+    canvas.restore();
+  }
+
   /// A cat side on, facing the way it runs: [y] is how high its paws are.
   void _cat(Canvas canvas, double x, double y) {
     canvas.save();
-    // ducking: the whole cat flattens and stretches
-    if (game.duck && y == 0) {
-      canvas.translate(x, 0);
-      canvas.scale(1.15, CatHop.duckSize / CatHop.size);
-      canvas.translate(-x, 0);
+    // ducking: the cat flattens and stretches on its board
+    if (game.duck && game.y == 0) {
+      canvas.translate(x, y);
+      canvas.scale(1.15, 0.6);
+      canvas.translate(-x, -y);
     }
-    final running = y == 0 && (game.distance ~/ 8).isEven;
+    final running = game.y == 0 && (game.distance ~/ 8).isEven;
     if (sprite case final img?) {
       // the picture, hopping a little as it runs; the world is drawn upside down, so flip it back
-      canvas.translate(x - 1.5, y + CatHop.size + (running ? 0.6 : 0));
+      canvas.translate(x - 1.5, y + 11 + (running ? 0.3 : 0));
       canvas.scale(1, -1);
-      canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), const Rect.fromLTWH(0, 0, 14.5, CatHop.size), Paint()..filterQuality = FilterQuality.medium);
+      canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), const Rect.fromLTWH(0, 0, 14.5, 11), Paint()..filterQuality = FilterQuality.medium);
       canvas.restore();
       return;
     }
@@ -375,7 +448,7 @@ class _Scene extends CustomPainter {
       limb,
     );
     // legs: stretched out in the air, stepping on the ground
-    final step = y > 0 ? 2.0 : (running ? 1.2 : -1.2);
+    final step = game.y > 0 ? 2.0 : 0.5; // standing on the board
     for (final (hip, way) in const [(2.5, -1.0), (4.0, 1.0), (7.5, -1.0), (9.0, 1.0)]) {
       canvas.drawLine(Offset(x + hip, y + 4), Offset(x + hip + way * step, y + 0.7), limb);
     }
