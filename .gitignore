@@ -9,3 +9,4 @@ desk/tools/*.exe
 .superpowers/
 desk/installer/publish/
 desk/installer/Output/
+desk/installer/keys/
