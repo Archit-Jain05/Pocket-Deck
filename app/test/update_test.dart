@@ -17,7 +17,7 @@ class FakeGitHub {
   int status = 200;
   Map<String, Object?>? release;
   List<int> apk = List.filled(3000, 7);
-  bool cutShort = false;
+  bool cutShort = false, hang = false;
   var downloads = 0;
 
   Future<void> start() async {
@@ -30,6 +30,14 @@ class FakeGitHub {
         res.write(release == null ? '{}' : jsonEncode(release));
       } else if (req.uri.path.endsWith('.apk')) {
         downloads++;
+        if (hang) {
+          // promise all the bytes, send some, then say nothing more and keep the connection open
+          final socket = await res.detachSocket(writeHeaders: false);
+          socket.add(ascii.encode('HTTP/1.1 200 OK\r\ncontent-length: ${apk.length}\r\n\r\n'));
+          socket.add(apk.sublist(0, 1000));
+          await socket.flush();
+          return;
+        }
         if (cutShort) {
           // promise all the bytes, send some, and drop the connection
           final socket = await res.detachSocket(writeHeaders: false);
@@ -82,16 +90,18 @@ class _Updater extends Updater {
   final String? checkError, downloadError;
   final Completer<void>? gate;
   var downloads = 0;
+  var sawCancel = false;
 
   @override
   Future<UpdateInfo?> check(String current) async => checkError != null ? throw UpdateError(checkError!) : update;
 
   @override
-  Future<File> download(UpdateInfo info, Directory dir, void Function(double) progress, {bool Function()? cancelled}) async {
+  Future<File> download(UpdateInfo info, Directory dir, void Function(double) progress, {Future<void>? cancel}) async {
     downloads++;
     progress(0.4);
-    if (gate != null) await gate!.future;
-    if (cancelled?.call() ?? false) throw UpdateError('Cancelled.');
+    cancel?.then((_) => sawCancel = true);
+    if (gate != null) await Future.any([gate!.future, ?cancel]);
+    if (sawCancel) throw UpdateError('Cancelled.');
     if (downloadError != null) throw UpdateError(downloadError!);
     dir.createSync(recursive: true); // sync: real async file work would hang inside a widget test
     return File('${dir.path}/PocketDesk-${info.version}.apk')..writeAsBytesSync([1]);
@@ -191,6 +201,20 @@ void main() {
       expect(dir.listSync(), isEmpty);
     });
 
+    test('cancelling stops a transfer that is waiting for bytes, at once, and deletes the partial file', () async {
+      gh.release = gh.withApk('v1.2.3');
+      final u = (await gh.updater.check('1.0.0'))!;
+      gh.hang = true;
+      final cancel = Completer<void>();
+      final seen = <double>[];
+      final run = gh.updater.download(u, dir, (p) {
+        seen.add(p);
+        if (p > 0.3) cancel.complete(); // some of it has arrived
+      }, cancel: cancel.future);
+      await expectLater(run.timeout(const Duration(seconds: 1)), throwsA(isA<UpdateError>().having((e) => e.message, 'message', 'Cancelled.')));
+      expect(dir.listSync(), isEmpty);
+    });
+
     test('a file of the wrong size is rejected', () async {
       gh.release = gh.withApk('v1.2.3');
       final u = (await gh.updater.check('1.0.0'))!;
@@ -214,6 +238,71 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('PocketDesk 1.2.3 is available'), findsNothing);
       expect(p.installed, isEmpty);
+    });
+
+    Future<_Updater> openAndStart(WidgetTester tester, {bool startDownload = false}) async {
+      final up = _Updater(update: _newer, gate: Completer<void>()); // the download never finishes by itself
+      final dir = Directory.systemTemp.createTempSync('pd-ui');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      await tester.pumpWidget(app((c) => TextButton(onPressed: () => checkForUpdates(c, platform: _Platform(), updater: up, cacheDir: () async => dir), child: const Text('go'))));
+      await tester.tap(find.text('go'));
+      await tester.pumpAndSettle();
+      if (startDownload) {
+        await tester.tap(find.text('Update'));
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      }
+      return up;
+    }
+
+    testWidgets('before updating, a tap outside or Back closes it too', (tester) async {
+      await openAndStart(tester);
+      await tester.tapAt(const Offset(5, 5)); // the dimmed area
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      await tester.tap(find.text('go'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.binding.handlePopRoute(); // Android's Back
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('Cancel mid-download stops it and closes the dialog', (tester) async {
+      final up = await openAndStart(tester, startDownload: true);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(up.sawCancel, isTrue);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('Back or a tap outside mid-download also stops it and closes the dialog', (tester) async {
+      var up = await openAndStart(tester, startDownload: true);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(up.sawCancel, isTrue);
+      expect(find.byType(AlertDialog), findsNothing);
+      up = await openAndStart(tester, startDownload: true);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(up.sawCancel, isTrue);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('Later works after a failed download or the allow-installs prompt', (tester) async {
+      final p = _Platform(result: 'permission');
+      final dir = Directory.systemTemp.createTempSync('pd-ui');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      await tester.pumpWidget(app((c) => TextButton(onPressed: () => checkForUpdates(c, platform: p, updater: _Updater(update: _newer), cacheDir: () async => dir), child: const Text('go'))));
+      await tester.tap(find.text('go'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Update'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Allow installs'), findsOneWidget);
+      await tester.tap(find.text('Later'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
     });
 
     testWidgets('Update downloads, hands the file to Android and closes', (tester) async {

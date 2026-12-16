@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -31,7 +32,7 @@ Future<void> checkForUpdates(
     if (!quiet) await _say(context, 'You\'re up to date', 'PocketDesk ${app.version} is the newest version.');
     return;
   }
-  await showDialog<void>(context: context, barrierDismissible: false, builder: (_) => UpdateDialog(update: update!, updater: found, platform: platform, cacheDir: cacheDir, current: app.version));
+  await showDialog<void>(context: context, builder: (_) => UpdateDialog(update: update!, updater: found, platform: platform, cacheDir: cacheDir, current: app.version));
 }
 
 Future<void> _say(BuildContext context, String title, String body) => showDialog<void>(
@@ -56,19 +57,29 @@ class UpdateDialog extends StatefulWidget {
 class _UpdateDialogState extends State<UpdateDialog> {
   double? progress; // null: not downloading
   String? problem, hint;
-  var _cancelled = false;
+  var _cancel = Completer<void>();
+  Future<void>? _running; // the download in progress, so Cancel can wait for it to clean up
 
-  Future<void> _go() async {
+  /// Stops a download in progress (a no-op otherwise). The file it was writing is deleted.
+  void _stop() {
+    if (!_cancel.isCompleted) _cancel.complete();
+  }
+
+  Future<void> _go() {
+    return _running = _download();
+  }
+
+  Future<void> _download() async {
+    _cancel = Completer<void>();
     setState(() {
       progress = 0;
       problem = hint = null;
-      _cancelled = false;
     });
     try {
       final dir = Directory('${(await widget.cacheDir()).path}/updates');
       final apk = await widget.updater.download(widget.update, dir, (p) {
         if (mounted) setState(() => progress = p);
-      }, cancelled: () => _cancelled);
+      }, cancel: _cancel.future);
       switch (await widget.platform.install(apk.path)) {
         case 'started':
           if (mounted) Navigator.pop(context); // Android's installer is on screen now
@@ -87,7 +98,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
       if (mounted) {
         setState(() {
           progress = null;
-          problem = _cancelled ? null : e.message;
+          problem = _cancel.isCompleted ? null : e.message;
         });
       }
     }
@@ -97,8 +108,11 @@ class _UpdateDialogState extends State<UpdateDialog> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final u = widget.update;
+    // Back, a tap outside, Later and Cancel all close it; leaving mid-download stops the download.
     return PopScope(
-      canPop: progress == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _stop();
+      },
       child: AlertDialog(
         title: Text('PocketDesk ${u.version} is available'),
         content: SizedBox(
@@ -118,7 +132,16 @@ class _UpdateDialogState extends State<UpdateDialog> {
           ),
         ),
         actions: progress != null
-            ? [TextButton(onPressed: () => _cancelled = true, child: const Text('Cancel'))]
+            ? [
+                TextButton(
+                  onPressed: () async {
+                    _stop();
+                    await _running; // its partial file is gone before the dialog closes
+                    if (context.mounted) Navigator.pop(context);
+                  },
+                  child: const Text('Cancel'),
+                ),
+              ]
             : [
                 TextButton(onPressed: () => Navigator.pop(context), child: const Text('Later')),
                 FilledButton(onPressed: _go, child: Text(problem != null ? 'Try again' : 'Update')),

@@ -108,8 +108,10 @@ class Updater {
   }
 
   /// Downloads the APK into [dir], reporting 0..1 through [progress]. A half-finished file is
-  /// never kept: it is deleted if the download stops or the size is wrong.
-  Future<File> download(UpdateInfo info, Directory dir, void Function(double) progress, {bool Function()? cancelled}) async {
+  /// never kept: it is deleted if the download stops, is cancelled or the size is wrong.
+  /// Completing [cancel] stops the transfer at once (even if no bytes are arriving) and ends with
+  /// an [UpdateError] saying `Cancelled.`.
+  Future<File> download(UpdateInfo info, Directory dir, void Function(double) progress, {Future<void>? cancel}) async {
     await dir.create(recursive: true);
     for (final old in dir.listSync().whereType<File>()) {
       old.deleteSync(); // an earlier update's leftovers
@@ -117,6 +119,11 @@ class Updater {
     final part = File('${dir.path}/PocketDesk-${info.version}.apk.part');
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
     IOSink? sink;
+    var stopped = false;
+    cancel?.then((_) {
+      stopped = true;
+      client.close(force: true); // breaks a transfer that is waiting for bytes too
+    });
     try {
       final req = await client.getUrl(Uri.parse(info.apkUrl));
       req.headers.set(HttpHeaders.userAgentHeader, 'PocketDesk-update');
@@ -126,7 +133,7 @@ class Updater {
       sink = part.openWrite();
       var got = 0;
       await for (final chunk in res.timeout(stall)) {
-        if (cancelled?.call() ?? false) throw UpdateError('Cancelled.');
+        if (stopped) throw UpdateError('Cancelled.');
         sink.add(chunk);
         got += chunk.length;
         if (total > 0) progress((got / total).clamp(0.0, 1.0));
@@ -139,9 +146,9 @@ class Updater {
     } on UpdateError {
       rethrow;
     } on IOException {
-      throw UpdateError('The download was interrupted. Check your internet connection and try again.');
+      throw UpdateError(stopped ? 'Cancelled.' : 'The download was interrupted. Check your internet connection and try again.');
     } on TimeoutException {
-      throw UpdateError('The download stalled. Try again.');
+      throw UpdateError(stopped ? 'Cancelled.' : 'The download stalled. Try again.');
     } finally {
       client.close(force: true);
       await sink?.close().catchError((Object _) {});
