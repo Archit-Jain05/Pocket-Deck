@@ -4,6 +4,8 @@
     <!-- Bluetooth to a laptop already paired in Android settings. -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Only to be found by a laptop pairing the phone as a keyboard. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
     <!-- A short buzz when a button is pressed, even with system touch vibration off. -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- The pairing token and server key stay on this phone: no cloud backup, no device-to-device copy. -->

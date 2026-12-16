@@ -1,5 +1,6 @@
 package `in`.architjain.pocketdesk
 
+import android.content.Intent
 import android.os.Build
 import android.view.KeyEvent
 import android.view.Surface
@@ -13,12 +14,13 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var bt: BtLink? = null
     private var keys: MethodChannel? = null
+    private var hid: HidKeyboard? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         bt = BtLink(flutterEngine.dartExecutor.binaryMessenger, this)
         Updater(flutterEngine.dartExecutor.binaryMessenger, this)
-        HidKeyboard(flutterEngine.dartExecutor.binaryMessenger, this)
+        hid = HidKeyboard(flutterEngine.dartExecutor.binaryMessenger, this)
         // A button press: a short, crisp click from the vibrator itself, so it's
         // felt even when the phone's system touch vibration is off.
         keys = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "deck/keys")
@@ -72,5 +74,11 @@ class MainActivity : FlutterActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         bt?.onPermissionResult(requestCode, grantResults)
+        hid?.onPermissionResult(requestCode, grantResults)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        hid?.onActivityResult(requestCode, resultCode)
     }
 }

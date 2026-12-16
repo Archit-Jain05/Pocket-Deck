@@ -1,6 +1,9 @@
 package `in`.architjain.pocketdesk
 
+import android.Manifest
 import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothDevice
@@ -18,6 +21,7 @@ class HidKeyboard(messenger: BinaryMessenger, private val activity: Activity) {
     private val channel = MethodChannel(messenger, "deck/hid")
     private var hid: BluetoothHidDevice? = null
     private var host: BluetoothDevice? = null
+    private var discovering: MethodChannel.Result? = null
     private val adapter: BluetoothAdapter?
         get() = (activity.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
 
@@ -34,6 +38,7 @@ class HidKeyboard(messenger: BinaryMessenger, private val activity: Activity) {
                     "connect" -> result.success(
                         Build.VERSION.SDK_INT >= 28 && hid?.connect(adapter!!.getRemoteDevice(call.arguments as String)) == true,
                     )
+                    "discoverable" -> discoverable(result)
                     "key" -> {
                         val (modifiers, usage) = call.arguments as List<*>
                         press((modifiers as Int).toByte(), (usage as Int).toByte())
@@ -49,6 +54,35 @@ class HidKeyboard(messenger: BinaryMessenger, private val activity: Activity) {
                 result.error("permission", e.message, null)
             }
         }
+    }
+
+    /** Lets a laptop find the phone for five minutes; Android asks first. Answers when that box closes. */
+    private fun discoverable(result: MethodChannel.Result) {
+        discovering = result
+        if (Build.VERSION.SDK_INT >= 31 && activity.checkSelfPermission(Manifest.permission.BLUETOOTH_ADVERTISE) != PackageManager.PERMISSION_GRANTED) {
+            activity.requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_ADVERTISE), ADVERTISE_REQUEST)
+            return
+        }
+        ask()
+    }
+
+    private fun ask() = activity.startActivityForResult(
+        Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300),
+        DISCOVERABLE_REQUEST,
+    )
+
+    fun onPermissionResult(requestCode: Int, grantResults: IntArray) {
+        if (requestCode != ADVERTISE_REQUEST) return
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) ask() else answerDiscoverable(false)
+    }
+
+    fun onActivityResult(requestCode: Int, resultCode: Int) {
+        if (requestCode == DISCOVERABLE_REQUEST) answerDiscoverable(resultCode != Activity.RESULT_CANCELED)
+    }
+
+    private fun answerDiscoverable(ok: Boolean) {
+        discovering?.success(ok)
+        discovering = null
     }
 
     /** Down, then everything up. A boot-keyboard report: modifiers, a spare byte, six keys. */
@@ -120,6 +154,9 @@ class HidKeyboard(messenger: BinaryMessenger, private val activity: Activity) {
     }
 
     private companion object {
+        const val ADVERTISE_REQUEST = 4733
+        const val DISCOVERABLE_REQUEST = 4734
+
         /** The USB HID boot keyboard: 8 modifier bits, a reserved byte, 6 key codes. */
         val DESCRIPTOR = intArrayOf(
             0x05, 0x01, 0x09, 0x06, 0xA1, 0x01,
