@@ -36,10 +36,6 @@ class HidKeyboard {
 
   Future<void> stop() => _channel.invokeMethod('stop');
 
-  /// Lets a new laptop find and pair the phone. Android drops the keyboard while its own
-  /// box is up, so it is registered again afterwards.
-  Future<bool> pairing() async => await _channel.invokeMethod<bool>('discoverable') == true && await start();
-
   void send(String combo) {
     final r = hidReport(combo);
     if (r != null) _channel.invokeMethod('key', [r.$1, r.$2]);

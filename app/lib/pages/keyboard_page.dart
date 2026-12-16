@@ -32,8 +32,6 @@ class _K {
 
 const _mods = ['ctrl', 'alt', 'shift', 'win'];
 
-const _pairNew = 'pair';
-
 /// Held down, these go on repeating.
 const _repeats = {'backspace', 'delete', 'left', 'right', 'up', 'down', 'pgup', 'pgdn', 'space'};
 
@@ -131,26 +129,14 @@ class _KeyboardPageState extends State<KeyboardPage> {
         title: const Text('Type over Bluetooth on'),
         children: [
           for (final c in computers) SimpleDialogOption(onPressed: () => Navigator.pop(context, c.address), child: Text(c.name)),
-          SimpleDialogOption(onPressed: () => Navigator.pop(context, _pairNew), child: const Text('Pair a laptop…')),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(24, 8, 24, 0),
+            child: Text("Not listed, or it won't connect? Remove this phone on the laptop, keep the phone's Bluetooth settings open, come back here, tap this button and pair again from the laptop."),
+          ),
         ],
       ),
     );
-    if (pick == null) return;
-    if (pick == _pairNew) {
-      if (await _bt.pairing()) {
-        messenger.showSnackBar(const SnackBar(
-          duration: Duration(minutes: 2),
-          showCloseIcon: true,
-          content: Text('On the laptop: remove this phone from Bluetooth if it is listed, then Add device. Keep PocketDesk open.'),
-        ));
-      }
-      return;
-    }
-    await _bt.connect(pick);
-    await Future<void>.delayed(const Duration(seconds: 6));
-    if (mounted && _bt.host.value == null) {
-      messenger.showSnackBar(const SnackBar(content: Text("The laptop didn't accept the keyboard. Choose Pair a laptop and pair it again.")));
-    }
+    if (pick != null) await _bt.connect(pick);
   }
 
   /// Sends what changed in the phone's text box: Backspaces back to where the
