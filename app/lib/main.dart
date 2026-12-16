@@ -8,7 +8,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'connect_screen.dart';
-import 'hid.dart';
 import 'layout.dart';
 import 'link/bt_link.dart';
 import 'link/open_link.dart';
@@ -134,12 +133,7 @@ class PocketDeskState extends State<PocketDesk> {
                         child: DeckView(key: deck, session: session, layout: session.store.layout ?? Layout.initial()),
                       ),
                     ),
-                    // Not over a phone that is typing by Bluetooth: at the sign-in screen Desk isn't running yet.
-                    if (state == LinkState.reconnecting)
-                      ValueListenableBuilder(
-                        valueListenable: HidKeyboard.instance.host,
-                        builder: (context, host, _) => host == null ? _Reconnecting(onRefresh: session.reconnectNow) : const SizedBox.shrink(),
-                      ),
+                    if (state == LinkState.reconnecting) _Reconnecting(onRefresh: session.reconnectNow),
                   ]),
                 _ => ConnectScreen(session: session),
               },

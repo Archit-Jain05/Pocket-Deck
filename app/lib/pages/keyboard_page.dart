@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../hid.dart';
 import '../look/look.dart';
 import '../protocol/msg.dart';
 import '../session.dart';
@@ -101,43 +100,6 @@ class _KeyboardPageState extends State<KeyboardPage> {
   var _phone = false;
   final _text = TextEditingController(text: _guard);
   var _last = _guard;
-  final _bt = HidKeyboard.instance;
-
-  /// Over Bluetooth when the phone is paired as a keyboard, else through the Desk app.
-  void _send(String combo) => _bt.host.value != null ? _bt.send(combo) : widget.session.send(Keys(combo));
-
-  @override
-  void initState() {
-    super.initState();
-    _bt.host.addListener(_redraw);
-  }
-
-  void _redraw() => setState(() {});
-
-  Future<void> _bluetooth() async {
-    if (_bt.host.value != null) return _bt.stop();
-    final messenger = ScaffoldMessenger.of(context);
-    if (!await _bt.start()) {
-      messenger.showSnackBar(const SnackBar(content: Text("Turn Bluetooth on and allow it. Some phones can't act as a keyboard.")));
-      return;
-    }
-    final computers = await _bt.computers();
-    if (!mounted) return;
-    final pick = await showDialog<String>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text('Type over Bluetooth on'),
-        children: [
-          for (final c in computers) SimpleDialogOption(onPressed: () => Navigator.pop(context, c.address), child: Text(c.name)),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(24, 8, 24, 0),
-            child: Text("Not listed, or it won't connect? Remove this phone on the laptop, keep the phone's Bluetooth settings open, come back here, tap this button and pair again from the laptop."),
-          ),
-        ],
-      ),
-    );
-    if (pick != null) await _bt.connect(pick);
-  }
 
   /// Sends what changed in the phone's text box: Backspaces back to where the
   /// two differ, then the new characters (autocorrect can rewrite a whole word).
@@ -148,11 +110,11 @@ class _KeyboardPageState extends State<KeyboardPage> {
       same++;
     }
     for (var i = same; i < _last.length; i++) {
-      _send('backspace');
+      widget.session.send(const Keys('backspace'));
     }
     for (final c in now.substring(same).split('')) {
       final key = _typed[c];
-      if (key != null) _send(key);
+      if (key != null) widget.session.send(Keys(key));
     }
     _last = now;
     // Enter finishes what was being typed; a Backspace past the start eats the guard.
@@ -168,11 +130,11 @@ class _KeyboardPageState extends State<KeyboardPage> {
   void _press(String key) {
     if (_mods.contains(key)) {
       // Win twice: the key itself (Start).
-      if (key == 'win' && _held.contains('win')) _send('win');
+      if (key == 'win' && _held.contains('win')) widget.session.send(const Keys('win'));
       setState(() => _held.contains(key) ? _held.remove(key) : _held.add(key));
       return;
     }
-    _send([..._mods.where(_held.contains), key].join('+'));
+    widget.session.send(Keys([..._mods.where(_held.contains), key].join('+')));
     if (_held.isNotEmpty) setState(_held.clear);
   }
 
@@ -182,7 +144,6 @@ class _KeyboardPageState extends State<KeyboardPage> {
   void dispose() {
     if (_phone) _upright(false);
     _stopRepeat();
-    _bt.host.removeListener(_redraw);
     _text.dispose();
     super.dispose();
   }
@@ -238,18 +199,6 @@ class _KeyboardPageState extends State<KeyboardPage> {
         }),
       );
 
-  Widget _btToggle() {
-    final host = _bt.host.value;
-    return IconButton(
-      tooltip: host == null ? 'Bluetooth keyboard (works on the lock screen)' : 'Typing over Bluetooth on $host. Tap to stop',
-      style: IconButton.styleFrom(backgroundColor: host == null ? C.surface : C.accent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints(),
-      icon: Icon(LucideIcons.bluetooth, size: 20, color: host == null ? C.accent : C.onAccent),
-      onPressed: _bluetooth,
-    );
-  }
-
   /// A preview of what was typed, sitting right above the phone's keyboard.
   Widget _phoneInput() => Padding(
         padding: const EdgeInsets.all(8),
@@ -296,7 +245,7 @@ class _KeyboardPageState extends State<KeyboardPage> {
                   spacing: 8,
                   children: [
                     for (final k in row) _key(context, k),
-                    if (corner && identical(row, rows.first)) ...[Expanded(flex: 4, child: _btToggle()), Expanded(flex: 4, child: _toggle())],
+                    if (corner && identical(row, rows.first)) Expanded(flex: 4, child: _toggle()),
                   ],
                 ),
               ),
