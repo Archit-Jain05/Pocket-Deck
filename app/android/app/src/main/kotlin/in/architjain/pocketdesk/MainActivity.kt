@@ -18,6 +18,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         bt = BtLink(flutterEngine.dartExecutor.binaryMessenger, this)
         Updater(flutterEngine.dartExecutor.binaryMessenger, this)
+        HidKeyboard(flutterEngine.dartExecutor.binaryMessenger, this)
         // A button press: a short, crisp click from the vibrator itself, so it's
         // felt even when the phone's system touch vibration is off.
         keys = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "deck/keys")
