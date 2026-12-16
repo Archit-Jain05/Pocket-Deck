@@ -83,7 +83,32 @@ void main() {
     expect((CatHop()..distance = 25000).level, 2);
   });
 
-  test('from 3000 light and dark swap every second, for as long as the run lasts', () {
+  test('the swapping stops at 4000', () {
+    final game = CatHop()..distance = 40000;
+    for (var i = 0; i < 400; i++) {
+      game
+        ..things.clear()
+        ..step(0.01, 200);
+      expect(game.light, isFalse);
+    }
+  });
+
+  test('the cat kicks off now and then, but not in the air or ducking', () {
+    final game = CatHop()..things.clear();
+    var kicks = 0, was = false;
+    for (var i = 0; i < 540; i++) {
+      game
+        ..things.clear()
+        ..step(0.01, 200);
+      if (game.push != null && !was) kicks++;
+      was = game.push != null;
+    }
+    expect(kicks, 3);
+    game.duck = true;
+    expect(game.push, isNull);
+  });
+
+  test('from 3000 light and dark swap every second', () {
     final game = CatHop()..distance = 30000;
     void play(double seconds) {
       for (var i = 0; i < seconds * 100; i++) {

@@ -46,9 +46,18 @@ class CatHop {
   int get score => distance ~/ 10;
 
   /// The day turns light at [lightAt] and dark again at [nightAt]; from [closerAt] things come
-  /// closer together; from [swapAt] light and dark swap every second. Levels 1 and 2 also raise the top speed.
-  static const lightAt = 1500, nightAt = 2000, closerAt = 2500, swapAt = 3000;
-  bool get light => score >= swapAt ? _past.floor().isEven : score >= lightAt && score < nightAt;
+  /// closer together; from [swapAt] to [steadyAt] light and dark swap every second. Levels 1 and 2 also raise the top speed.
+  static const lightAt = 1500, nightAt = 2000, closerAt = 2500, swapAt = 3000, steadyAt = 4000;
+  bool get swapping => score >= swapAt && score < steadyAt;
+  bool get light => swapping ? _past.floor().isEven : score >= lightAt && score < nightAt;
+
+  var _time = 0.0;
+
+  /// Every couple of seconds on the ground the cat kicks off: 0 to 1 through the kick, else null.
+  double? get push {
+    final t = _time % 1.8 - 1.0; // rides first, then kicks
+    return y == 0 && !duck && t >= 0 && t < 0.6 ? t / 0.6 : null;
+  }
 
   var _past = 0.0; // seconds since [swapAt]
 
@@ -78,8 +87,9 @@ class CatHop {
     if (over) return;
     speed = min(topSpeed + 20.0 * level, speed + dt * 2.5); // faster and faster
     // past [swapAt] the change is quick, so each second really is one or the other
-    tone += ((light ? 1.0 : 0.0) - tone) * min(1.0, dt * (score >= swapAt ? 12 : 3));
-    if (score >= swapAt) _past += dt;
+    tone += ((light ? 1.0 : 0.0) - tone) * min(1.0, dt * (swapping ? 12 : 3));
+    if (swapping) _past += dt;
+    _time += dt;
     distance += speed * dt;
     y += _rise * dt;
     _rise -= _gravity * (duck ? 2.5 : 1) * dt; // ducking in the air drops the cat
@@ -416,6 +426,38 @@ class _Scene extends CustomPainter {
     canvas.restore();
   }
 
+  /// The kicking leg: down off the back of the board, swept along the ground, and up again.
+  /// [y] is the cat's paws on the deck, [t] how far through the kick.
+  void _leg(Canvas canvas, double x, double y, double t) {
+    final hip = Offset(x + 1.4, y + 3.4);
+    final onBoard = Offset(x + 0.6, y + 0.6), down = Offset(x - 0.5, y - 2.1), back = Offset(x - 5.5, y - 2.1);
+    final paw = t < 0.25
+        ? Offset.lerp(onBoard, down, t / 0.25)!
+        : t < 0.7
+            ? Offset.lerp(down, back, (t - 0.25) / 0.45)!
+            : Offset.lerp(back, onBoard, (t - 0.7) / 0.3)!;
+    // in the picture's own blocky style: squares on its pixel grid, outline under fur
+    const px = 0.55;
+    final knee = Offset.lerp(hip, paw, 0.5)! + const Offset(-0.7, 0.2);
+    final cells = <Offset>[
+      for (final (from, to) in [(hip, knee), (knee, paw)])
+        for (var i = 0; i <= 8; i++) Offset.lerp(from, to, i / 8)!,
+    ];
+    void stamp(Offset at, double side, Color color) => canvas.drawRect(
+          Rect.fromCenter(center: Offset((at.dx / px).round() * px, (at.dy / px).round() * px), width: side, height: side),
+          Paint()
+            ..color = color
+            ..isAntiAlias = false,
+        );
+    for (final c in cells) {
+      stamp(c, 3 * px, const Color(0xFFC46F1D));
+    }
+    for (final c in cells) {
+      stamp(c, px * 1.5, const Color(0xFFEE9638));
+    }
+    stamp(paw, 2 * px, const Color(0xFFFFFFFF));
+  }
+
   /// A cat side on, facing the way it runs: [y] is how high its paws are.
   void _cat(Canvas canvas, double x, double y) {
     canvas.save();
@@ -430,8 +472,14 @@ class _Scene extends CustomPainter {
       // the picture, hopping a little as it runs; the world is drawn upside down, so flip it back
       canvas.translate(x - 1.5, y + 11 + (running ? 0.3 : 0));
       canvas.scale(1, -1);
+      final kick = game.push;
+      canvas.save();
+      // while it kicks, its own back leg is left out of the picture and drawn moving instead
+      if (kick != null) canvas.clipRect(const Rect.fromLTRB(0, 8.3, 3.7, 11), clipOp: ui.ClipOp.difference);
       canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), const Rect.fromLTWH(0, 0, 14.5, 11), Paint()..filterQuality = FilterQuality.medium);
       canvas.restore();
+      canvas.restore();
+      if (kick != null) _leg(canvas, x, y, kick);
       return;
     }
     final fur = Paint()..color = C.accent;
